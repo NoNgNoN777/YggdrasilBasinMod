@@ -23,6 +23,7 @@ public final class Preview {
         File out = new File(args[1]);
         out.mkdirs();
         if (args[2].equals("stats")) { stats(seed); return; }
+        if (args[2].equals("at")) { at(seed, Integer.parseInt(args[3]), Integer.parseInt(args[4]), out); return; }
         if (args[2].equals("sheet")) { sheet(seed, out); return; }
         if (args[2].equals("centers")) { centers(seed, out); return; }
         boolean ocean = args.length > 3 && args[3].equals("ocean");
@@ -40,7 +41,8 @@ public final class Preview {
     static void stats(long seed) {
         Map<String, Integer> kinds = new TreeMap<>();
         double maxExtent = 0, maxTree = 0, minArea = 1e9, maxArea = 0, ms = 0;
-        int n = 0, leaks = 0, badFalls = 0, fewFalls = 0, fewRamps = 0, badView = 0;
+        int n = 0, leaks = 0, badFalls = 0, fewFalls = 0, fewRamps = 0, badView = 0, brokenCreeks = 0, creekCount = 0, creekOnRamp = 0;
+        double worstOut = 0;
         for (int gx = -10; gx <= 10; gx++) for (int gz = -10; gz <= 10; gz++) {
             long t0 = System.nanoTime();
             BasinLayout l = BasinLayout.of(seed, Basin.cell(seed, gx, gz));
@@ -64,12 +66,47 @@ public final class Preview {
                 if (src == 0) badFalls++;
             }
             Terrain.Column c = new Terrain.Column();
+            for (BasinLayout.Polyline cr : l.creeks) {
+                creekCount++;
+                boolean broken = false, onRamp = false;
+                for (int i = 0; i < cr.n; i++) {
+                    int x = (int) Math.floor(cr.x[i]), z = (int) Math.floor(cr.z[i]);
+                    worstOut = Math.max(worstOut, -l.inside(x + .5, z + .5));
+                    Terrain.plan(l, x, z, fakeTop(l.seed, x, z, false), 63, c);
+                    boolean wet = c.water != Terrain.NONE || c.kind == Terrain.Kind.FORD || c.deck != Terrain.NONE || c.path && c.y == l.waterY;
+                    if (!wet) broken = true;
+                    if (l.fan(x + .5, z + .5, 70, l.floorY(x, z)) > l.floorY(x, z) + 3) onRamp = true;
+                }
+                if (broken) brokenCreeks++;
+                if (onRamp) creekOnRamp++;
+            }
             Terrain.plan(l, (int) Math.floor(l.viewX), (int) Math.floor(l.viewZ), 70, 63, c);
             if (c.kind != Terrain.Kind.FLOOR || c.y != l.viewY - 1) badView++;
         }
         System.out.printf(Locale.ROOT, "seed %d: %d basins %s%n  area %.2f..%.2f M blocks^2  maxExtent=%.0f (limit %.0f)  maxTreeAxis=%.0f (limit %d)%n"
-                + "  waterLeaks=%d  fallsWithoutSpring=%d  basinsUnder2Falls=%d  basinsUnder2Ramps=%d  badViewpoints=%d  build %.1f ms/basin%n",
-            seed, n, kinds, minArea, maxArea, maxExtent, BasinLayout.MAX_EXTENT, maxTree, Basin.MARGIN, leaks, badFalls, fewFalls, fewRamps, badView, ms / n);
+                + "  waterLeaks=%d  fallsWithoutSpring=%d  basinsUnder2Falls=%d  basinsUnder2Ramps=%d  badViewpoints=%d  build %.1f ms/basin%n"
+                + "  creeks=%d  brokenCreeks=%d (a centre point with no water)  creeksOverFans=%d  worstCreekOutside=%.1f blocks%n",
+            seed, n, kinds, minArea, maxArea, maxExtent, BasinLayout.MAX_EXTENT, maxTree, Basin.MARGIN, leaks, badFalls, fewFalls, fewRamps, badView, ms / n,
+            creekCount, brokenCreeks, creekOnRamp, worstOut);
+    }
+
+    /** Report and render the basin that owns a world position (for review cases such as X=-32520, Z=-27058). */
+    static void at(long seed, int x, int z, File out) throws Exception {
+        Basin b = Basin.at(seed, x, z);
+        BasinLayout l = BasinLayout.of(seed, b);
+        Terrain.Column c = new Terrain.Column();
+        int broken = 0;
+        double worst = 0;
+        for (BasinLayout.Polyline cr : l.creeks) for (int i = 0; i < cr.n; i++) {
+            int px = (int) Math.floor(cr.x[i]), pz = (int) Math.floor(cr.z[i]);
+            worst = Math.max(worst, -l.inside(px + .5, pz + .5));
+            Terrain.plan(l, px, pz, fakeTop(l.seed, px, pz, false), 63, c);
+            if (c.water == Terrain.NONE && c.kind != Terrain.Kind.FORD && c.deck == Terrain.NONE && !(c.path && c.y == l.waterY)) broken++;
+        }
+        Terrain.plan(l, x, z, fakeTop(l.seed, x, z, false), 63, c);
+        System.out.printf(Locale.ROOT, "basin %d,%d at %d,%d: %s creeks=%d dryCreekPoints=%d worstOutside=%.1f; column %d,%d kind=%s water=%s%n",
+            b.gridX(), b.gridZ(), b.x(), b.z(), l.typeName(), l.creeks.size(), broken, worst, x, z, c.kind, c.water == Terrain.NONE ? "none" : c.water);
+        render(seed, b, new File(out, "at_" + x + "_" + z + ".png"), false);
     }
 
     /** Water columns whose neighbour is dry ground lower than the water surface. Only scans around water. */

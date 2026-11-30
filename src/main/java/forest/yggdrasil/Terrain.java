@@ -78,8 +78,8 @@ final class Terrain {
         }
 
         if (u >= 0) {
-            double fan = layout.fan(cx, cz, rimY, floor);
-            if (fan > y + .5) { y = fan; kind = Kind.BAND; }
+            double fan = layout.fan(cx, cz, rimY, floor), lift = 0;
+            if (fan > y + .5) { lift = fan - y; y = fan; kind = Kind.BAND; }
             double dt = Math.hypot(cx - layout.treeX, cz - layout.treeZ), flat = TreeShape.TRUNK_R + 45;
             if (kind == Kind.FLOOR && dt < flat + 40)
                 y = layout.treeBaseY + (y - layout.treeBaseY) * Noise.smooth((dt - flat) / 40);
@@ -90,10 +90,13 @@ final class Terrain {
 
             BasinLayout.Pool[] pool = new BasinLayout.Pool[1];
             double e = layout.waterEdge(cx, cz, pool);
-            boolean fallFace = kind == Kind.BAND && layout.waterfallDistance(cx, cz) < 22;
-            if (!fallFace && e < 5) {
+            // Only the face the water falls from stays dry; the cliff feet beside it can hold the pool and creek.
+            boolean fallFace = kind == Kind.BAND && u < 2 && layout.waterfallDistance(cx, cz) < 22;
+            // Where a creek crosses a fan it cuts a shallow valley through it rather than a slot.
+            double bank = 5 + Math.min(40, lift * 1.2);
+            if (!fallFace && e < bank) {
                 if (e >= 0) {
-                    y = layout.waterY + (y - layout.waterY) * Noise.smooth(e / 5);
+                    y = layout.waterY + (y - layout.waterY) * Noise.smooth(e / bank);
                 } else {
                     int depth = pool[0] != null ? 1 + (int) Math.round(Math.min(pool[0].depth() - 1, -e / 2.5)) : 1;
                     y = layout.waterY - depth;

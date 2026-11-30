@@ -128,8 +128,9 @@ public final class BasinLayout {
         if (center == Center.CENOTE) { ringR = rr(r, 230, 280); lakeR = ringR - 3; lakeNoise = 0; ringH = rr(r, 14, 20); }
         P pond = placePond(r);
         placeFalls(inside, r);
-        for (int i = 0; i < falls.size(); i++) creek(gridPath(pools.get(i).center(), pond, 3), r, i == 0, rr(r, 13, 18));
+        // Fans first, so the creeks know where the walkable slopes are and route round them.
         placeRamps(inside, r);
+        for (int i = 0; i < falls.size(); i++) creek(gridPath(pools.get(i).center(), pond, 3), r, i == 0, rr(r, 13, 18));
         if (style == CliffStyle.STONE) {
             palette = new String[] {"birch", "super_birch_bees_0002", "oak", "fancy_oak"};
             paletteWeight = new double[] {.28, .14, .32, .26};
@@ -440,37 +441,58 @@ public final class BasinLayout {
     }
 
     /**
-     * Route over the cell grid from a to b through open ground, preferring cells well inside the outline.
-     * Returns sparse control points (every few cells) ending at b, or within stop blocks of it.
+     * Cheapest route over the cell grid from a to b that never leaves the outline (Dijkstra on inside cells, steps
+     * near the edge cost more). Returns sparse control points ending at b, or at the last cell within stop blocks.
      */
     private List<P> gridPath(P a, P b, double stop) {
-        List<P> out = new ArrayList<>();
-        out.add(a);
-        int cur = cellOf(a), goal = cellOf(b);
-        int gi = goal % N, gj = goal / N;
-        Set<Integer> visited = new HashSet<>();
-        for (int k = 0; k < 600; k++) {
-            int ci = cur % N, cj = cur / N;
-            if (Math.hypot(ci - gi, cj - gj) * G <= Math.max(stop, G * 2)) break;
-            visited.add(cur);
-            int next = -1;
-            double bs = -1e18;
+        int from = cellOf(a), goal = cellOf(b);
+        if (sd[from] <= 0) from = nearestInside(from);
+        if (sd[goal] <= 0) goal = nearestInside(goal);
+        double[] cost = new double[N * N];
+        int[] prev = new int[N * N];
+        Arrays.fill(cost, Double.POSITIVE_INFINITY);
+        Arrays.fill(prev, -1);
+        PriorityQueue<double[]> open = new PriorityQueue<>(Comparator.comparingDouble(e -> e[0]));
+        cost[from] = 0;
+        open.add(new double[] {0, from});
+        int gi = goal % N, gj = goal / N, end = -1;
+        while (!open.isEmpty()) {
+            double[] e = open.poll();
+            int c = (int) e[1];
+            if (e[0] > cost[c]) continue;
+            int ci = c % N, cj = c / N;
+            if (c == goal || Math.hypot(ci - gi, cj - gj) * G <= stop && stop > G * 3) { end = c; break; }
             for (int db = -1; db <= 1; db++) for (int da = -1; da <= 1; da++) {
                 if (da == 0 && db == 0) continue;
                 int ni = ci + da, nj = cj + db;
                 if (ni < 0 || nj < 0 || ni >= N || nj >= N) continue;
                 int q = at(ni, nj);
-                if (visited.contains(q) || sd[q] < 2.5 * G) continue;
-                double s = -Math.hypot(ni - gi, nj - gj) + Math.min(sd[q] / G, 8) * .35;
-                if (s > bs) { bs = s; next = q; }
+                if (sd[q] <= 0) continue;
+                double depth = sd[q] / G, step = Math.hypot(da, db) * (1 + 6 / Math.max(.5, depth) + (depth < 2.5 ? 8 : 0));
+                if (cost[c] + step < cost[q]) { cost[q] = cost[c] + step; prev[q] = c; open.add(new double[] {cost[q], q}); }
             }
-            if (next < 0) break;
-            cur = next;
-            if (k % 5 == 4) out.add(cellCenter(cur));
         }
-        if (stop <= G * 3) out.add(b);
-        else out.add(cellCenter(cur));
+        if (end < 0) end = from;
+        List<Integer> cellsOnPath = new ArrayList<>();
+        for (int c = end; c >= 0; c = prev[c]) cellsOnPath.add(c);
+        Collections.reverse(cellsOnPath);
+        List<P> out = new ArrayList<>();
+        out.add(a);
+        for (int k = 3; k < cellsOnPath.size() - 2; k += 4) out.add(cellCenter(cellsOnPath.get(k)));
+        out.add(end == goal && stop <= G * 3 ? b : cellCenter(end));
         return out;
+    }
+
+    private int nearestInside(int q) {
+        int best = q;
+        double bd = Double.MAX_VALUE;
+        int qi = q % N, qj = q / N;
+        for (int c = 0; c < sd.length; c++) {
+            if (sd[c] <= G) continue;
+            double d = Math.hypot(c % N - qi, c / N - qj);
+            if (d < bd) { bd = d; best = c; }
+        }
+        return best;
     }
 
     // ---------------------------------------------------------------- queries
@@ -784,7 +806,31 @@ public final class BasinLayout {
                 smooth.set(i, pts.get(i).mul(.5).add(pts.get(i - 1).add(pts.get(i + 1)).mul(.25)));
             pts = smooth;
         }
+        for (int iter = 0; iter < 80; iter++) {
+            boolean moved = false;
+            for (int i = 1; i < pts.size() - 1; i++) {
+                P p = pts.get(i);
+                if (p.dist(plunge) <= 22) continue;
+                Shape s = new Shape();
+                shape(p.x, p.z, s);
+                double need = 3.4 + 5 + 2;
+                if (s.u < need) { pts.set(i, p.add(inward(p).mul(Math.min(4, need - s.u + .5)))); moved = true; }
+            }
+            if (!moved) break;
+        }
         pts = resample(pts, 3);
+        // Anything still near or past the edge climbs the coarse distance field, which has no small-scale wiggle.
+        for (int i = 1; i < pts.size() - 1; i++) {
+            P p = pts.get(i);
+            if (p.dist(plunge) <= 8) continue;
+            for (int k = 0; k < 120 && inside(p.x, p.z) < 11; k++) p = p.add(gradient(p).mul(2));
+            pts.set(i, p);
+        }
+        // The channel starts at the plunge pool, not inside the cliff face the water falls from.
+        for (int i = Math.min(pts.size() - 2, 25); i >= 1; i--) {
+            P p = pts.get(i);
+            if (waterfallDistance(p.x, p.z) < 24 && inside(p.x, p.z) < 3) pts.remove(i);
+        }
         double[] widths = new double[pts.size()];
         double total = 3 * (pts.size() - 1);
         long ws = seed + 61 + creeks.size() * 7919L;
