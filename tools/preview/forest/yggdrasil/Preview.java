@@ -24,6 +24,7 @@ public final class Preview {
         out.mkdirs();
         if (args[2].equals("stats")) { stats(seed); return; }
         if (args[2].equals("sheet")) { sheet(seed, out); return; }
+        if (args[2].equals("centers")) { centers(seed, out); return; }
         boolean ocean = args.length > 3 && args[3].equals("ocean");
         int count = Integer.parseInt(args[2]), done = 0;
         for (int gx = -3; gx <= 3 && done < count; gx++)
@@ -78,6 +79,11 @@ public final class Preview {
             for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) cols.add(key((int) Math.floor(p.x[i]) + dx, (int) Math.floor(p.z[i]) + dz));
         for (BasinLayout.Pool p : l.pools)
             for (int dx = (int) -p.r() - 3; dx <= p.r() + 3; dx++) for (int dz = (int) -p.r() - 3; dz <= p.r() + 3; dz++) cols.add(key((int) Math.floor(p.x()) + dx, (int) Math.floor(p.z()) + dz));
+        if (l.lakeR > 0 && lakeChecks.getAndDecrement() > 0) {
+            int rad = (int) (l.lakeR + l.lakeNoise + 20);
+            for (int dx = -rad; dx <= rad; dx++) for (int dz = -rad; dz <= rad; dz++)
+                if (dx * dx + dz * dz <= rad * rad) cols.add(key((int) Math.floor(l.treeX) + dx, (int) Math.floor(l.treeZ) + dz));
+        }
         Map<Long, int[]> plan = new HashMap<>();
         Terrain.Column c = new Terrain.Column();
         int leaks = 0;
@@ -93,6 +99,9 @@ public final class Preview {
         return leaks;
     }
 
+    /** Full lake scans are slow; only the first few lake basins of a stats run get one. */
+    static final java.util.concurrent.atomic.AtomicInteger lakeChecks = new java.util.concurrent.atomic.AtomicInteger(30);
+
     static long key(int x, int z) { return ((long) x << 32) | (z & 0xffffffffL); }
 
     static int[] get(Map<Long, int[]> plan, BasinLayout l, int x, int z, Terrain.Column c, boolean ocean) {
@@ -100,6 +109,34 @@ public final class Preview {
             Terrain.plan(l, x, z, fakeTop(l.seed, x, z, ocean), 63, c);
             return new int[] {c.y, c.water};
         });
+    }
+
+    /** One render per centre type (land), cropped around the tree, on a 3 x 2 sheet. */
+    static void centers(long seed, File out) throws Exception {
+        Map<BasinLayout.Center, Basin> pick = new EnumMap<>(BasinLayout.Center.class);
+        for (int gx = -8; gx <= 8; gx++) for (int gz = -8; gz <= 8; gz++) {
+            Basin b = Basin.cell(seed, gx, gz);
+            pick.putIfAbsent(BasinLayout.of(seed, b).center, b);
+        }
+        int s = 700;
+        BufferedImage sheet = new BufferedImage(3 * s, 2 * s, BufferedImage.TYPE_INT_RGB);
+        int k = 0;
+        for (Basin b : pick.values()) {
+            File f = new File(out, "center_" + k + ".png");
+            render(seed, b, f, false);
+            BasinLayout l = BasinLayout.of(seed, b);
+            BufferedImage img = ImageIO.read(f);
+            int cx = (int) ((l.treeX - b.x() + R) / STEP), cz = (int) ((l.treeZ - b.z() + R) / STEP), half = 300;
+            int x0 = Math.max(0, Math.min(N - 2 * half, cx - half)), z0 = Math.max(0, Math.min(N - 2 * half, cz - half));
+            Graphics2D g = sheet.createGraphics();
+            g.drawImage(img.getSubimage(x0, z0, 2 * half, 2 * half).getScaledInstance(s, s, Image.SCALE_SMOOTH), (k % 3) * s, (k / 3) * s, null);
+            g.setColor(Color.WHITE);
+            g.setFont(new Font("SansSerif", Font.BOLD, 24));
+            g.drawString(l.typeName(), (k % 3) * s + 12, (k / 3) * s + 30);
+            g.dispose();
+            k++;
+        }
+        ImageIO.write(sheet, "png", new File(out, "centers_" + seed + ".png"));
     }
 
     static void sheet(long seed, File out) throws Exception {

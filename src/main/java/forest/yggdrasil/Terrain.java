@@ -12,6 +12,7 @@ final class Terrain {
     static final class Column {
         int y;            // top solid block (the bed under water)
         int water = NONE; // top water block, or NONE
+        int deck = NONE;  // bridge deck block above a gorge creek, or NONE
         int topY;         // vanilla top block before the edit
         Kind kind = Kind.UNTOUCHED;
         boolean path, pool;
@@ -41,6 +42,7 @@ final class Terrain {
         double y;
         Kind kind;
         c.water = NONE;
+        c.deck = NONE;
         c.path = false;
         c.pool = false;
         c.topY = topY;
@@ -55,7 +57,8 @@ final class Terrain {
                 y = floor;
             } else {
                 double t = u / band, rho = layout.rampiness(cx, cz);
-                double p = cliff(layout, cx, cz, t) * (1 - rho) + .5 * (t + Noise.smooth(t)) * rho;
+                double p = layout.center == BasinLayout.Center.TERRACE ? terrace(layout, cx, cz, t)
+                    : cliff(layout, cx, cz, t) * (1 - rho) + .5 * (t + Noise.smooth(t)) * rho;
                 kind = Kind.BAND;
                 y = rimY + (floor - rimY) * p;
             }
@@ -81,6 +84,10 @@ final class Terrain {
             if (kind == Kind.FLOOR && dt < flat + 40)
                 y = layout.treeBaseY + (y - layout.treeBaseY) * Noise.smooth((dt - flat) / 40);
 
+            double wall = layout.ringWall(cx, cz, floor);
+            if (wall > y + .5) { y = wall; kind = Kind.BAND; }
+            double dry = y;
+
             BasinLayout.Pool[] pool = new BasinLayout.Pool[1];
             double e = layout.waterEdge(cx, cz, pool);
             boolean fallFace = kind == Kind.BAND && layout.waterfallDistance(cx, cz) < 22;
@@ -96,13 +103,27 @@ final class Terrain {
                 }
             }
             if (layout.walkDistance(cx, cz) < 1.7) {
-                if (kind == Kind.WATER && !c.pool) {
+                boolean still = pool[0] == BasinLayout.LAKE || pool[0] == BasinLayout.SINK;
+                if (layout.center == BasinLayout.Center.GORGE && dry - y > 3) {
+                    c.deck = (int) Math.round(dry);   // plank bridge across the gorge at meadow height
+                } else if (kind == Kind.WATER && still) {
+                    y = layout.waterY; c.water = NONE; c.pool = false; kind = Kind.FLOOR; c.path = true;  // causeway level with the lake
+                } else if (kind == Kind.WATER && !c.pool) {
                     if (((x + z) & 1) == 0) { y = layout.waterY; c.water = NONE; kind = Kind.FORD; }
                 } else if (kind == Kind.FLOOR || kind == Kind.BAND) c.path = true;
             }
         }
         c.y = (int) Math.round(y);
         c.kind = kind;
+    }
+
+    /** Amphitheatre: wide flat steps with short vertical risers, 0 at the rim, 1 at the floor. */
+    private static double terrace(BasinLayout layout, double x, double z, double t) {
+        int n = 6 + layout.terraces;
+        double q = Noise.clamp(t * n + .25 * Noise.fbm(layout.seed + 43, x, z, 80, 1), 0, n);
+        int i = (int) Math.min(n - 1, Math.floor(q));
+        double f = q - i;
+        return Noise.clamp((i + Noise.smooth((f - .82) / .18)) / n, 0, 1);
     }
 
     /** Stepped cliff profile: 0 at the rim, 1 at the floor, flat ledges between near-vertical drops. */

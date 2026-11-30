@@ -13,6 +13,15 @@ public final class BasinLayout {
     /** Outline rule: a lobed blob, or a winding valley that follows a noise contour. */
     public enum Archetype { LOBED, WINDING }
     enum CliffStyle { STONE, TERRACOTTA }
+    /** What surrounds the tree. Each outline only gets the centres that fit it (see the concept page). */
+    public enum Center { MEADOW, LAKE, TERRACE, CENOTE, HORSESHOE, GORGE }
+    private static final Center[] LOBED_CENTERS = {Center.MEADOW, Center.LAKE, Center.TERRACE, Center.CENOTE, Center.HORSESHOE};
+    private static final Center[] WINDING_CENTERS = {Center.MEADOW, Center.LAKE, Center.TERRACE, Center.GORGE};
+    /** Marker pools returned by waterEdge for the lake and the walled sinkhole pool. */
+    static final Pool LAKE = new Pool(0, 0, 0, 2), SINK = new Pool(0, 0, 0, 3);
+    static final double ISLAND = TreeShape.TRUNK_R + 45;
+    /** How far the gorge centre lifts the meadow above the water. */
+    static final int GORGE_LIFT = 18;
 
     /** Blocks from the centre that any edit may reach; the centre sits at least 1,600 blocks inside its cell. */
     static final double MAX_EXTENT = 1500;
@@ -63,6 +72,8 @@ public final class BasinLayout {
     public final Archetype type;
     final long seed;
     final CliffStyle style;
+    public final Center center;
+    double lakeR, lakeNoise, ringR, ringH;
     public final int waterY;
     final double cliffW, slopeW, outerBand;
     final int terraces;
@@ -95,8 +106,10 @@ public final class BasinLayout {
         Random r = new Random(Noise.hash(worldSeed ^ 0x4C41594FL, basin.gridX(), basin.gridZ()));
         type = Noise.unit(Noise.hash(worldSeed ^ 0x54595045L, basin.gridX(), basin.gridZ())) < .5 ? Archetype.LOBED : Archetype.WINDING;
         style = Noise.unit(Noise.hash(worldSeed ^ 0x434C4946L, basin.gridX(), basin.gridZ())) < .5 ? CliffStyle.STONE : CliffStyle.TERRACOTTA;
+        Center[] fits = type == Archetype.LOBED ? LOBED_CENTERS : WINDING_CENTERS;
+        center = fits[(int) (Noise.unit(Noise.hash(worldSeed ^ 0x43454E54L, basin.gridX(), basin.gridZ())) * fits.length)];
         waterY = 4 + r.nextInt(3);
-        treeBaseY = waterY + 2;
+        treeBaseY = waterY + (center == Center.GORGE ? GORGE_LIFT + 2 : 2);
         cliffW = 6 + r.nextInt(6);
         slopeW = 46 + r.nextInt(26);
         outerBand = 28 + r.nextInt(13);
@@ -111,6 +124,8 @@ public final class BasinLayout {
         boolean[] inside = outline();
         distances(inside);
         placeTree(inside, r);
+        if (center == Center.LAKE) { lakeR = rr(r, 330, 420); lakeNoise = 70; }
+        if (center == Center.CENOTE) { ringR = rr(r, 230, 280); lakeR = ringR - 3; lakeNoise = 0; ringH = rr(r, 14, 20); }
         P pond = placePond(r);
         placeFalls(inside, r);
         for (int i = 0; i < falls.size(); i++) creek(gridPath(pools.get(i).center(), pond, 3), r, i == 0, rr(r, 13, 18));
@@ -332,20 +347,34 @@ public final class BasinLayout {
 
     /** Two or three waterfalls on the outline, far from the tree and from each other. */
     private void placeFalls(boolean[] inside, Random r) {
-        int want = 2 + r.nextInt(2);
+        boolean shoe = center == Center.HORSESHOE;
+        int want = shoe ? 5 : 2 + r.nextInt(2);
         List<Integer> edge = edgeCells(inside);
         List<P> chosen = new ArrayList<>();
         P tree = tree2();
+        // Horseshoe: a curtain of falls on the stretch of wall nearest the tree.
+        double facing = 0;
+        if (shoe) {
+            double nd = Double.MAX_VALUE;
+            for (int q : edge) { P c = cellCenter(q); double d = c.dist(tree); if (d < nd && d > 250) { nd = d; facing = c.sub(tree).angle(); } }
+        }
         for (int n = 0; n < want; n++) {
             int best = -1;
             double bestScore = -1;
             for (int q : edge) {
                 P c = cellCenter(q);
                 double dt = c.dist(tree);
-                if (dt < 450) continue;
+                if (dt < (shoe ? 250 : 450)) continue;
                 double sep = Double.MAX_VALUE;
                 for (P o : chosen) sep = Math.min(sep, c.dist(o));
-                if (sep < 600) continue;
+                if (sep < (shoe ? 80 : 600)) continue;
+                if (shoe) {
+                    double da = Math.abs(Math.atan2(Math.sin(c.sub(tree).angle() - facing), Math.cos(c.sub(tree).angle() - facing)));
+                    if (da > 1.25 || dt > 800) continue;
+                    double score = -Math.abs(sep == Double.MAX_VALUE ? 0 : sep - 110) - dt * .3 + r.nextDouble() * 40;
+                    if (score > bestScore || best < 0) { bestScore = score; best = q; }
+                    continue;
+                }
                 double score = Math.min(sep, 1500) + dt * .5 + r.nextDouble() * 120;
                 if (score > bestScore) { bestScore = score; best = q; }
             }
@@ -466,13 +495,14 @@ public final class BasinLayout {
     /** Width of the cliff or slope band measured inward from the outline. */
     double band(double x, double z, double hw) {
         if (waterfallDistance(x, z) < 16) return 2;
+        if (center == Center.TERRACE) return Math.max(cliffW, Math.min(150, .6 * hw));
         double slope = Math.max(cliffW, Math.min(slopeW, .55 * hw));
         return cliffW + (slope - cliffW) * rampiness(x, z);
     }
 
     int floorY(double x, double z) {
         double n = Noise.fbm(seed + 31, x, z, 95, 2);
-        return waterY + (int) Math.round(Noise.clamp(1.4 + 2.8 * n, 0, 4));
+        return waterY + (center == Center.GORGE ? GORGE_LIFT : 0) + (int) Math.round(Noise.clamp(1.4 + 2.8 * n, 0, 4));
     }
 
     /** Distance to the nearest waterfall edge point. */
@@ -495,7 +525,30 @@ public final class BasinLayout {
             double ep = Math.hypot(x - p.x, z - p.z) - p.r;
             if (ep < e) { e = ep; if (pool != null) pool[0] = p; }
         }
+        if (lakeR > 0) {
+            double dt = Math.hypot(x - treeX, z - treeZ);
+            if (dt < lakeR + lakeNoise + 12) {
+                double el = Math.max(dt - (lakeR + lakeNoise * Noise.fbm(seed + 141, x, z, 160, 2)), ISLAND - dt);
+                if (el < e) {
+                    Shape s = new Shape();
+                    shape(x, z, s);
+                    el = Math.max(el, band(x, z, s.hw) + 15 - s.u);
+                    if (el < e) { e = el; if (pool != null) pool[0] = center == Center.CENOTE ? SINK : LAKE; }
+                }
+            }
+        }
         return e;
+    }
+
+    /** Height of the stone ring round the sinkhole pool, or -infinity; gaps are left for paths and creeks. */
+    double ringWall(double x, double z, double floor) {
+        if (center != Center.CENOTE) return Double.NEGATIVE_INFINITY;
+        double d = Math.hypot(x - treeX, z - treeZ) - ringR;
+        if (d < 0 || d > 40) return Double.NEGATIVE_INFINITY;
+        if (walkDistance(x, z) < 9) return Double.NEGATIVE_INFINITY;
+        double[] w = new double[1];
+        for (Polyline c : creeks) { double cd = c.distance(x, z, w); if (cd != Double.POSITIVE_INFINITY && cd - w[0] < 9) return Double.NEGATIVE_INFINITY; }
+        return floor + ringH * (d < 3 ? 1 : 1 - Noise.smooth((d - 3) / 30));
     }
 
     double walkDistance(double x, double z) {
@@ -646,7 +699,15 @@ public final class BasinLayout {
     }
 
     public String typeName() {
-        return (type == Archetype.LOBED ? "lobed" : "winding") + " basin, " + (style == CliffStyle.STONE ? "grey cliffs" : "red cliffs");
+        String c = switch (center) {
+            case MEADOW -> "open meadow";
+            case LAKE -> "island lake";
+            case TERRACE -> "terraced bowl";
+            case CENOTE -> "walled sinkhole pool";
+            case HORSESHOE -> "horseshoe falls";
+            case GORGE -> "root-bridge gorge";
+        };
+        return (type == Archetype.LOBED ? "lobed" : "winding") + " basin, " + c + ", " + (style == CliffStyle.STONE ? "grey cliffs" : "red cliffs");
     }
 
     // ---------------------------------------------------------------- builders

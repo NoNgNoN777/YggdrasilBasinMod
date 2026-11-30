@@ -120,7 +120,16 @@ public final class Worldgen {
                 }
         }
 
-        // Spring and falling sheet of the waterfall, placed whole so it shows at once.
+        // Bridge decks over gorge creeks: one row of dark oak at meadow height, Shroomlight every few blocks below.
+        for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) {
+            Terrain.Column c = plan[(i + 1) * 18 + j + 1];
+            if (c.deck == Terrain.NONE || c.deck <= c.y) continue;
+            int x = x0 + i, z = z0 + j;
+            chunk.setBlockState(pos.set(x, c.deck, z), Blocks.DARK_OAK_WOOD.defaultBlockState(), false);
+            if (Math.floorMod(x + z, 7) == 0) chunk.setBlockState(pos.set(x, c.deck - 1, z), Blocks.SHROOMLIGHT.defaultBlockState(), false);
+        }
+
+        // Springs and falling sheets of the waterfalls, placed whole so they show at once.
         int spring = Terrain.springY(sea);
         for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) {
             int x = x0 + i, z = z0 + j, w = Terrain.waterfall(layout, x, z);
