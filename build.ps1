@@ -1,4 +1,4 @@
-param([string]$Install = 'D:/minecraft/Install', [string]$JdkBin = "$env:JAVA_HOME/bin")
+param([string]$Install = 'D:/minecraft/Install', [string]$JdkBin = "$env:JAVA_HOME/bin", [switch]$WithProbe)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $version = '21.1.268'
@@ -25,3 +25,17 @@ $argsFile.Replace('\','/') | Set-Content build/javac.args -Encoding utf8NoBOM
 if ($LASTEXITCODE) { throw 'Compilation failed' }
 & "$JdkBin/jar.exe" --create --file build/yggdrasil-basin-0.3.1.jar -C build/classes . -C src/main/resources .
 if ($LASTEXITCODE) { throw 'Packaging failed' }
+
+if ($WithProbe) {
+    $qaClasses = New-Item -ItemType Directory -Force build/qa/classes
+    $mods = New-Item -ItemType Directory -Force build/qa/game/mods
+    $modJar = (Resolve-Path build/yggdrasil-basin-0.3.1.jar).Path
+    $probeArgs = @('--release','21','-encoding','UTF-8','-proc:none','-classpath',
+        ('"' + (($classpath + $modJar) -join ';') + '"'),'-d','build/qa/classes','build/qa/Probe.java')
+    $probeArgs.Replace('\','/') | Set-Content build/qa/javac.args -Encoding utf8NoBOM
+    & "$JdkBin/javac.exe" '@build/qa/javac.args'
+    if ($LASTEXITCODE) { throw 'Probe compilation failed' }
+    & "$JdkBin/jar.exe" --create --file "$($mods.FullName)/probe.jar" -C $qaClasses.FullName . -C build/qa/res .
+    if ($LASTEXITCODE) { throw 'Probe packaging failed' }
+    Copy-Item -LiteralPath $modJar -Destination $mods.FullName
+}

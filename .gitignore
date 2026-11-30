@@ -4,5 +4,6 @@ build/qa/classes/
 build/qa/game/
 build/server-test/
 build/javac.args
+build/qa/javac.args
 *.jar
 *.class

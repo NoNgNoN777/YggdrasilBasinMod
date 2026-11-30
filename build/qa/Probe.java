@@ -250,8 +250,12 @@ public class Probe {
         for (int y = b.waterY - 2; y <= b.waterY + 40; y++) {
             BlockState s = level.getBlockState(new BlockPos(x, y, z));
             if (!s.isSolid() || s.is(BlockTags.LEAVES)) continue;
-            if (!level.getBlockState(new BlockPos(x, y + 1, z)).isSolid() && !level.getBlockState(new BlockPos(x, y + 2, z)).isSolid())
-                return new BlockPos(x, y, z);
+            BlockPos ground = new BlockPos(x, y, z);
+            BlockState feet = level.getBlockState(ground.above());
+            BlockState head = level.getBlockState(ground.above(2));
+            if (feet.getFluidState().isEmpty() && head.getFluidState().isEmpty()
+                && feet.getCollisionShape(level, ground.above()).isEmpty()
+                && head.getCollisionShape(level, ground.above(2)).isEmpty()) return ground;
         }
         return null;
     }
@@ -270,13 +274,13 @@ public class Probe {
                 if (sheet) { columns++; if (level.getFluidState(new BlockPos(x, (spring + b.waterY) / 2, z)).is(FluidTags.WATER)) falling++; }
             }
             out.add(String.format(Locale.ROOT, "#%d@%d,%d springs=%d sheet=%d/%d%s", n++, (int) wf[0], (int) wf[1], springs, falling, columns,
-                springs == 0 || falling < columns ? " BROKEN" : ""));
+                springs == 0 || columns == 0 || falling < columns ? " BROKEN" : ""));
         }
         return out;
     }
 
     static boolean isWood(BlockState s) {
-        return s.is(Blocks.DARK_OAK_WOOD) || s.is(Blocks.SHROOMLIGHT);
+        return s.is(Blocks.DARK_OAK_WOOD) || s.is(Blocks.SHROOMLIGHT) || s.is(Blocks.GLOWSTONE);
     }
 
     static String name(BlockState s) {

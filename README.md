@@ -4,6 +4,10 @@ NeoForge mod for Minecraft 1.21.1 (NeoForge 21.1.268): sunken Overworld basins, 
 
 Design notes: [DESIGN-HANDOFF.md](DESIGN-HANDOFF.md)
 
+[Latest progress and home playtest checklist (Thai)](HOME-TEST-HANDOFF.md)
+
+[Browse the 28 illustrated basin variants](concept/new-basin-concepts.html). Use a fresh world to test 0.3.1. Its three outline types change layouts at some coordinates used by 0.3.0, so newly generated chunks can meet older terrain abruptly.
+
 ## Build
 
 ```powershell
@@ -15,10 +19,8 @@ Output: `build/yggdrasil-basin-0.3.1.jar`
 ## In-game check
 
 ```powershell
-New-Item -ItemType Directory -Force build/qa/game/mods | Out-Null
-javac @build/qa.args
-jar --create --file build/qa/game/mods/probe.jar -C build/qa/classes . -C build/qa/res .
-# put build/yggdrasil-basin-0.3.1.jar in build/qa/game/mods (remove any 0.1.0 jar)
+.\build.ps1 -WithProbe
+# Keep only one version of Yggdrasil Basin in build/qa/game/mods.
 .\build\qa\launch.ps1
 ```
 
@@ -30,6 +32,6 @@ Look for `BASIN_QA` lines in `build/qa/game/client-test.log`. The old 0.1.0 run 
 
 ```bash
 javac --release 21 -d out src/main/java/forest/yggdrasil/{Noise,Basin,BasinLayout,TreeShape,Terrain}.java tools/preview/forest/yggdrasil/Preview.java
-java -cp out forest.yggdrasil.Preview 12345 render sheet     # contact sheet of the four archetypes
+java -cp out forest.yggdrasil.Preview 12345 render sheet     # four example variants on land and sea
 java -cp out forest.yggdrasil.Preview 12345 render 8 ocean   # eight basins over open sea
 ```

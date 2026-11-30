@@ -124,14 +124,19 @@ public final class Preview {
             BasinLayout.Pool start = l.pools.get(k);
             ArrayDeque<Long> q = new ArrayDeque<>();
             Set<Long> seen = new HashSet<>();
-            long s = key((int) Math.floor(start.x()), (int) Math.floor(start.z()));
+            int startX = (int) Math.floor(start.x()), startZ = (int) Math.floor(start.z());
+            if (get(plan, l, startX, startZ, c, ocean)[1] == Terrain.NONE) {
+                bad++;
+                continue;
+            }
+            long s = key(startX, startZ);
             q.add(s);
             seen.add(s);
             boolean reached = false;
             while (!q.isEmpty() && !reached && seen.size() < 3_000_000) {
                 long cur = q.poll();
                 int x = (int) (cur >> 32), z = (int) cur;
-                if (Math.hypot(x + .5 - pond.x(), z + .5 - pond.z()) < pond.r() + 1) { reached = true; break; }
+                if (Math.hypot(x + .5 - pond.x(), z + .5 - pond.z()) < pond.r()) { reached = true; break; }
                 for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
                     long nk = key(x + d[0], z + d[1]);
                     if (seen.contains(nk)) continue;
@@ -156,7 +161,7 @@ public final class Preview {
             int px = (int) Math.floor(cr.x[i]), pz = (int) Math.floor(cr.z[i]);
             worst = Math.max(worst, -l.inside(px + .5, pz + .5));
             Terrain.plan(l, px, pz, fakeTop(l.seed, px, pz, false), 63, c);
-            if (c.water == Terrain.NONE && c.kind != Terrain.Kind.FORD && c.deck == Terrain.NONE && !(c.path && c.y == l.waterY)) broken++;
+            if (c.water == Terrain.NONE && c.kind != Terrain.Kind.FORD) broken++;
         }
         Terrain.plan(l, x, z, fakeTop(l.seed, x, z, false), 63, c);
         System.out.printf(Locale.ROOT, "basin %d,%d at %d,%d: %s creeks=%d dryCreekPoints=%d worstOutside=%.1f fallsNotReachingPond=%d (land) %d (sea); column %d,%d kind=%s water=%s%n",
