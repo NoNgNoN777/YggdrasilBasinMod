@@ -1,0 +1,48 @@
+package forest.yggdrasil;
+
+import com.mojang.brigadier.Command;
+import java.util.Locale;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+
+@Mod("yggdrasil")
+public final class Yggdrasil {
+    public Yggdrasil() {
+        NeoForge.EVENT_BUS.addListener(Yggdrasil::commands);
+        NeoForge.EVENT_BUS.addListener(Yggdrasil::levelLoaded);
+    }
+
+    private static void levelLoaded(LevelEvent.Load event) {
+        if (event.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD)
+            Worldgen.overworld = level.getChunkSource().getGenerator();
+    }
+
+    private static void commands(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("yggdrasil").then(Commands.literal("locate").executes(ctx -> {
+            var source = ctx.getSource();
+            if (source.getLevel().dimension() != Level.OVERWORLD) {
+                source.sendFailure(Component.literal("Yggdrasil grows in the Overworld."));
+                return 0;
+            }
+            var pos = source.getPosition();
+            long seed = source.getLevel().getSeed();
+            var layout = Basin.nearest(seed, (int) Math.floor(pos.x), (int) Math.floor(pos.z)).layout(seed);
+            String tp = String.format(Locale.ROOT, "/tp @s %.1f %d %.1f %.0f %.0f",
+                layout.viewX, layout.viewY, layout.viewZ, layout.viewYaw, layout.viewPitch);
+            Component view = Component.literal(tp).withStyle(style -> style.withUnderlined(true)
+                .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, tp))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Click to put this in chat"))));
+            source.sendSuccess(() -> Component.literal("Yggdrasil (" + layout.typeName() + "): X " + Math.round(layout.treeX)
+                + "  Z " + Math.round(layout.treeZ) + "   |   View: ").append(view), false);
+            return Command.SINGLE_SUCCESS;
+        })));
+    }
+}

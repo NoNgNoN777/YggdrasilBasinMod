@@ -1,0 +1,18 @@
+modLoader="javafml"
+loaderVersion="[4,5)"
+license="All Rights Reserved"
+[[mods]]
+modId="yggdrasil"
+version="0.2.0"
+displayName="Yggdrasil Basin"
+description="A sunken Overworld biome beneath a world tree."
+[[dependencies.yggdrasil]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+[[dependencies.yggdrasil]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.268,21.2)"
+[[mixins]]
+config="yggdrasil.mixins.json"

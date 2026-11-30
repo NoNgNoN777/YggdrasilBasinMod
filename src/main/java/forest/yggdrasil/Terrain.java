@@ -1,0 +1,133 @@
+package forest.yggdrasil;
+
+/**
+ * Pure per-column terrain plan. Given the vanilla surface height of a column, it decides the new surface, any water
+ * on it, and what kind of ground it is. Worldgen turns the plan into blocks and seals the exposed faces.
+ */
+final class Terrain {
+    static final int NONE = Integer.MIN_VALUE;
+
+    enum Kind { UNTOUCHED, FLOOR, BAND, OUTER, SPINE, WATER, FORD }
+
+    static final class Column {
+        int y;            // top solid block (the bed under water)
+        int water = NONE; // top water block, or NONE
+        int topY;         // vanilla top block before the edit
+        Kind kind = Kind.UNTOUCHED;
+        boolean path, pool;
+
+        boolean processed() { return kind != Kind.UNTOUCHED; }
+
+        /** The vanilla top block is kept when the surface height did not move. */
+        boolean keepsTop() {
+            return y == topY && water == NONE && (kind == Kind.FLOOR || kind == Kind.BAND) && !path;
+        }
+    }
+
+    private Terrain() {}
+
+    /** Y where the waterfall leaves the cliff face; always under the rim, which is at least sea + 4. */
+    static int springY(int sea) {
+        return sea + 2;
+    }
+
+    static void plan(BasinLayout layout, int x, int z, int topY, int sea, Column c) {
+        double cx = x + .5, cz = z + .5;
+        BasinLayout.Shape s = new BasinLayout.Shape();
+        layout.shape(cx, cz, s);
+        double u = s.u;
+        int rimY = Math.max(sea + 4, topY);
+        int floor = layout.floorY(cx, cz);
+        double y;
+        Kind kind;
+        c.water = NONE;
+        c.path = false;
+        c.pool = false;
+        c.topY = topY;
+
+        if (u >= 0) {
+            double band = layout.band(cx, cz, s.hw);
+            if (layout.waterfallDistance(cx, cz) < 16) {
+                kind = u < 2 ? Kind.BAND : Kind.FLOOR;
+                y = u < 2 ? rimY : floor;
+            } else if (u >= band) {
+                kind = Kind.FLOOR;
+                y = floor;
+            } else {
+                double t = u / band, rho = layout.rampiness(cx, cz);
+                double p = cliff(layout, cx, cz, t) * (1 - rho) + .5 * (t + Noise.smooth(t)) * rho;
+                kind = Kind.BAND;
+                y = rimY + (floor - rimY) * p;
+            }
+        } else {
+            kind = Kind.UNTOUCHED;
+            y = topY;
+            if (topY < sea + 4) {
+                // Low ground and sea around the rim: raise a ridge so the outside water stays outside.
+                double raised = sea + 4 + (topY - sea - 4) * Noise.smooth(-u / layout.outerBand);
+                if (raised > topY + .5) { y = raised; kind = Kind.OUTER; }
+            }
+            double spine = layout.spineY(cx, cz, sea);
+            if (spine != Integer.MIN_VALUE) {
+                double lifted = rimY + (spine - rimY) * Noise.smooth(-u / 30);
+                if (lifted > y + .5) { y = lifted; kind = Kind.SPINE; }
+            }
+        }
+
+        if (u >= 0) {
+            double fan = layout.fan(cx, cz, rimY, floor);
+            if (fan > y + .5) { y = fan; kind = Kind.BAND; }
+            double dt = Math.hypot(cx - layout.treeX, cz - layout.treeZ), flat = TreeShape.TRUNK_R + 45;
+            if (kind == Kind.FLOOR && dt < flat + 40)
+                y = layout.treeBaseY + (y - layout.treeBaseY) * Noise.smooth((dt - flat) / 40);
+
+            BasinLayout.Pool[] pool = new BasinLayout.Pool[1];
+            double e = layout.waterEdge(cx, cz, pool);
+            boolean fallFace = kind == Kind.BAND && layout.waterfallDistance(cx, cz) < 22;
+            if (!fallFace && e < 5) {
+                if (e >= 0) {
+                    y = layout.waterY + (y - layout.waterY) * Noise.smooth(e / 5);
+                } else {
+                    int depth = pool[0] != null ? 1 + (int) Math.round(Math.min(pool[0].depth() - 1, -e / 2.5)) : 1;
+                    y = layout.waterY - depth;
+                    c.water = layout.waterY;
+                    c.pool = pool[0] != null;
+                    kind = Kind.WATER;
+                }
+            }
+            if (layout.walkDistance(cx, cz) < 1.7) {
+                if (kind == Kind.WATER && !c.pool) {
+                    if (((x + z) & 1) == 0) { y = layout.waterY; c.water = NONE; kind = Kind.FORD; }
+                } else if (kind == Kind.FLOOR || kind == Kind.BAND) c.path = true;
+            }
+        }
+        c.y = (int) Math.round(y);
+        c.kind = kind;
+    }
+
+    /** Stepped cliff profile: 0 at the rim, 1 at the floor, flat ledges between near-vertical drops. */
+    private static double cliff(BasinLayout layout, double x, double z, double t) {
+        int n = layout.terraces;
+        double q = Noise.clamp(t * n + .3 * Noise.fbm(layout.seed + 41, x, z, 40, 1), 0, n);
+        int i = (int) Math.min(n - 1, Math.floor(q));
+        double f = q - i;
+        return Noise.clamp((i + Noise.smooth((f - .45) / .55)) / n, 0, 1);
+    }
+
+    /** 1 = spring in the cliff face, 2 = falling sheet in front of it, 0 = neither. */
+    static int waterfall(BasinLayout layout, int x, int z) {
+        if (source(layout, x, z)) return 1;
+        double fx = layout.wfX + layout.wfNX * 1.4, fz = layout.wfZ + layout.wfNZ * 1.4;
+        if (Math.hypot(x + .5 - fx, z + .5 - fz) > 3.8 || layout.inside(x + .5, z + .5) < 2) return 0;
+        return source(layout, x + 1, z) || source(layout, x - 1, z) || source(layout, x, z + 1) || source(layout, x, z - 1) ? 2 : 0;
+    }
+
+    private static boolean source(BasinLayout layout, int x, int z) {
+        double fx = layout.wfX + layout.wfNX * 1.4, fz = layout.wfZ + layout.wfNZ * 1.4;
+        if (Math.hypot(x + .5 - fx, z + .5 - fz) > 3.2) return false;
+        double u = layout.inside(x + .5, z + .5);
+        if (u < .4 || u >= 2) return false;
+        return layout.inside(x + 1.5, z + .5) >= 2 || layout.inside(x - .5, z + .5) >= 2
+            || layout.inside(x + .5, z + 1.5) >= 2 || layout.inside(x + .5, z - .5) >= 2;
+    }
+}

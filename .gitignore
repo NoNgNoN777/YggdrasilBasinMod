@@ -1,0 +1,8 @@
+# compiled output and local test installs
+build/classes/
+build/qa/classes/
+build/qa/game/
+build/server-test/
+build/javac.args
+*.jar
+*.class

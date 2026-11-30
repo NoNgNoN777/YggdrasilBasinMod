@@ -1,0 +1,148 @@
+package forest.yggdrasil;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Skeleton of one basin's world tree in world coordinates: tapered limbs plus ellipsoid crowns. The height matches
+ * 0.1.0; trunk, roots, branches and crowns are scaled up so the trunk is about 2.5 times as wide.
+ */
+final class TreeShape {
+    static final double SCALE = 2.5;
+    static final double TRUNK_R = 19 * SCALE;
+    static final int TOP_Y = 316;
+
+    enum Part { TRUNK, BRANCH, ROOT, GATE }
+
+    record Limb(double ax, double ay, double az, double vx, double vy, double vz, double len2, double ra, double rb,
+                Part part, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {}
+
+    record Crown(double x, double y, double z, double w, double h) {}
+
+    private record V(double x, double y, double z) {}
+
+    final List<Limb> limbs = new ArrayList<>();
+    final List<Crown> crowns = new ArrayList<>();
+    final int baseY;
+    final long seed;
+    /** Horizontal reach of roots above ground; small trees keep out of this circle. */
+    final double groundReach = TRUNK_R * 3.2 + 34;
+    private final BasinLayout layout;
+    int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
+
+    TreeShape(BasinLayout layout) {
+        this.layout = layout;
+        this.seed = layout.seed ^ 0x54524545L;
+        this.baseY = layout.treeBaseY;
+        double a0 = layout.treeAngle;
+        V base = new V(layout.treeX, baseY, layout.treeZ);
+        double height = TOP_Y - baseY;
+        double step = (height - 14) / 12;
+
+        limb(new V(base.x, base.y - 8, base.z), new V(base.x, base.y + 34, base.z), TRUNK_R * 1.12, TRUNK_R * .97, Part.TRUNK);
+        V last = base;
+        double radius = TRUNK_R;
+        for (int level = 1; level <= 12; level++) {
+            V next = new V(base.x + 7 * Math.sin(level * .63 + a0), base.y + level * step, base.z + 6 * Math.sin(level * .89 + a0));
+            double width = Math.max(2.2, TRUNK_R * (1 - level / 12.6));
+            limb(last, next, radius, width, Part.TRUNK);
+            if (level >= 5 && level <= 10) {
+                for (int k = 0; k < 3; k++) {
+                    double angle = level * 2.39996 + k * 2.0944 + a0;
+                    double length = 1.55 * (35 + 70 * Math.sin((level - 4) * Math.PI / 9));
+                    V fork = offset(next, angle, length * .48, 22);
+                    V tip = offset(fork, angle + .17, length * .52, 20);
+                    limb(next, fork, width * .8, width * .42, Part.BRANCH);
+                    limb(fork, tip, width * .42, 2.2, Part.BRANCH);
+                    for (int sign : new int[] {-1, 1}) {
+                        V twig = offset(fork, angle + sign * .7, length * .44, 30);
+                        limb(fork, twig, width * .34, 1.6, Part.BRANCH);
+                        crown(twig, 26, 11);
+                    }
+                    crown(tip, 33, 13);
+                    crown(fork, 20, 9);
+                }
+            }
+            last = next;
+            radius = width;
+        }
+        limb(last, new V(base.x, TOP_Y, base.z), 2.2, 1.2, Part.TRUNK);
+        crown(new V(base.x, TOP_Y - 5, base.z), 26, 10);
+
+        // Ordinary roots, skipping any that would cross a walkway close to the ground.
+        for (int i = 0; i < 12; i++) {
+            double a = i * 2.39996 + a0;
+            boolean blocks = false;
+            for (double g : layout.approaches) {
+                double d = wrap(g - a);
+                if (d > -.12 && d < .48) blocks = true;
+            }
+            if (blocks) continue;
+            V shoulder = offset(base, a, TRUNK_R * .82, TRUNK_R * .72);
+            V arch = offset(base, a + .12, TRUNK_R * 1.95 + (i % 3) * 6, 24 + (i % 4) * 3);
+            V foot = offset(base, a + .25, TRUNK_R * 3.2 + (i % 3) * 12, -3);
+            V deep = offset(foot, a + .55, 60, -40);
+            limb(shoulder, base, 20, TRUNK_R * .92, Part.ROOT);
+            limb(shoulder, arch, 20, 11, Part.ROOT);
+            limb(arch, foot, 11, 7, Part.ROOT);
+            limb(foot, deep, 7, 2.5, Part.ROOT);
+        }
+        // Gate roots arch right over each walkway so the path runs underneath.
+        for (double g : layout.approaches) {
+            V shoulder = offset(base, g - .45, TRUNK_R * .85, TRUNK_R * .7);
+            V arch = offset(base, g + .02, TRUNK_R * 2.0, 31);
+            V foot = offset(base, g + .42, TRUNK_R * 3.3, -3);
+            V deep = offset(foot, g + .8, 55, -38);
+            limb(shoulder, base, 18, TRUNK_R * .9, Part.GATE);
+            limb(shoulder, arch, 18, 10, Part.GATE);
+            limb(arch, foot, 10, 7, Part.GATE);
+            limb(foot, deep, 7, 2.5, Part.GATE);
+        }
+    }
+
+    /** Shroomlight on the outer shell, mostly low on roots and trunk and on undersides that face the ground. */
+    boolean glow(Limb limb, int x, int y, int z, double normalY) {
+        double h = y - baseY, q;
+        switch (limb.part) {
+            case GATE -> q = h < 50 ? (normalY < -.2 ? .1 : .025) : 0;
+            case ROOT -> q = h < 45 && h > -2 ? (normalY < -.25 ? .022 : .007) : 0;
+            case TRUNK -> q = h < 70 && h > -2 ? (h < 28 ? .013 : .006) : 0;
+            default -> q = 0;
+        }
+        if (q == 0) return false;
+        if (limb.part != Part.TRUNK && Math.hypot(x + .5 - layout.treeX, z + .5 - layout.treeZ) < TRUNK_R * 1.1) return false;
+        if (layout.walkDistance(x + .5, z + .5) < 14) q *= 3;
+        return Noise.unit(Noise.hash(seed, Math.floorDiv(x, 3), Math.floorDiv(y, 3), Math.floorDiv(z, 3))) < q;
+    }
+
+    private void limb(V a, V b, double ra, double rb, Part part) {
+        double r = Math.max(ra, rb);
+        int x0 = (int) Math.floor(Math.min(a.x, b.x) - r), x1 = (int) Math.ceil(Math.max(a.x, b.x) + r);
+        int z0 = (int) Math.floor(Math.min(a.z, b.z) - r), z1 = (int) Math.ceil(Math.max(a.z, b.z) + r);
+        int y0 = (int) Math.floor(Math.min(a.y, b.y) - r), y1 = (int) Math.ceil(Math.max(a.y, b.y) + r);
+        double vx = b.x - a.x, vy = b.y - a.y, vz = b.z - a.z;
+        limbs.add(new Limb(a.x, a.y, a.z, vx, vy, vz, vx * vx + vy * vy + vz * vz, ra, rb, part, x0, y0, z0, x1, y1, z1));
+        grow(x0, z0, x1, z1);
+    }
+
+    private void crown(V c, double w, double h) {
+        crowns.add(new Crown(c.x, c.y, c.z, w, h));
+        grow((int) Math.floor(c.x - w), (int) Math.floor(c.z - w), (int) Math.ceil(c.x + w), (int) Math.ceil(c.z + w));
+    }
+
+    private void grow(int x0, int z0, int x1, int z1) {
+        minX = Math.min(minX, x0); minZ = Math.min(minZ, z0);
+        maxX = Math.max(maxX, x1); maxZ = Math.max(maxZ, z1);
+    }
+
+    private static V offset(V p, double a, double d, double dy) {
+        return new V(p.x + Math.cos(a) * d, p.y + dy, p.z + Math.sin(a) * d);
+    }
+
+    private static double wrap(double a) {
+        a %= Math.PI * 2;
+        if (a > Math.PI) a -= Math.PI * 2;
+        if (a < -Math.PI) a += Math.PI * 2;
+        return a;
+    }
+}

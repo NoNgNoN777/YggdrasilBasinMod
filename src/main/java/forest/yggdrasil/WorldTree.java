@@ -1,0 +1,57 @@
+package forest.yggdrasil;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
+
+/** Places the basin's tree skeleton into one chunk. Every chunk clips the same skeleton to its own bounds. */
+final class WorldTree {
+    private static final BlockState BARK = Blocks.DARK_OAK_WOOD.defaultBlockState();
+    private static final BlockState GLOW = Blocks.SHROOMLIGHT.defaultBlockState();
+    private static final BlockState GREEN = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+    private static final BlockState GOLD = Blocks.AZALEA_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+
+    private WorldTree() {}
+
+    static void draw(ChunkAccess chunk, TreeShape tree) {
+        int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ(), x1 = x0 + 15, z1 = z0 + 15;
+        if (x1 < tree.minX || x0 > tree.maxX || z1 < tree.minZ || z0 > tree.maxZ) return;
+        int minY = chunk.getMinBuildHeight(), maxY = chunk.getMaxBuildHeight() - 1;
+        var pos = new BlockPos.MutableBlockPos();
+        for (TreeShape.Crown c : tree.crowns) {
+            int w = (int) Math.ceil(c.w());
+            int ax = Math.max(x0, (int) Math.floor(c.x()) - w), bx = Math.min(x1, (int) Math.floor(c.x()) + w);
+            int az = Math.max(z0, (int) Math.floor(c.z()) - w), bz = Math.min(z1, (int) Math.floor(c.z()) + w);
+            for (int x = ax; x <= bx; x++) for (int z = az; z <= bz; z++) {
+                double norm = (sq(x + .5 - c.x()) + sq(z + .5 - c.z())) / sq(c.w());
+                double rough = .08 * Math.sin(x * .47) * Math.cos(z * .37);
+                if (norm > 1 + rough) continue;
+                double h = c.h() * Math.sqrt(Math.max(0, 1 + rough - norm));
+                for (int y = (int) Math.ceil(c.y() - h); y <= Math.min(maxY, c.y() + h); y++)
+                    chunk.setBlockState(pos.set(x, y, z), y >= c.y() + 2 ? GOLD : GREEN, false);
+            }
+        }
+        for (TreeShape.Limb l : tree.limbs) {
+            if (l.maxX() < x0 || l.minX() > x1 || l.maxZ() < z0 || l.minZ() > z1) continue;
+            int ax = Math.max(x0, l.minX()), bx = Math.min(x1, l.maxX());
+            int az = Math.max(z0, l.minZ()), bz = Math.min(z1, l.maxZ());
+            int ay = Math.max(minY, l.minY()), by = Math.min(maxY, l.maxY());
+            for (int x = ax; x <= bx; x++) for (int z = az; z <= bz; z++) for (int y = ay; y <= by; y++) {
+                double px = x + .5 - l.ax(), py = y + .5 - l.ay(), pz = z + .5 - l.az();
+                double t = l.len2() == 0 ? 0 : Math.clamp((px * l.vx() + py * l.vy() + pz * l.vz()) / l.len2(), 0, 1);
+                double ox = px - t * l.vx(), oy = py - t * l.vy(), oz = pz - t * l.vz();
+                double d2 = ox * ox + oy * oy + oz * oz, r = l.ra() + (l.rb() - l.ra()) * t;
+                if (d2 > r * r) continue;
+                boolean shell = d2 >= sq(Math.max(0, r - 1.1));
+                BlockState state = shell && tree.glow(l, x, y, z, oy / Math.sqrt(Math.max(d2, 1e-6))) ? GLOW : BARK;
+                chunk.setBlockState(pos.set(x, y, z), state, false);
+            }
+        }
+    }
+
+    private static double sq(double n) {
+        return n * n;
+    }
+}
