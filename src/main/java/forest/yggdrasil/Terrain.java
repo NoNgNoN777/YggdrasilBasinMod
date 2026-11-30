@@ -110,9 +110,9 @@ final class Terrain {
                 if (layout.center == BasinLayout.Center.GORGE && dry - y > 3) {
                     c.deck = (int) Math.round(dry);   // plank bridge across the gorge at meadow height
                 } else if (kind == Kind.WATER && still) {
-                    y = layout.waterY; c.water = NONE; c.pool = false; kind = Kind.FLOOR; c.path = true;  // causeway level with the lake
+                    c.deck = layout.waterY + 1;   // boardwalk one block above the lake, water keeps flowing underneath
                 } else if (kind == Kind.WATER && !c.pool) {
-                    if (((x + z) & 1) == 0) { y = layout.waterY; c.water = NONE; kind = Kind.FORD; }
+                    // Creeks are one block deep and waded; no stones, so nothing ever cuts the water off.
                 } else if (kind == Kind.FLOOR || kind == Kind.BAND) c.path = true;
             }
         }

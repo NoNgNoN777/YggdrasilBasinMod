@@ -4,12 +4,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 /** Places the basin's tree skeleton into one chunk. Every chunk clips the same skeleton to its own bounds. */
 final class WorldTree {
     private static final BlockState BARK = Blocks.DARK_OAK_WOOD.defaultBlockState();
     private static final BlockState GLOW = Blocks.SHROOMLIGHT.defaultBlockState();
+    private static final BlockState BEAD = Blocks.GLOWSTONE.defaultBlockState();
     private static final BlockState GREEN = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
     private static final BlockState GOLD = Blocks.AZALEA_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
 
@@ -20,6 +23,14 @@ final class WorldTree {
         if (x1 < tree.minX || x0 > tree.maxX || z1 < tree.minZ || z0 > tree.maxZ) return;
         int minY = chunk.getMinBuildHeight(), maxY = chunk.getMaxBuildHeight() - 1;
         var pos = new BlockPos.MutableBlockPos();
+        // Flush ground lights first; roots drawn afterwards simply cover the ones they land on.
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+            if (!tree.groundLight(x, z)) continue;
+            int y = chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, x & 15, z & 15);
+            BlockState top = chunk.getBlockState(pos.set(x, y, z));
+            if (!chunk.getBlockState(pos.set(x, y + 1, z)).getFluidState().isEmpty()) continue;
+            if (top.is(BlockTags.DIRT) || top.is(Blocks.DIRT_PATH)) chunk.setBlockState(pos.set(x, y, z), GLOW, false);
+        }
         for (TreeShape.Crown c : tree.crowns) {
             int w = (int) Math.ceil(c.w());
             int ax = Math.max(x0, (int) Math.floor(c.x()) - w), bx = Math.min(x1, (int) Math.floor(c.x()) + w);
@@ -45,7 +56,8 @@ final class WorldTree {
                 double d2 = ox * ox + oy * oy + oz * oz, r = l.ra() + (l.rb() - l.ra()) * t;
                 if (d2 > r * r) continue;
                 boolean shell = d2 >= sq(Math.max(0, r - 1.1));
-                BlockState state = shell && tree.glow(l, x, y, z, oy / Math.sqrt(Math.max(d2, 1e-6))) ? GLOW : BARK;
+                int light = shell ? tree.light(l, x, y, z, oy / Math.sqrt(Math.max(d2, 1e-6)), ox, oz) : TreeShape.NO_GLOW;
+                BlockState state = light == TreeShape.SHROOM ? GLOW : light == TreeShape.GLOWSTONE ? BEAD : BARK;
                 chunk.setBlockState(pos.set(x, y, z), state, false);
             }
         }

@@ -19,14 +19,22 @@ final class TreeShape {
 
     record Crown(double x, double y, double z, double w, double h) {}
 
+    /** A glowing sap streak: starts under a branch fork and winds down the trunk surface to the ground. */
+    record Streak(double angle, double topY, double phase) {}
+
+    static final int NO_GLOW = 0, SHROOM = 1, GLOWSTONE = 2;
+
     private record V(double x, double y, double z) {}
 
     final List<Limb> limbs = new ArrayList<>();
     final List<Crown> crowns = new ArrayList<>();
+    final List<Streak> streaks = new ArrayList<>();
     final int baseY;
     final long seed;
     /** Horizontal reach of roots above ground; small trees keep out of this circle. */
     final double groundReach = TRUNK_R * 3.2 + 34;
+    /** Horizontal reach of the crowns; the ground-light grid covers everything inside it. */
+    double canopyReach;
     private final BasinLayout layout;
     int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
 
@@ -61,12 +69,14 @@ final class TreeShape {
                     }
                     crown(tip, 33, 13);
                     crown(fork, 20, 9);
+                    streaks.add(new Streak(angle, next.y, level * 1.7 + k));
                 }
             }
             last = next;
             radius = width;
         }
         limb(last, new V(base.x, TOP_Y, base.z), 2.2, 1.2, Part.TRUNK);
+        for (Crown c : crowns) canopyReach = Math.max(canopyReach, Math.hypot(c.x - base.x, c.z - base.z) + c.w);
         crown(new V(base.x, TOP_Y - 5, base.z), 26, 10);
 
         // Ordinary roots, skipping any that would cross a walkway close to the ground.
@@ -113,6 +123,33 @@ final class TreeShape {
         if (limb.part != Part.TRUNK && Math.hypot(x + .5 - layout.treeX, z + .5 - layout.treeZ) < TRUNK_R * 1.1) return false;
         if (layout.walkDistance(x + .5, z + .5) < 14) q *= 3;
         return Noise.unit(Noise.hash(seed, Math.floorDiv(x, 3), Math.floorDiv(y, 3), Math.floorDiv(z, 3))) < q;
+    }
+
+    /**
+     * Light for a shell block: a sap streak on the trunk (Shroomlight with a Glowstone bead every few blocks), or the
+     * scattered Shroomlight above. ox/oz is the block's offset from the limb axis.
+     */
+    int light(Limb limb, int x, int y, int z, double normalY, double ox, double oz) {
+        if (limb.part == Part.TRUNK && y > baseY - 2) {
+            double r = Math.hypot(ox, oz);
+            if (r > 2.5) {
+                double a = Math.atan2(oz, ox);
+                for (Streak s : streaks) {
+                    if (y > s.topY) continue;
+                    double want = s.angle + .22 * Math.sin(y * .09 + s.phase) + .08 * Math.sin(y * .31 + s.phase * 2);
+                    double d = Math.abs(Math.atan2(Math.sin(a - want), Math.cos(a - want))) * r;
+                    if (d < .75) return Math.floorMod(y, 6) == 0 ? GLOWSTONE : SHROOM;
+                }
+            }
+        }
+        return glow(limb, x, y, z, normalY) ? SHROOM : NO_GLOW;
+    }
+
+    /** Ground-light grid under the roots and crown: one flush Shroomlight every 12 blocks keeps block light above 0. */
+    boolean groundLight(int x, int z) {
+        if (Math.floorMod(x, 12) != 6 || Math.floorMod(z, 12) != 6) return false;
+        double d = Math.hypot(x + .5 - layout.treeX, z + .5 - layout.treeZ);
+        return d > TRUNK_R + 2 && d < canopyReach;
     }
 
     private void limb(V a, V b, double ra, double rb, Part part) {

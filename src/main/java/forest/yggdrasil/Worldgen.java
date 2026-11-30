@@ -47,6 +47,12 @@ public final class Worldgen {
 
     private Worldgen() {}
 
+    /** Vanilla biome lookup for the patchwork outline: the biome source at Y=64, as a stable per-biome id. */
+    static BasinLayout.Biomes biomes(net.minecraft.world.level.biome.BiomeSource source, RandomState random) {
+        var sampler = random.sampler();
+        return (x, z) -> source.getNoiseBiome(x >> 2, 16, z >> 2, sampler).unwrapKey().map(k -> k.location().hashCode()).orElse(0);
+    }
+
     /** Layout of the basin this chunk belongs to, or null when the chunk is too far away for any edit to reach it. */
     private static BasinLayout layout(long seed, int x0, int z0) {
         Basin basin = Basin.at(seed, x0 + 8, z0 + 8);
@@ -120,13 +126,15 @@ public final class Worldgen {
                 }
         }
 
-        // Bridge decks over gorge creeks: one row of dark oak at meadow height, Shroomlight every few blocks below.
+        // Bridge decks: over gorge creeks at meadow height, and boardwalks just above lakes. Shroomlight hangs under the
+        // higher ones, never in the water.
         for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) {
             Terrain.Column c = plan[(i + 1) * 18 + j + 1];
             if (c.deck == Terrain.NONE || c.deck <= c.y) continue;
             int x = x0 + i, z = z0 + j;
             chunk.setBlockState(pos.set(x, c.deck, z), Blocks.DARK_OAK_WOOD.defaultBlockState(), false);
-            if (Math.floorMod(x + z, 7) == 0) chunk.setBlockState(pos.set(x, c.deck - 1, z), Blocks.SHROOMLIGHT.defaultBlockState(), false);
+            if (Math.floorMod(x + z, 7) == 0 && c.deck - 1 > Math.max(c.y, c.water))
+                chunk.setBlockState(pos.set(x, c.deck - 1, z), Blocks.SHROOMLIGHT.defaultBlockState(), false);
         }
 
         // Springs and falling sheets of the waterfalls, placed whole so they show at once.

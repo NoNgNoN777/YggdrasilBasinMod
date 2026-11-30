@@ -10,7 +10,7 @@ Design notes: [DESIGN-HANDOFF.md](DESIGN-HANDOFF.md)
 .\build.ps1            # needs D:/minecraft/Install with NeoForge 21.1.268 and a JDK 21+ (JAVA_HOME)
 ```
 
-Output: `build/yggdrasil-basin-0.3.0.jar`
+Output: `build/yggdrasil-basin-0.3.1.jar`
 
 ## In-game check
 
@@ -18,7 +18,7 @@ Output: `build/yggdrasil-basin-0.3.0.jar`
 New-Item -ItemType Directory -Force build/qa/game/mods | Out-Null
 javac @build/qa.args
 jar --create --file build/qa/game/mods/probe.jar -C build/qa/classes . -C build/qa/res .
-# put build/yggdrasil-basin-0.3.0.jar in build/qa/game/mods (remove any 0.1.0 jar)
+# put build/yggdrasil-basin-0.3.1.jar in build/qa/game/mods (remove any 0.1.0 jar)
 .\build\qa\launch.ps1
 ```
 

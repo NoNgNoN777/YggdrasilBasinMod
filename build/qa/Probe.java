@@ -26,7 +26,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
- * In-game check for Yggdrasil Basin 0.3.0. Creates a fresh world, generates the chunks that matter around two basins
+ * In-game check for Yggdrasil Basin 0.3.1. Creates a fresh world, generates the chunks that matter around two basins
  * (the one nearest spawn and the most sea-facing one nearby), prints BASIN_QA lines, waits ten seconds of ticks so
  * water can move, checks again and quits. Seed: -Dbasin.seed (default 12345).
  */
@@ -99,8 +99,8 @@ public class Probe {
         Set<ChunkPos> chunks = new LinkedHashSet<>(), treeChunks = new LinkedHashSet<>(), keep = new LinkedHashSet<>();
         int tx = (int) Math.floor(b.treeX), tz = (int) Math.floor(b.treeZ);
         for (int x = tx - 64; x <= tx + 64; x += 16) for (int z = tz - 64; z <= tz + 64; z += 16) treeChunks.add(new ChunkPos(x >> 4, z >> 4));
-        double[] wf = b.waterfallPoint();
-        for (int dx = -24; dx <= 24; dx += 16) for (int dz = -24; dz <= 24; dz += 16) keep.add(new ChunkPos(((int) wf[0] + dx) >> 4, ((int) wf[1] + dz) >> 4));
+        for (double[] wf : b.waterfallPoints())
+            for (int dx = -24; dx <= 24; dx += 16) for (int dz = -24; dz <= 24; dz += 16) keep.add(new ChunkPos(((int) wf[0] + dx) >> 4, ((int) wf[1] + dz) >> 4));
         for (double[] p : b.creekSamples(24)) keep.add(new ChunkPos((int) Math.floor(p[0]) >> 4, (int) Math.floor(p[1]) >> 4));
         chunks.addAll(treeChunks);
         chunks.addAll(keep);
@@ -177,11 +177,12 @@ public class Probe {
         boolean viewOk = level.getBlockState(view.below()).isSolid() && !level.getBlockState(view).isSolid() && !level.getBlockState(view.above()).isSolid();
         String biome = level.getBiome(view).unwrapKey().map(k -> k.location().toString()).orElse("?");
 
-        System.out.printf(Locale.ROOT, "BASIN_QA %s %s chunks=%d gen=%.1fs tree=(%d,%d) base=%d trunkR=%d (plan %.1f) at250=%s top316=%s shroom=%d walkLight=%.1f dark=%d/%d%n",
+        System.out.printf(Locale.ROOT, "BASIN_QA %s %s chunks=%d gen=%.1fs tree=(%d,%d) base=%d trunkR=%d (plan %.1f) at250=%s top316=%s shroom=%d walkLight=%.1f dark=%d of %d walkway samples found%n",
             tag, id, loaded.size(), (t1 - t0) / 1e9, tx, tz, b.treeBaseY, r, BasinLayout.trunkRadius(), name(high), name(tip), glow,
             lightN == 0 ? 0 : (double) lightSum / lightN, dark, lightN);
         System.out.printf(Locale.ROOT, "BASIN_QA %s %s waterY=%d creek=%d/%d springs=%d sheet=%d/%d leaks=%d %s%n",
             tag, id, b.waterY, creekOk, creekN, fall[0], fall[1], fall[2], leaks, leakAt);
+        System.out.println("BASIN_QA " + tag + " " + id + " falls " + waterfallEach(level, b, sea));
         System.out.printf(Locale.ROOT, "BASIN_QA %s %s floorCover=%d/%d (%.0f%%) smallLogs=%d structures=%s view=%s viewOk=%s biome=%s%n",
             tag, id, covered, floorN, floorN == 0 ? 0 : 100.0 * covered / floorN, logs, structures,
             String.format(Locale.ROOT, "%.1f %d %.1f %.0f %.0f", b.viewX, b.viewY, b.viewZ, b.viewYaw, b.viewPitch), viewOk, biome);
@@ -195,15 +196,15 @@ public class Probe {
         List<String> at = new ArrayList<>();
         int leaks = leakScan(level, b, chunks, sea, at);
         int[] fall = waterfall(level, b, sea);
-        double[] wf = b.waterfallPoint();
         int spill = 0;
-        for (int dx = -14; dx <= 14; dx++) for (int dz = -14; dz <= 14; dz++) {
+        for (double[] wf : b.waterfallPoints()) for (int dx = -14; dx <= 14; dx++) for (int dz = -14; dz <= 14; dz++) {
             int x = (int) wf[0] + dx, z = (int) wf[1] + dz;
             for (int y = b.waterY + 1; y <= b.waterY + 3; y++)
                 if (level.getFluidState(new BlockPos(x, y, z)).is(FluidTags.WATER) && !b.expectsWater(x, y, z, sea)) spill++;
         }
         System.out.printf(Locale.ROOT, "BASIN_QA ticked %s @%d,%d springs=%d sheet=%d/%d poolSpill=%d leaks=%d %s%n",
             b.typeName(), b.basin.x(), b.basin.z(), fall[0], fall[1], fall[2], spill, leaks, at);
+        System.out.println("BASIN_QA ticked falls " + waterfallEach(level, b, sea));
         for (ChunkPos c : forced.get(b)) level.setChunkForced(c.x, c.z, false);
     }
 
@@ -228,11 +229,10 @@ public class Probe {
         return leaks;
     }
 
-    /** {spring sources present, falling water cells, sheet columns}. */
+    /** Over every waterfall: {spring sources present, falling water cells, sheet columns}. */
     int[] waterfall(ServerLevel level, BasinLayout b, int sea) {
-        double[] wf = b.waterfallPoint();
         int springs = 0, falling = 0, columns = 0, spring = sea + 2;
-        for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) {
+        for (double[] wf : b.waterfallPoints()) for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) {
             int x = (int) Math.floor(wf[0]) + dx, z = (int) Math.floor(wf[1]) + dz;
             boolean source = b.expectsWater(x, spring, z, sea) && !b.expectsWater(x, spring - 1, z, sea);
             boolean sheet = b.expectsWater(x, spring - 1, z, sea) && b.expectsWater(x, spring, z, sea);
@@ -245,12 +245,34 @@ public class Probe {
         return new int[] {springs, falling, columns};
     }
 
+    /** Lowest standing spot: first solid, non-leaf block with two free blocks above, from just under the water up. */
     static BlockPos surface(ServerLevel level, int x, int z, BasinLayout b) {
-        for (int y = b.waterY + 12; y >= b.waterY - 2; y--) {
+        for (int y = b.waterY - 2; y <= b.waterY + 40; y++) {
             BlockState s = level.getBlockState(new BlockPos(x, y, z));
-            if (s.is(Blocks.GRASS_BLOCK) || s.is(Blocks.DIRT_PATH) || s.is(Blocks.COARSE_DIRT) || s.is(Blocks.DIRT)) return new BlockPos(x, y, z);
+            if (!s.isSolid() || s.is(BlockTags.LEAVES)) continue;
+            if (!level.getBlockState(new BlockPos(x, y + 1, z)).isSolid() && !level.getBlockState(new BlockPos(x, y + 2, z)).isSolid())
+                return new BlockPos(x, y, z);
         }
         return null;
+    }
+
+    /** One line per waterfall: where it is, whether its springs and falling sheet are there. */
+    List<String> waterfallEach(ServerLevel level, BasinLayout b, int sea) {
+        List<String> out = new ArrayList<>();
+        int spring = sea + 2, n = 0;
+        for (double[] wf : b.waterfallPoints()) {
+            int springs = 0, falling = 0, columns = 0;
+            for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) {
+                int x = (int) Math.floor(wf[0]) + dx, z = (int) Math.floor(wf[1]) + dz;
+                boolean source = b.expectsWater(x, spring, z, sea) && !b.expectsWater(x, spring - 1, z, sea);
+                boolean sheet = b.expectsWater(x, spring - 1, z, sea) && b.expectsWater(x, spring, z, sea);
+                if (source && level.getFluidState(new BlockPos(x, spring, z)).isSource()) springs++;
+                if (sheet) { columns++; if (level.getFluidState(new BlockPos(x, (spring + b.waterY) / 2, z)).is(FluidTags.WATER)) falling++; }
+            }
+            out.add(String.format(Locale.ROOT, "#%d@%d,%d springs=%d sheet=%d/%d%s", n++, (int) wf[0], (int) wf[1], springs, falling, columns,
+                springs == 0 || falling < columns ? " BROKEN" : ""));
+        }
+        return out;
     }
 
     static boolean isWood(BlockState s) {

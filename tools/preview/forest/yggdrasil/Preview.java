@@ -22,6 +22,7 @@ public final class Preview {
         long seed = Long.parseLong(args[0]);
         File out = new File(args[1]);
         out.mkdirs();
+        BasinLayout.useBiomes(seed, fakeBiomes(seed));
         if (args[2].equals("stats")) { stats(seed); return; }
         if (args[2].equals("at")) { at(seed, Integer.parseInt(args[3]), Integer.parseInt(args[4]), out); return; }
         if (args[2].equals("sheet")) { sheet(seed, out); return; }
@@ -31,6 +32,22 @@ public final class Preview {
         for (int gx = -3; gx <= 3 && done < count; gx++)
             for (int gz = -3; gz <= 3 && done < count; gz++, done++)
                 render(seed, Basin.cell(seed, gx, gz), new File(out, "basin_" + seed + "_" + gx + "_" + gz + (ocean ? "_ocean" : "") + ".png"), ocean);
+    }
+
+    /** Stand-in for the vanilla biome map: warped Voronoi patches about 640 blocks across. */
+    static BasinLayout.Biomes fakeBiomes(long seed) {
+        return (x, z) -> {
+            double wx = x + 220 * Noise.fbm(seed + 301, x, z, 900, 2), wz = z + 220 * Noise.fbm(seed + 302, x, z, 900, 2);
+            int cx = (int) Math.floor(wx / 640), cz = (int) Math.floor(wz / 640), best = 0;
+            double bd = Double.MAX_VALUE;
+            for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+                long h = Noise.hash(seed + 303, cx + i, cz + j);
+                double px = (cx + i + Noise.unit(h)) * 640, pz = (cz + j + Noise.unit(Noise.mix(h))) * 640;
+                double d = (px - wx) * (px - wx) + (pz - wz) * (pz - wz);
+                if (d < bd) { bd = d; best = (int) (h % 7); }
+            }
+            return best;
+        };
     }
 
     static int fakeTop(long seed, int x, int z, boolean ocean) {
@@ -43,6 +60,7 @@ public final class Preview {
         double maxExtent = 0, maxTree = 0, minArea = 1e9, maxArea = 0, ms = 0;
         int n = 0, leaks = 0, badFalls = 0, fewFalls = 0, fewRamps = 0, badView = 0, brokenCreeks = 0, creekCount = 0, creekOnRamp = 0;
         double worstOut = 0;
+        int cutOff = 0;
         for (int gx = -10; gx <= 10; gx++) for (int gz = -10; gz <= 10; gz++) {
             long t0 = System.nanoTime();
             BasinLayout l = BasinLayout.of(seed, Basin.cell(seed, gx, gz));
@@ -73,21 +91,58 @@ public final class Preview {
                     int x = (int) Math.floor(cr.x[i]), z = (int) Math.floor(cr.z[i]);
                     worstOut = Math.max(worstOut, -l.inside(x + .5, z + .5));
                     Terrain.plan(l, x, z, fakeTop(l.seed, x, z, false), 63, c);
-                    boolean wet = c.water != Terrain.NONE || c.kind == Terrain.Kind.FORD || c.deck != Terrain.NONE || c.path && c.y == l.waterY;
+                    boolean wet = c.water != Terrain.NONE || c.kind == Terrain.Kind.FORD;
                     if (!wet) broken = true;
                     if (l.fan(x + .5, z + .5, 70, l.floorY(x, z)) > l.floorY(x, z) + 3) onRamp = true;
                 }
                 if (broken) brokenCreeks++;
                 if (onRamp) creekOnRamp++;
             }
+            cutOff += disconnectedFalls(l, false);
             Terrain.plan(l, (int) Math.floor(l.viewX), (int) Math.floor(l.viewZ), 70, 63, c);
             if (c.kind != Terrain.Kind.FLOOR || c.y != l.viewY - 1) badView++;
         }
         System.out.printf(Locale.ROOT, "seed %d: %d basins %s%n  area %.2f..%.2f M blocks^2  maxExtent=%.0f (limit %.0f)  maxTreeAxis=%.0f (limit %d)%n"
                 + "  waterLeaks=%d  fallsWithoutSpring=%d  basinsUnder2Falls=%d  basinsUnder2Ramps=%d  badViewpoints=%d  build %.1f ms/basin%n"
-                + "  creeks=%d  brokenCreeks=%d (a centre point with no water)  creeksOverFans=%d  worstCreekOutside=%.1f blocks%n",
+                + "  creeks=%d  brokenCreeks=%d (a centre point with no water)  creeksOverFans=%d  worstCreekOutside=%.1f blocks%n"
+                + "  fallsNotReachingPond=%d (water-only side-by-side walk from each plunge pool)%n",
             seed, n, kinds, minArea, maxArea, maxExtent, BasinLayout.MAX_EXTENT, maxTree, Basin.MARGIN, leaks, badFalls, fewFalls, fewRamps, badView, ms / n,
-            creekCount, brokenCreeks, creekOnRamp, worstOut);
+            creekCount, brokenCreeks, creekOnRamp, worstOut, cutOff);
+    }
+
+    /**
+     * Water connectivity the way the game sees it: from each plunge pool, walk only through columns that hold water
+     * and touch side by side, until the pond. Returns how many waterfalls never reach it.
+     */
+    static int disconnectedFalls(BasinLayout l, boolean ocean) {
+        if (l.pools.size() <= l.falls.size()) return l.falls.size();
+        BasinLayout.Pool pond = l.pools.get(l.falls.size());
+        Map<Long, int[]> plan = new HashMap<>();
+        Terrain.Column c = new Terrain.Column();
+        int bad = 0;
+        for (int k = 0; k < l.falls.size(); k++) {
+            BasinLayout.Pool start = l.pools.get(k);
+            ArrayDeque<Long> q = new ArrayDeque<>();
+            Set<Long> seen = new HashSet<>();
+            long s = key((int) Math.floor(start.x()), (int) Math.floor(start.z()));
+            q.add(s);
+            seen.add(s);
+            boolean reached = false;
+            while (!q.isEmpty() && !reached && seen.size() < 3_000_000) {
+                long cur = q.poll();
+                int x = (int) (cur >> 32), z = (int) cur;
+                if (Math.hypot(x + .5 - pond.x(), z + .5 - pond.z()) < pond.r() + 1) { reached = true; break; }
+                for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    long nk = key(x + d[0], z + d[1]);
+                    if (seen.contains(nk)) continue;
+                    if (get(plan, l, x + d[0], z + d[1], c, ocean)[1] == Terrain.NONE) continue;
+                    seen.add(nk);
+                    q.add(nk);
+                }
+            }
+            if (!reached) bad++;
+        }
+        return bad;
     }
 
     /** Report and render the basin that owns a world position (for review cases such as X=-32520, Z=-27058). */
@@ -104,8 +159,9 @@ public final class Preview {
             if (c.water == Terrain.NONE && c.kind != Terrain.Kind.FORD && c.deck == Terrain.NONE && !(c.path && c.y == l.waterY)) broken++;
         }
         Terrain.plan(l, x, z, fakeTop(l.seed, x, z, false), 63, c);
-        System.out.printf(Locale.ROOT, "basin %d,%d at %d,%d: %s creeks=%d dryCreekPoints=%d worstOutside=%.1f; column %d,%d kind=%s water=%s%n",
-            b.gridX(), b.gridZ(), b.x(), b.z(), l.typeName(), l.creeks.size(), broken, worst, x, z, c.kind, c.water == Terrain.NONE ? "none" : c.water);
+        System.out.printf(Locale.ROOT, "basin %d,%d at %d,%d: %s creeks=%d dryCreekPoints=%d worstOutside=%.1f fallsNotReachingPond=%d (land) %d (sea); column %d,%d kind=%s water=%s%n",
+            b.gridX(), b.gridZ(), b.x(), b.z(), l.typeName(), l.creeks.size(), broken, worst, disconnectedFalls(l, false), disconnectedFalls(l, true),
+            x, z, c.kind, c.water == Terrain.NONE ? "none" : c.water);
         render(seed, b, new File(out, "at_" + x + "_" + z + ".png"), false);
     }
 

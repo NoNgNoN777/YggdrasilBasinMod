@@ -21,8 +21,10 @@ public final class Yggdrasil {
     }
 
     private static void levelLoaded(LevelEvent.Load event) {
-        if (event.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD)
+        if (event.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD) {
             Worldgen.overworld = level.getChunkSource().getGenerator();
+            BasinLayout.useBiomes(level.getSeed(), Worldgen.biomes(Worldgen.overworld.getBiomeSource(), level.getChunkSource().randomState()));
+        }
     }
 
     private static void commands(RegisterCommandsEvent event) {

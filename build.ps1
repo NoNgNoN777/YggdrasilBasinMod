@@ -23,5 +23,5 @@ $argsFile = @('--release','21','-encoding','UTF-8','-proc:none','-classpath',('"
 $argsFile.Replace('\','/') | Set-Content build/javac.args -Encoding utf8NoBOM
 & "$JdkBin/javac.exe" '@build/javac.args'
 if ($LASTEXITCODE) { throw 'Compilation failed' }
-& "$JdkBin/jar.exe" --create --file build/yggdrasil-basin-0.3.0.jar -C build/classes . -C src/main/resources .
+& "$JdkBin/jar.exe" --create --file build/yggdrasil-basin-0.3.1.jar -C build/classes . -C src/main/resources .
 if ($LASTEXITCODE) { throw 'Packaging failed' }

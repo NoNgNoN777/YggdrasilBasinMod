@@ -11,11 +11,24 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class BasinLayout {
     /** Outline rule: a lobed blob, or a winding valley that follows a noise contour. */
-    public enum Archetype { LOBED, WINDING }
+    public enum Archetype { LOBED, WINDING, PATCH }
+
+    /** Vanilla biome at a column (any stable id per biome). Lets the patchwork outline follow real biome borders. */
+    public interface Biomes { int at(int x, int z); }
+    private static volatile Biomes biomes;
+    private static volatile long biomeSeed;
+
+    /** Called when the Overworld loads. Clears cached layouts so none were built without the biome map. */
+    public static void useBiomes(long seed, Biomes source) {
+        biomeSeed = seed;
+        biomes = source;
+        CACHE.clear();
+    }
     enum CliffStyle { STONE, TERRACOTTA }
     /** What surrounds the tree. Each outline only gets the centres that fit it (see the concept page). */
     public enum Center { MEADOW, LAKE, TERRACE, CENOTE, HORSESHOE, GORGE }
     private static final Center[] LOBED_CENTERS = {Center.MEADOW, Center.LAKE, Center.TERRACE, Center.CENOTE, Center.HORSESHOE};
+    private static final Center[] PATCH_CENTERS = LOBED_CENTERS;
     private static final Center[] WINDING_CENTERS = {Center.MEADOW, Center.LAKE, Center.TERRACE, Center.GORGE};
     /** Marker pools returned by waterEdge for the lake and the walled sinkhole pool. */
     static final Pool LAKE = new Pool(0, 0, 0, 2), SINK = new Pool(0, 0, 0, 3);
@@ -104,9 +117,9 @@ public final class BasinLayout {
         this.basin = basin;
         this.seed = Noise.mix(worldSeed ^ 0x5947474452L);
         Random r = new Random(Noise.hash(worldSeed ^ 0x4C41594FL, basin.gridX(), basin.gridZ()));
-        type = Noise.unit(Noise.hash(worldSeed ^ 0x54595045L, basin.gridX(), basin.gridZ())) < .5 ? Archetype.LOBED : Archetype.WINDING;
+        type = Archetype.values()[(int) (Noise.unit(Noise.hash(worldSeed ^ 0x54595045L, basin.gridX(), basin.gridZ())) * 3)];
         style = Noise.unit(Noise.hash(worldSeed ^ 0x434C4946L, basin.gridX(), basin.gridZ())) < .5 ? CliffStyle.STONE : CliffStyle.TERRACOTTA;
-        Center[] fits = type == Archetype.LOBED ? LOBED_CENTERS : WINDING_CENTERS;
+        Center[] fits = type == Archetype.WINDING ? WINDING_CENTERS : type == Archetype.PATCH ? PATCH_CENTERS : LOBED_CENTERS;
         center = fits[(int) (Noise.unit(Noise.hash(worldSeed ^ 0x43454E54L, basin.gridX(), basin.gridZ())) * fits.length)];
         waterY = 4 + r.nextInt(3);
         treeBaseY = waterY + (center == Center.GORGE ? GORGE_LIFT + 2 : 2);
@@ -121,7 +134,8 @@ public final class BasinLayout {
         gx0 = basin.x() - HALF * G;
         gz0 = basin.z() - HALF * G;
 
-        boolean[] inside = outline();
+        Biomes bio = biomes != null && biomeSeed == worldSeed ? biomes : null;
+        boolean[] inside = outline(bio);
         distances(inside);
         placeTree(inside, r);
         if (center == Center.LAKE) { lakeR = rr(r, 330, 420); lakeNoise = 70; }
@@ -146,15 +160,20 @@ public final class BasinLayout {
 
     private int at(int i, int j) { return j * N + i; }
 
-    private boolean[] outline() {
+    private boolean[] outline(Biomes bio) {
+        if (type == Archetype.PATCH && bio != null) {
+            boolean[] patch = patchwork(bio);
+            if (patch != null) return patch;
+        }
         float[] field = new float[N * N];
         for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) {
             double ci = i - HALF + .5, cj = j - HALF + .5;
-            double dx = ci / (N * (type == Archetype.LOBED ? .44 : .5)), dz = cj / (N * (type == Archetype.LOBED ? .44 : .5));
+            boolean winding = type == Archetype.WINDING;
+            double dx = ci / (N * (winding ? .5 : .44)), dz = cj / (N * (winding ? .5 : .44));
             double r2 = dx * dx + dz * dz, f;
             // World cell coordinates, so every basin samples its own patch of noise.
             double wi = gx0 / G + i, wj = gz0 / G + j;
-            if (type == Archetype.LOBED) {
+            if (!winding) {
                 f = .5 + .5 * Noise.fbm(seed + 101, wi, wj, 24, 4) - r2 * .5;
             } else {
                 double v = .5 + .5 * Noise.fbm(seed + 102, wi, wj, 48, 3), ridge = 1 - Math.abs(v - .5) * 2;
@@ -163,7 +182,7 @@ public final class BasinLayout {
             if (Math.hypot(ci, cj) * G > MAX_RADIUS) f = -9;
             field[at(i, j)] = (float) f;
         }
-        int lo = type == Archetype.LOBED ? 7400 : 6200, hi = type == Archetype.LOBED ? 9800 : 8600;
+        int lo = type == Archetype.WINDING ? 6200 : 7400, hi = type == Archetype.WINDING ? 8600 : 9800;
         // Bisection on the threshold until the open area is a big biome: 1.6 to 2.5 million square blocks.
         double tLo = -1, tHi = 1.5, t = .5;
         boolean[] best = null;
@@ -175,6 +194,47 @@ public final class BasinLayout {
             best = m;
             if (cells < lo) tHi = t; else if (cells > hi) tLo = t; else break;
         }
+        fillSmallHoles(best, 12);
+        return best;
+    }
+
+    /**
+     * Patchwork outline: the biome under the centre plus the two biomes it borders most, cut by a soft noise blob, so
+     * long stretches of the rim run along real biome borders. Returns null when those biomes are too small.
+     */
+    private boolean[] patchwork(Biomes bio) {
+        int[] id = new int[N * N];
+        for (int j = 0; j < N; j++) for (int i = 0; i < N; i++)
+            id[at(i, j)] = bio.at((int) (gx0 + (i + .5) * G), (int) (gz0 + (j + .5) * G));
+        int home = id[at(HALF, HALF)];
+        Map<Integer, Integer> border = new HashMap<>();
+        for (int j = 1; j < N - 1; j++) for (int i = 1; i < N - 1; i++) {
+            if (Math.hypot(i - HALF, j - HALF) > 55 || id[at(i, j)] != home) continue;
+            for (int[] d : N4) {
+                int o = id[at(i + d[0], j + d[1])];
+                if (o != home) border.merge(o, 1, Integer::sum);
+            }
+        }
+        Set<Integer> chosen = new HashSet<>();
+        chosen.add(home);
+        border.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(2).forEach(e -> chosen.add(e.getKey()));
+        float[] field = new float[N * N];
+        for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) {
+            double ci = i - HALF + .5, cj = j - HALF + .5, dx = ci / (N * .46), dz = cj / (N * .46);
+            double f = .5 + .5 * Noise.fbm(seed + 104, gx0 / G + i, gz0 / G + j, 30, 3) - (dx * dx + dz * dz) * .35;
+            if (Math.hypot(ci, cj) * G > MAX_RADIUS || !chosen.contains(id[at(i, j)])) f = -9;
+            field[at(i, j)] = (float) f;
+        }
+        double tLo = -1, tHi = 1.5;
+        boolean[] best = null;
+        for (int k = 0; k < 28; k++) {
+            double t = (tLo + tHi) / 2;
+            boolean[] m = new boolean[N * N];
+            for (int q = 0; q < m.length; q++) m[q] = field[q] > t;
+            best = largest(smooth(smooth(m)));
+            if (cells < 7400) tHi = t; else if (cells > 9800) tLo = t; else break;
+        }
+        if (cells < 5600) return null;
         fillSmallHoles(best, 12);
         return best;
     }
@@ -338,10 +398,16 @@ public final class BasinLayout {
     private P placePond(Random r) {
         P tree = tree2();
         double start = r.nextDouble() * Math.PI * 2;
-        P best = tree.add(P.dir(start).mul(TRUNK_CLEAR + 90));
-        for (int k = 0; k < 16; k++) {
-            P p = tree.add(P.dir(start + k * Math.PI / 8).mul(TRUNK_CLEAR + 90));
-            if (inside(p.x, p.z) > 90) { best = p; break; }
+        P best = null;
+        double bestU = Double.NEGATIVE_INFINITY;
+        // First ring that has deep enough ground wins; otherwise the deepest candidate seen. Never outside the outline.
+        for (double rad = TRUNK_CLEAR + 90; rad <= TRUNK_CLEAR + 260; rad += 30) {
+            for (int k = 0; k < 16; k++) {
+                P p = tree.add(P.dir(start + k * Math.PI / 8).mul(rad));
+                double u = inside(p.x, p.z);
+                if (u > 90) return p;
+                if (u > bestU) { bestU = u; best = p; }
+            }
         }
         return best;
     }
@@ -499,7 +565,9 @@ public final class BasinLayout {
 
     /** Inside distance in blocks: positive inside the outline, negative outside. */
     double inside(double x, double z) {
-        return bilinear(sd, x, z, -10000) + edgeAmp * Noise.fbm(seed + 13, x, z, 70, 2);
+        // Edge wiggle fades in narrow necks so it can never pinch an open passage shut.
+        double amp = edgeAmp * Noise.clamp((bilinear(hwg, x, z, 20) - 20) / 60, .2, 1);
+        return bilinear(sd, x, z, -10000) + amp * Noise.fbm(seed + 13, x, z, 70, 2);
     }
 
     void shape(double x, double z, Shape out) {
@@ -729,7 +797,7 @@ public final class BasinLayout {
             case HORSESHOE -> "horseshoe falls";
             case GORGE -> "root-bridge gorge";
         };
-        return (type == Archetype.LOBED ? "lobed" : "winding") + " basin, " + c + ", " + (style == CliffStyle.STONE ? "grey cliffs" : "red cliffs");
+        return (type == Archetype.LOBED ? "lobed" : type == Archetype.WINDING ? "winding" : "patchwork") + " basin, " + c + ", " + (style == CliffStyle.STONE ? "grey cliffs" : "red cliffs");
     }
 
     // ---------------------------------------------------------------- builders
@@ -819,18 +887,22 @@ public final class BasinLayout {
             if (!moved) break;
         }
         pts = resample(pts, 3);
-        // Anything still near or past the edge climbs the coarse distance field, which has no small-scale wiggle.
+        // Anything still near or past the edge climbs the coarse distance field (no small-scale wiggle), but only
+        // while that gains ground, so points in a narrow arm stop on its centre line instead of piling up.
         for (int i = 1; i < pts.size() - 1; i++) {
             P p = pts.get(i);
             if (p.dist(plunge) <= 8) continue;
-            for (int k = 0; k < 120 && inside(p.x, p.z) < 11; k++) p = p.add(gradient(p).mul(2));
+            double coarse = bilinear(sd, p.x, p.z, -1e4);
+            for (int k = 0; k < 120 && inside(p.x, p.z) < 11; k++) {
+                P q = p.add(gradient(p).mul(2));
+                double cq = bilinear(sd, q.x, q.z, -1e4);
+                if (cq <= coarse) break;   // top of a narrow arm: stay on its centre line
+                p = q;
+                coarse = cq;
+            }
             pts.set(i, p);
         }
-        // The channel starts at the plunge pool, not inside the cliff face the water falls from.
-        for (int i = Math.min(pts.size() - 2, 25); i >= 1; i--) {
-            P p = pts.get(i);
-            if (waterfallDistance(p.x, p.z) < 24 && inside(p.x, p.z) < 3) pts.remove(i);
-        }
+        pts = resample(pts, 3);
         double[] widths = new double[pts.size()];
         double total = 3 * (pts.size() - 1);
         long ws = seed + 61 + creeks.size() * 7919L;
