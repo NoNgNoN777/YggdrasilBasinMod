@@ -216,7 +216,8 @@ public final class Worldgen {
                 density = foot < 0 ? .12 : foot < 30 ? .5 : grove > .22 ? .42 : grove > .05 ? .1 : .015;
             }
             if (layout.onRamp(cx, cz, 4)) density *= .25;
-            if (Noise.unit(h >>> 4) >= density) continue;
+            // Separate hash: the low bits of h already placed the candidate inside its cell.
+            if (Noise.unit(Noise.mix(h ^ 0x9E3779B97F4A7C15L)) >= density) continue;
             BlockPos at = new BlockPos(x, region.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z), z);
             if (!region.getBlockState(at.below()).is(BlockTags.DIRT)) continue;
             String id = pick(layout, Noise.unit(Noise.hash(layout.seed + 77, x, z)));
@@ -240,7 +241,9 @@ public final class Worldgen {
 
     /** Rejects a generated structure start whose bounding box reaches into a basin. Strongholds are always kept. */
     public static boolean allowStructure(RegistryAccess access, ChunkGenerator generator, long seed, Structure structure, StructureStart start) {
-        if (!start.isValid() || generator != overworld || keep(access, structure)) return true;
+        // Basins only exist where the noise terrain hook runs, so flat and other generators keep every structure.
+        if (!start.isValid() || generator != overworld || !(generator instanceof NoiseBasedChunkGenerator)
+            || keep(access, structure)) return true;
         BoundingBox box = start.getBoundingBox();
         for (int gx = Math.floorDiv(box.minX(), Basin.CELL); gx <= Math.floorDiv(box.maxX(), Basin.CELL); gx++)
             for (int gz = Math.floorDiv(box.minZ(), Basin.CELL); gz <= Math.floorDiv(box.maxZ(), Basin.CELL); gz++) {
@@ -259,7 +262,13 @@ public final class Worldgen {
         return basin.layout(seed).inZone(x, z, 8);
     }
 
+    /**
+     * Structures left alone: strongholds (eyes of ender must still find one) and anything from another mod, since
+     * the design asks only for vanilla structures to be kept out.
+     */
     private static boolean keep(RegistryAccess access, Structure structure) {
-        return access.registryOrThrow(Registries.STRUCTURE).wrapAsHolder(structure).is(StructureTags.EYE_OF_ENDER_LOCATED);
+        var holder = access.registryOrThrow(Registries.STRUCTURE).wrapAsHolder(structure);
+        if (holder.is(StructureTags.EYE_OF_ENDER_LOCATED)) return true;
+        return holder.unwrapKey().map(k -> !k.location().getNamespace().equals("minecraft")).orElse(true);
     }
 }

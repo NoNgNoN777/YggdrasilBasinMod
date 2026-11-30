@@ -114,16 +114,20 @@ final class Terrain {
         return Noise.clamp((i + Noise.smooth((f - .45) / .55)) / n, 0, 1);
     }
 
-    /** 1 = spring in the cliff face, 2 = falling sheet in front of it, 0 = neither. */
+    /** 1 = spring in a cliff face, 2 = falling sheet in front of it, 0 = neither. Checks every waterfall. */
     static int waterfall(BasinLayout layout, int x, int z) {
-        if (source(layout, x, z)) return 1;
-        double fx = layout.wfX + layout.wfNX * 1.4, fz = layout.wfZ + layout.wfNZ * 1.4;
-        if (Math.hypot(x + .5 - fx, z + .5 - fz) > 3.8 || layout.inside(x + .5, z + .5) < 2) return 0;
-        return source(layout, x + 1, z) || source(layout, x - 1, z) || source(layout, x, z + 1) || source(layout, x, z - 1) ? 2 : 0;
+        for (BasinLayout.Fall f : layout.falls) {
+            if (Math.abs(x - f.x()) > 8 || Math.abs(z - f.z()) > 8) continue;
+            if (source(layout, f, x, z)) return 1;
+            double fx = f.x() + f.nx() * 1.4, fz = f.z() + f.nz() * 1.4;
+            if (Math.hypot(x + .5 - fx, z + .5 - fz) > 3.8 || layout.inside(x + .5, z + .5) < 2) continue;
+            if (source(layout, f, x + 1, z) || source(layout, f, x - 1, z) || source(layout, f, x, z + 1) || source(layout, f, x, z - 1)) return 2;
+        }
+        return 0;
     }
 
-    private static boolean source(BasinLayout layout, int x, int z) {
-        double fx = layout.wfX + layout.wfNX * 1.4, fz = layout.wfZ + layout.wfNZ * 1.4;
+    private static boolean source(BasinLayout layout, BasinLayout.Fall f, int x, int z) {
+        double fx = f.x() + f.nx() * 1.4, fz = f.z() + f.nz() * 1.4;
         if (Math.hypot(x + .5 - fx, z + .5 - fz) > 3.2) return false;
         double u = layout.inside(x + .5, z + .5);
         if (u < .4 || u >= 2) return false;

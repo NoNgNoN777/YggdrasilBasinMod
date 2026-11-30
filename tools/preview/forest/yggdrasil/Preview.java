@@ -1,6 +1,7 @@
 package forest.yggdrasil;
 
 import java.awt.*;
+import java.awt.geom.*;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.*;
@@ -8,170 +9,177 @@ import java.util.List;
 import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
 
-/** Offline top-down render and sanity checks of basin layouts. Not part of the mod. */
+/**
+ * Offline checks and top-down renders of basin layouts. Not part of the mod.
+ *   java -cp out forest.yggdrasil.Preview SEED OUTDIR stats        layout checks over 21 x 21 cells
+ *   java -cp out forest.yggdrasil.Preview SEED OUTDIR sheet        one render per type x cliff style, land and sea
+ *   java -cp out forest.yggdrasil.Preview SEED OUTDIR COUNT [ocean] renders of the first COUNT basins
+ */
 public final class Preview {
-    static final int R = 760, N = 2 * R;
+    static final int R = 1560, STEP = 2, N = 2 * R / STEP;
 
     public static void main(String[] args) throws Exception {
         long seed = Long.parseLong(args[0]);
         File out = new File(args[1]);
         out.mkdirs();
+        if (args[2].equals("stats")) { stats(seed); return; }
+        if (args[2].equals("sheet")) { sheet(seed, out); return; }
         boolean ocean = args.length > 3 && args[3].equals("ocean");
-        if (args[2].equals("sheet")) {
-            // One basin of each archetype, land and sea, on a 4x2 contact sheet.
-            BufferedImage sheet = new BufferedImage(4 * 600, 2 * 600, BufferedImage.TYPE_INT_RGB);
-            Map<BasinLayout.Archetype, Basin> pick = new EnumMap<>(BasinLayout.Archetype.class);
-            for (int gx = -6; gx <= 6 && pick.size() < 4; gx++) for (int gz = -6; gz <= 6 && pick.size() < 4; gz++) {
-                Basin b = Basin.cell(seed, gx, gz);
-                pick.putIfAbsent(BasinLayout.of(seed, b).type, b);
-            }
-            int col = 0;
-            for (Basin b : pick.values()) {
-                for (int row = 0; row < 2; row++) {
-                    File f = new File(out, "sheet_" + col + "_" + row + ".png");
-                    render(seed, b, f, row == 1);
-                    Image img = ImageIO.read(f).getScaledInstance(600, 600, Image.SCALE_SMOOTH);
-                    sheet.getGraphics().drawImage(img, col * 600, row * 600, null);
-                }
-                col++;
-            }
-            ImageIO.write(sheet, "png", new File(out, "contact_" + seed + ".png"));
-            return;
-        }
-        if (args[2].equals("stats")) {
-            Map<BasinLayout.Archetype, Integer> count = new EnumMap<>(BasinLayout.Archetype.class);
-            double maxExtent = 0, maxTree = 0;
-            int shrunk = 0;
-            long t0 = System.nanoTime();
-            for (int gx = -10; gx <= 10; gx++) for (int gz = -10; gz <= 10; gz++) {
-                BasinLayout l = BasinLayout.of(seed, Basin.cell(seed, gx, gz));
-                count.merge(l.type, 1, Integer::sum);
-                maxExtent = Math.max(maxExtent, l.extent);
-                TreeShape t = l.tree();
-                Basin b = l.basin;
-                maxTree = Math.max(maxTree, Math.max(Math.max(Math.abs(t.minX - b.x()), Math.abs(t.maxX - b.x())), Math.max(Math.abs(t.minZ - b.z()), Math.abs(t.maxZ - b.z()))));
-            }
-            System.out.printf(Locale.ROOT, "%s maxExtent=%.0f maxTreeAxis=%.0f build %.1f ms/basin%n", count, maxExtent, maxTree, (System.nanoTime() - t0) / 1e6 / 441);
-            return;
-        }
-        int count = Integer.parseInt(args[2]);
-        int done = 0;
+        int count = Integer.parseInt(args[2]), done = 0;
         for (int gx = -3; gx <= 3 && done < count; gx++)
-            for (int gz = -3; gz <= 3 && done < count; gz++) {
-                Basin b = Basin.cell(seed, gx, gz);
-                render(seed, b, new File(out, "basin_" + seed + "_" + gx + "_" + gz + (ocean ? "_ocean" : "") + ".png"), ocean);
-                done++;
-            }
+            for (int gz = -3; gz <= 3 && done < count; gz++, done++)
+                render(seed, Basin.cell(seed, gx, gz), new File(out, "basin_" + seed + "_" + gx + "_" + gz + (ocean ? "_ocean" : "") + ".png"), ocean);
     }
 
     static int fakeTop(long seed, int x, int z, boolean ocean) {
-        if (ocean) return 62;
-        return (int) Math.round(70 + 9 * Noise.fbm(seed + 999, x, z, 300, 3));
+        return ocean ? 62 : (int) Math.round(70 + 9 * Noise.fbm(seed + 999, x, z, 300, 3));
+    }
+
+    /** Layout-level checks over many basins: sizes, extents, feature counts, water containment around water. */
+    static void stats(long seed) {
+        Map<String, Integer> kinds = new TreeMap<>();
+        double maxExtent = 0, maxTree = 0, minArea = 1e9, maxArea = 0, ms = 0;
+        int n = 0, leaks = 0, badFalls = 0, fewFalls = 0, fewRamps = 0, badView = 0;
+        for (int gx = -10; gx <= 10; gx++) for (int gz = -10; gz <= 10; gz++) {
+            long t0 = System.nanoTime();
+            BasinLayout l = BasinLayout.of(seed, Basin.cell(seed, gx, gz));
+            TreeShape t = l.tree();
+            ms += (System.nanoTime() - t0) / 1e6;
+            n++;
+            kinds.merge(l.typeName(), 1, Integer::sum);
+            maxExtent = Math.max(maxExtent, l.extent);
+            Basin b = l.basin;
+            maxTree = Math.max(maxTree, Math.max(Math.max(Math.abs(t.minX - b.x()), Math.abs(t.maxX - b.x())), Math.max(Math.abs(t.minZ - b.z()), Math.abs(t.maxZ - b.z()))));
+            double area = l.areaCells() * 256 / 1e6;
+            minArea = Math.min(minArea, area);
+            maxArea = Math.max(maxArea, area);
+            if (l.falls.size() < 2) fewFalls++;
+            if (l.ramps.size() < 2) fewRamps++;
+            leaks += waterLeaks(l, false);
+            for (BasinLayout.Fall f : l.falls) {
+                int src = 0;
+                for (int x = (int) f.x() - 6; x <= f.x() + 6; x++) for (int z = (int) f.z() - 6; z <= f.z() + 6; z++)
+                    if (Terrain.waterfall(l, x, z) == 1) src++;
+                if (src == 0) badFalls++;
+            }
+            Terrain.Column c = new Terrain.Column();
+            Terrain.plan(l, (int) Math.floor(l.viewX), (int) Math.floor(l.viewZ), 70, 63, c);
+            if (c.kind != Terrain.Kind.FLOOR || c.y != l.viewY - 1) badView++;
+        }
+        System.out.printf(Locale.ROOT, "seed %d: %d basins %s%n  area %.2f..%.2f M blocks^2  maxExtent=%.0f (limit %.0f)  maxTreeAxis=%.0f (limit %d)%n"
+                + "  waterLeaks=%d  fallsWithoutSpring=%d  basinsUnder2Falls=%d  basinsUnder2Ramps=%d  badViewpoints=%d  build %.1f ms/basin%n",
+            seed, n, kinds, minArea, maxArea, maxExtent, BasinLayout.MAX_EXTENT, maxTree, Basin.MARGIN, leaks, badFalls, fewFalls, fewRamps, badView, ms / n);
+    }
+
+    /** Water columns whose neighbour is dry ground lower than the water surface. Only scans around water. */
+    static int waterLeaks(BasinLayout l, boolean ocean) {
+        Set<Long> cols = new HashSet<>();
+        for (BasinLayout.Polyline p : l.creeks) for (int i = 0; i < p.n; i++)
+            for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) cols.add(key((int) Math.floor(p.x[i]) + dx, (int) Math.floor(p.z[i]) + dz));
+        for (BasinLayout.Pool p : l.pools)
+            for (int dx = (int) -p.r() - 3; dx <= p.r() + 3; dx++) for (int dz = (int) -p.r() - 3; dz <= p.r() + 3; dz++) cols.add(key((int) Math.floor(p.x()) + dx, (int) Math.floor(p.z()) + dz));
+        Map<Long, int[]> plan = new HashMap<>();
+        Terrain.Column c = new Terrain.Column();
+        int leaks = 0;
+        for (long k : cols) {
+            int x = (int) (k >> 32), z = (int) k;
+            int[] me = get(plan, l, x, z, c, ocean);
+            if (me[1] == Terrain.NONE) continue;
+            for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int[] nb = get(plan, l, x + d[0], z + d[1], c, ocean);
+                if (nb[1] != me[1] && nb[0] < me[1]) leaks++;
+            }
+        }
+        return leaks;
+    }
+
+    static long key(int x, int z) { return ((long) x << 32) | (z & 0xffffffffL); }
+
+    static int[] get(Map<Long, int[]> plan, BasinLayout l, int x, int z, Terrain.Column c, boolean ocean) {
+        return plan.computeIfAbsent(key(x, z), k -> {
+            Terrain.plan(l, x, z, fakeTop(l.seed, x, z, ocean), 63, c);
+            return new int[] {c.y, c.water};
+        });
+    }
+
+    static void sheet(long seed, File out) throws Exception {
+        Map<String, Basin> pick = new TreeMap<>();
+        for (int gx = -8; gx <= 8 && pick.size() < 4; gx++) for (int gz = -8; gz <= 8 && pick.size() < 4; gz++) {
+            Basin b = Basin.cell(seed, gx, gz);
+            pick.putIfAbsent(BasinLayout.of(seed, b).typeName(), b);
+        }
+        int s = 700;
+        BufferedImage sheet = new BufferedImage(pick.size() * s, 2 * s, BufferedImage.TYPE_INT_RGB);
+        int col = 0;
+        for (Basin b : pick.values()) {
+            for (int row = 0; row < 2; row++) {
+                File f = new File(out, "sheet_" + col + "_" + row + ".png");
+                render(seed, b, f, row == 1);
+                sheet.getGraphics().drawImage(ImageIO.read(f).getScaledInstance(s, s, Image.SCALE_SMOOTH), col * s, row * s, null);
+            }
+            col++;
+        }
+        ImageIO.write(sheet, "png", new File(out, "contact_" + seed + ".png"));
     }
 
     static void render(long seed, Basin b, File file, boolean ocean) throws Exception {
-        long t0 = System.nanoTime();
         BasinLayout L = BasinLayout.of(seed, b);
-        int sea = 63;
         int[] ys = new int[N * N], water = new int[N * N];
         Terrain.Kind[] kinds = new Terrain.Kind[N * N];
         boolean[] path = new boolean[N * N];
         IntStream.range(0, N).parallel().forEach(i -> {
             Terrain.Column c = new Terrain.Column();
             for (int j = 0; j < N; j++) {
-                int x = b.x() - R + i, z = b.z() - R + j;
-                int top = fakeTop(seed, x, z, ocean);
-                Terrain.plan(L, x, z, top, sea, c);
-                ys[i * N + j] = c.y;
-                water[i * N + j] = c.water;
-                kinds[i * N + j] = c.kind;
-                path[i * N + j] = c.path;
+                int x = b.x() - R + i * STEP, z = b.z() - R + j * STEP;
+                Terrain.plan(L, x, z, fakeTop(L.seed, x, z, ocean), 63, c);
+                ys[i * N + j] = c.y; water[i * N + j] = c.water; kinds[i * N + j] = c.kind; path[i * N + j] = c.path;
             }
         });
-        long t1 = System.nanoTime();
-
-        // checks
-        int leaks = 0, maxDist = 0, sources = 0, sheets = 0, trench = 0;
-        for (int i = 1; i < N - 1; i++) for (int j = 1; j < N - 1; j++) {
-            int k = i * N + j;
-            if (kinds[k] != Terrain.Kind.UNTOUCHED) maxDist = Math.max(maxDist, (int) Math.hypot(i - R, j - R));
-            if (water[k] == Terrain.NONE) continue;
-            for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-                int n = (i + d[0]) * N + j + d[1];
-                if (water[n] == water[k]) continue;
-                if (ys[n] < water[k]) leaks++;
-            }
-        }
-        List<int[]> fall = new ArrayList<>();
-        for (int i = (int) (L.wfX - b.x() + R) - 6; i <= (int) (L.wfX - b.x() + R) + 6; i++)
-            for (int j = (int) (L.wfZ - b.z() + R) - 6; j <= (int) (L.wfZ - b.z() + R) + 6; j++) {
-                int w = Terrain.waterfall(L, b.x() - R + i, b.z() - R + j);
-                if (w == 1) sources++;
-                if (w == 2) { sheets++; if (water[i * N + j] == Terrain.NONE) trench++; }
-                if (w != 0) fall.add(new int[] {i, j, w});
-            }
-        int vi = (int) Math.floor(L.viewX) - b.x() + R, vj = (int) Math.floor(L.viewZ) - b.z() + R;
-        String viewKind = vi >= 0 && vi < N && vj >= 0 && vj < N ? kinds[vi * N + vj] + " y=" + ys[vi * N + vj] + " expect " + (L.viewY - 1) : "out";
-        TreeShape tree = L.tree();
-        System.out.printf(Locale.ROOT, "%s %d,%d %s waterY=%d extent=%.0f maxEdit=%d leaks=%d fallSrc=%d sheet=%d sheetDry=%d pools=%d ramps=%d creekPts=%d view=%s dist=%.0f limbs=%d crowns=%d treeBox=%d..%d,%d..%d  plan %.1fs%n",
-            file.getName(), b.gridX(), b.gridZ(), L.type, L.waterY, L.extent, maxDist, leaks, sources, sheets, trench, L.pools.size(), L.ramps.size(),
-            L.creek == null ? 0 : L.creek.n, viewKind, Math.hypot(L.viewX - L.treeX, L.viewZ - L.treeZ), tree.limbs.size(), tree.crowns.size(),
-            tree.minX - (int) L.treeX, tree.maxX - (int) L.treeX, tree.minZ - (int) L.treeZ, tree.maxZ - (int) L.treeZ, (t1 - t0) / 1e9);
-
+        int leaks = waterLeaks(L, ocean);
         BufferedImage img = new BufferedImage(N, N, BufferedImage.TYPE_INT_RGB);
         for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) {
-            int k = i * N + j;
-            int y = ys[k];
+            int k = i * N + j, y = ys[k];
             int yE = i < N - 1 ? ys[k + N] : y, yS = j < N - 1 ? ys[k + 1] : y, yW = i > 0 ? ys[k - N] : y, yN = j > 0 ? ys[k - 1] : y;
-            int drop = y - Math.min(Math.min(yE, yW), Math.min(yS, yN));
-            double shade = Noise.clamp(1 + ((yW - yE) + (yN - yS)) * .08, .45, 1.4);
-            Color col;
-            switch (kinds[k]) {
-                case UNTOUCHED -> col = new Color(40, 80 + (int) Noise.clamp((y - 60) * 2, 0, 60), 40);
-                case FLOOR -> col = path[k] ? new Color(170, 140, 90) : new Color(110, 175 - (y - L.waterY) * 6, 70);
-                case BAND -> col = path[k] && drop <= 1 ? new Color(170, 140, 90) : drop >= 3
-                    ? (L.style == BasinLayout.CliffStyle.TERRACOTTA ? new Color(170, 90, 50) : new Color(130, 130, 130))
-                    : new Color(90, 150, 60);
-                case OUTER, SPINE -> col = drop >= 3 ? new Color(120, 120, 115) : new Color(80, 130, 70);
-                case WATER -> col = new Color(40, 100, 210);
-                case FORD -> col = new Color(150, 150, 150);
-                default -> col = Color.MAGENTA;
-            }
-            if (ocean && kinds[k] == Terrain.Kind.UNTOUCHED) col = new Color(20, 50, 120);
-            img.setRGB(i, j, scale(col, shade));
+            int drop = (y - Math.min(Math.min(yE, yW), Math.min(yS, yN))) / STEP;
+            double shade = Noise.clamp(1 + ((yW - yE) + (yN - yS)) * .05, .45, 1.4);
+            Color col = switch (kinds[k]) {
+                case UNTOUCHED -> ocean ? new Color(20, 50, 120) : new Color(40, 80 + (int) Noise.clamp((y - 60) * 2, 0, 60), 40);
+                case FLOOR -> path[k] ? new Color(170, 140, 90) : new Color(110, 175 - (y - L.waterY) * 6, 70);
+                case BAND -> path[k] && drop <= 1 ? new Color(170, 140, 90) : drop >= 3
+                    ? (L.style == BasinLayout.CliffStyle.TERRACOTTA ? new Color(170, 90, 50) : new Color(130, 130, 130)) : new Color(90, 150, 60);
+                case OUTER, SPINE -> drop >= 3 ? new Color(120, 120, 115) : new Color(80, 130, 70);
+                case WATER -> new Color(40, 100, 210);
+                case FORD -> new Color(150, 150, 150);
+            };
+            img.setRGB(i, j, new Color((int) Noise.clamp(col.getRed() * shade, 0, 255), (int) Noise.clamp(col.getGreen() * shade, 0, 255), (int) Noise.clamp(col.getBlue() * shade, 0, 255)).getRGB());
         }
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        double tx = L.treeX - b.x() + R, tz = L.treeZ - b.z() + R;
+        TreeShape tree = L.tree();
+        double sx = 1.0 / STEP;
+        java.util.function.DoubleUnaryOperator X = v -> (v - b.x() + R) * sx, Z = v -> (v - b.z() + R) * sx;
         g.setColor(new Color(0, 60, 0, 70));
-        for (TreeShape.Crown c : tree.crowns)
-            g.fill(new java.awt.geom.Ellipse2D.Double(c.x() - b.x() + R - c.w(), c.z() - b.z() + R - c.w(), 2 * c.w(), 2 * c.w()));
+        for (TreeShape.Crown c : tree.crowns) g.fill(new Ellipse2D.Double(X.applyAsDouble(c.x() - c.w()), Z.applyAsDouble(c.z() - c.w()), 2 * c.w() * sx, 2 * c.w() * sx));
         for (TreeShape.Limb l : tree.limbs) {
             if (l.part() == TreeShape.Part.BRANCH) continue;
             g.setColor(l.part() == TreeShape.Part.GATE ? new Color(255, 170, 40) : new Color(100, 60, 30));
-            g.setStroke(new BasicStroke((float) Math.max(2, (l.ra() + l.rb()))));
-            g.draw(new java.awt.geom.Line2D.Double(l.ax() - b.x() + R, l.az() - b.z() + R, l.ax() + l.vx() - b.x() + R, l.az() + l.vz() - b.z() + R));
+            g.setStroke(new BasicStroke((float) Math.max(1.5, (l.ra() + l.rb()) * sx)));
+            g.draw(new Line2D.Double(X.applyAsDouble(l.ax()), Z.applyAsDouble(l.az()), X.applyAsDouble(l.ax() + l.vx()), Z.applyAsDouble(l.az() + l.vz())));
         }
-        g.setColor(new Color(90, 50, 20));
-        g.fill(new java.awt.geom.Ellipse2D.Double(tx - TreeShape.TRUNK_R, tz - TreeShape.TRUNK_R, 2 * TreeShape.TRUNK_R, 2 * TreeShape.TRUNK_R));
         g.setStroke(new BasicStroke(3));
         g.setColor(Color.YELLOW);
-        for (BasinLayout.Ramp rp : L.ramps)
-            g.draw(new java.awt.geom.Line2D.Double(rp.ax() - b.x() + R, rp.az() - b.z() + R, rp.ax() + rp.dx() - b.x() + R, rp.az() + rp.dz() - b.z() + R));
-        for (int[] f : fall) { g.setColor(f[2] == 1 ? Color.MAGENTA : Color.CYAN); g.fillRect(f[0] - 1, f[1] - 1, 3, 3); }
+        for (BasinLayout.Ramp rp : L.ramps) g.draw(new Line2D.Double(X.applyAsDouble(rp.ax()), Z.applyAsDouble(rp.az()), X.applyAsDouble(rp.ax() + rp.dx()), Z.applyAsDouble(rp.az() + rp.dz())));
+        g.setColor(Color.MAGENTA);
+        for (BasinLayout.Fall f : L.falls) g.fill(new Ellipse2D.Double(X.applyAsDouble(f.x()) - 6, Z.applyAsDouble(f.z()) - 6, 12, 12));
         g.setColor(Color.RED);
-        double vx = L.viewX - b.x() + R, vz = L.viewZ - b.z() + R;
-        g.fill(new java.awt.geom.Ellipse2D.Double(vx - 8, vz - 8, 16, 16));
-        g.draw(new java.awt.geom.Line2D.Double(vx, vz, vx - Math.sin(Math.toRadians(L.viewYaw)) * 60, vz + Math.cos(Math.toRadians(L.viewYaw)) * 60));
+        g.fill(new Ellipse2D.Double(X.applyAsDouble(L.viewX) - 7, Z.applyAsDouble(L.viewZ) - 7, 14, 14));
         g.setColor(Color.WHITE);
-        g.setFont(new Font("SansSerif", Font.BOLD, 28));
-        g.drawString(L.type + "  waterY " + L.waterY + "  leaks " + leaks, 20, 40);
-        g.drawRect(0, 0, N - 1, N - 1);
+        g.setFont(new Font("SansSerif", Font.BOLD, 26));
+        g.drawString(L.typeName() + "  " + String.format(Locale.ROOT, "%.1f", L.areaCells() * 256 / 1e6) + "M blocks²  falls " + L.falls.size() + "  ramps " + L.ramps.size() + "  leaks " + leaks, 16, 36);
+        g.fillRect(16, N - 40, (int) (500 * sx), 8);
+        g.drawString("500 blocks", 16, N - 50);
         g.dispose();
         ImageIO.write(img, "png", file);
-    }
-
-    static int scale(Color c, double s) {
-        return new Color((int) Noise.clamp(c.getRed() * s, 0, 255), (int) Noise.clamp(c.getGreen() * s, 0, 255), (int) Noise.clamp(c.getBlue() * s, 0, 255)).getRGB();
+        System.out.println(file.getName() + " " + L.typeName() + " leaks=" + leaks + " falls=" + L.falls.size() + " ramps=" + L.ramps.size() + " creeks=" + L.creeks.size());
     }
 }

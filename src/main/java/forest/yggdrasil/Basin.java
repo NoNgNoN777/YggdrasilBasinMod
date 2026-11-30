@@ -2,9 +2,12 @@ package forest.yggdrasil;
 
 import java.util.Random;
 
-/** One basin per grid cell. The centre is kept far enough from the cell edge that the whole layout stays inside it. */
+/**
+ * One basin per grid cell of 6,144 blocks. The centre stays at least 1,600 blocks from the cell edge, more than the
+ * 1,500 blocks any edit may reach, so a chunk only ever needs the basin of its own cell.
+ */
 public record Basin(int x, int z, double phase, int gridX, int gridZ) {
-    static final int CELL = 3072;
+    static final int CELL = 6144, MARGIN = 1600;
 
     public static Basin at(long seed, int x, int z) {
         return cell(seed, Math.floorDiv(x, CELL), Math.floorDiv(z, CELL));
@@ -12,8 +15,8 @@ public record Basin(int x, int z, double phase, int gridX, int gridZ) {
 
     static Basin cell(long seed, int gridX, int gridZ) {
         var random = new Random(seed ^ (gridX * 341873128712L) ^ (gridZ * 132897987541L));
-        return new Basin(gridX * CELL + 800 + random.nextInt(CELL - 1600),
-            gridZ * CELL + 800 + random.nextInt(CELL - 1600), random.nextDouble() * 6.2831853, gridX, gridZ);
+        return new Basin(gridX * CELL + MARGIN + random.nextInt(CELL - 2 * MARGIN),
+            gridZ * CELL + MARGIN + random.nextInt(CELL - 2 * MARGIN), random.nextDouble() * 6.2831853, gridX, gridZ);
     }
 
     public static Basin nearest(long seed, int x, int z) {

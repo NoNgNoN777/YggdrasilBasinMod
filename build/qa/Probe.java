@@ -26,7 +26,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
- * In-game check for Yggdrasil Basin 0.2.0. Creates a fresh world, generates the chunks that matter around two basins
+ * In-game check for Yggdrasil Basin 0.3.0. Creates a fresh world, generates the chunks that matter around two basins
  * (the one nearest spawn and the most sea-facing one nearby), prints BASIN_QA lines, waits ten seconds of ticks so
  * water can move, checks again and quits. Seed: -Dbasin.seed (default 12345).
  */
@@ -80,9 +80,9 @@ public class Probe {
         BasinLayout best = null;
         int bestHits = 0;
         for (int gx = -4; gx <= 4; gx++) for (int gz = -4; gz <= 4; gz++) {
-            Basin basin = Basin.at(seed, gx * 3072 + 1536, gz * 3072 + 1536);
+            Basin basin = Basin.at(seed, gx * 6144 + 3072, gz * 6144 + 3072);
             int hits = 0;
-            for (int a = 0; a < 16; a++) for (int r = 0; r <= 600; r += 150) {
+            for (int a = 0; a < 16; a++) for (int r = 0; r <= 1200; r += 300) {
                 int x = basin.x() + (int) (Math.cos(a * Math.PI / 8) * r), z = basin.z() + (int) (Math.sin(a * Math.PI / 8) * r);
                 if (source.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(60), QuartPos.fromBlock(z), sampler).is(BiomeTags.IS_OCEAN)) hits++;
             }
