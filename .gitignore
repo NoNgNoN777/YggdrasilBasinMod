@@ -7,3 +7,4 @@ build/javac.args
 build/qa/javac.args
 *.jar
 *.class
+logs/
