@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "yggdrasil:block/yggdrasil_leaves"
+    }
+  }
+}

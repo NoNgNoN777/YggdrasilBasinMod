@@ -13,8 +13,7 @@ final class WorldTree {
     private static final BlockState BARK = Blocks.DARK_OAK_WOOD.defaultBlockState();
     private static final BlockState GLOW = Blocks.SHROOMLIGHT.defaultBlockState();
     private static final BlockState BEAD = Blocks.GLOWSTONE.defaultBlockState();
-    private static final BlockState GREEN = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
-    private static final BlockState GOLD = Blocks.AZALEA_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+    private static final BlockState GREEN = Yggdrasil.LEAVES.get().defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
 
     private WorldTree() {}
 
@@ -41,7 +40,7 @@ final class WorldTree {
                 if (norm > 1 + rough) continue;
                 double h = c.h() * Math.sqrt(Math.max(0, 1 + rough - norm));
                 for (int y = (int) Math.ceil(c.y() - h); y <= Math.min(maxY, c.y() + h); y++)
-                    chunk.setBlockState(pos.set(x, y, z), y >= c.y() + 2 ? GOLD : GREEN, false);
+                    chunk.setBlockState(pos.set(x, y, z), GREEN, false);
             }
         }
         for (TreeShape.Limb l : tree.limbs) {

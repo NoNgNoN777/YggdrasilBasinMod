@@ -2,6 +2,11 @@ package forest.yggdrasil;
 
 import com.mojang.brigadier.Command;
 import java.util.Locale;
+import net.neoforged.bus.api.IEventBus;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredRegister;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -15,7 +20,17 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 
 @Mod("yggdrasil")
 public final class Yggdrasil {
-    public Yggdrasil() {
+    static final DeferredRegister.Blocks BLOCKS =
+        DeferredRegister.createBlocks("yggdrasil");
+    static final DeferredBlock<SunLeaves> LEAVES = BLOCKS.registerBlock(
+        "yggdrasil_leaves", SunLeaves::new, BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LEAVES));
+    private static final DeferredRegister.Items ITEMS =
+        DeferredRegister.createItems("yggdrasil");
+    static { ITEMS.registerSimpleBlockItem(LEAVES); }
+
+    public Yggdrasil(IEventBus bus) {
+        BLOCKS.register(bus);
+        ITEMS.register(bus);
         NeoForge.EVENT_BUS.addListener(Yggdrasil::commands);
         NeoForge.EVENT_BUS.addListener(Yggdrasil::levelLoaded);
     }

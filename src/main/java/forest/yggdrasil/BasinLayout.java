@@ -84,6 +84,7 @@ public final class BasinLayout {
     public final Basin basin;
     public final Archetype type;
     final long seed;
+    final boolean openMeadow;
     final CliffStyle style;
     public final Center center;
     double lakeR, lakeNoise, ringR, ringH;
@@ -115,6 +116,7 @@ public final class BasinLayout {
 
     private BasinLayout(long worldSeed, Basin basin) {
         this.basin = basin;
+        openMeadow = Noise.hash(worldSeed ^ 0x4D4541444F57L, basin.gridX(), basin.gridZ()) < 0;
         this.seed = Noise.mix(worldSeed ^ 0x5947474452L);
         Random r = new Random(Noise.hash(worldSeed ^ 0x4C41594FL, basin.gridX(), basin.gridZ()));
         type = Archetype.values()[(int) (Noise.unit(Noise.hash(worldSeed ^ 0x54595045L, basin.gridX(), basin.gridZ())) * 3)];
@@ -797,7 +799,7 @@ public final class BasinLayout {
             case HORSESHOE -> "horseshoe falls";
             case GORGE -> "root-bridge gorge";
         };
-        return (type == Archetype.LOBED ? "lobed" : type == Archetype.WINDING ? "winding" : "patchwork") + " basin, " + c + ", " + (style == CliffStyle.STONE ? "grey cliffs" : "red cliffs");
+        return (type == Archetype.LOBED ? "lobed" : type == Archetype.WINDING ? "winding" : "patchwork") + " basin, " + c + ", " + (style == CliffStyle.STONE ? "grey cliffs" : "red cliffs") + (openMeadow ? ", sparse trees" : "");
     }
 
     // ---------------------------------------------------------------- builders

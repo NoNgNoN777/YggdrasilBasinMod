@@ -223,7 +223,7 @@ public final class Worldgen {
             int x = x0 + ci * 4 + (int) (h & 3), z = z0 + cj * 4 + (int) ((h >> 2) & 3);
             double cx = x + .5, cz = z + .5;
             if (Math.hypot(cx - layout.treeX, cz - layout.treeZ) < tree.groundReach + 10) continue;
-            if (layout.waterEdge(cx, cz, null) < 4 || layout.walkDistance(cx, cz) < 7) continue;
+            if (layout.waterEdge(cx, cz, null) < 4 || layout.walkDistance(cx, cz) < (layout.openMeadow ? 28 : 7)) continue;
             layout.shape(cx, cz, shape);
             double density;
             if (shape.u < 0) density = layout.nearSpine(cx, cz, -20) ? .42 : 0;
@@ -232,6 +232,7 @@ public final class Worldgen {
                 double grove = Noise.fbm(layout.seed + 71, cx, cz, 90, 2);
                 density = foot < 0 ? .12 : foot < 30 ? .5 : grove > .22 ? .42 : grove > .05 ? .1 : .015;
             }
+            if (layout.openMeadow) density *= .10;
             if (layout.onRamp(cx, cz, 4)) density *= .25;
             // Separate hash: the low bits of h already placed the candidate inside its cell.
             if (Noise.unit(Noise.mix(h ^ 0x9E3779B97F4A7C15L)) >= density) continue;

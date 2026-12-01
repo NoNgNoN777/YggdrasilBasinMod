@@ -26,7 +26,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
- * In-game check for Yggdrasil Basin 0.3.1. Creates a fresh world, generates the chunks that matter around two basins
+ * In-game check for Yggdrasil Basin 0.3.2. Creates a fresh world, generates the chunks that matter around two basins
  * (the one nearest spawn and the most sea-facing one nearby), prints BASIN_QA lines, waits ten seconds of ticks so
  * water can move, checks again and quits. Seed: -Dbasin.seed (default 12345).
  */
@@ -34,6 +34,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public class Probe {
     static final long SEED = Long.getLong("basin.seed", 12345L);
     boolean started;
+    BlockPos lightSample;
     int phase, wait;
     final List<BasinLayout> basins = new ArrayList<>();
     final Map<BasinLayout, Set<ChunkPos>> forced = new HashMap<>();
@@ -58,6 +59,17 @@ public class Probe {
         ServerLevel level = event.getServer().overworld();
         if (phase == 0) {
             phase = 1;
+            // Sideways light can reach 14; only a direct vertical sky column reaches 15.
+            lightSample = level.getSharedSpawnPos().atY(286);
+            var leaves = level.registryAccess().registryOrThrow(Registries.BLOCK).get(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("yggdrasil", "yggdrasil_leaves"))
+                .defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true);
+            for (int i = 1; i <= 24; i++) {
+                level.setBlockAndUpdate(lightSample.above(i), leaves);
+                level.setBlockAndUpdate(lightSample.east(3).above(i), Blocks.GLASS.defaultBlockState());
+                level.setBlockAndUpdate(lightSample.east(6).above(i), Blocks.OAK_LEAVES.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
+            }
             long seed = level.getSeed();
             basins.add(Basin.nearest(seed, 0, 0).layout(seed));
             BasinLayout sea = oceanic(level);
@@ -66,6 +78,11 @@ public class Probe {
             wait = 200;
         } else if (phase == 1 && --wait <= 0) {
             phase = 2;
+            int leaves = level.getBrightness(LightLayer.SKY, lightSample);
+            int glass = level.getBrightness(LightLayer.SKY, lightSample.east(3));
+            int oak = level.getBrightness(LightLayer.SKY, lightSample.east(6));
+            System.out.printf("BASIN_QA skylight under 24 layers: yggdrasil=%d glass=%d oak=%d pass=%s%n",
+                leaves, glass, oak, leaves == 15 && glass == 15 && oak < leaves);
             for (BasinLayout b : basins) settle(level, b);
             System.out.println("BASIN_QA done");
             Minecraft.getInstance().execute(() -> Minecraft.getInstance().stop());

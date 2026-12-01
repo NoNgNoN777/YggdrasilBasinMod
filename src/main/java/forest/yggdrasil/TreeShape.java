@@ -12,6 +12,9 @@ final class TreeShape {
     static final double TRUNK_R = 19 * SCALE;
     static final int TOP_Y = 316;
 
+    enum Form { TIERED, SPREADING, TWIN }
+    final Form form;
+
     enum Part { TRUNK, BRANCH, ROOT, GATE }
 
     record Limb(double ax, double ay, double az, double vx, double vy, double vz, double len2, double ra, double rb,
@@ -42,6 +45,9 @@ final class TreeShape {
         this.layout = layout;
         this.seed = layout.seed ^ 0x54524545L;
         this.baseY = layout.treeBaseY;
+        long formSeed = Noise.hash(seed, layout.basin.gridX(), layout.basin.gridZ());
+        form = Form.values()[Math.floorMod(formSeed, 3)];
+        double spread = .90 + .20 * Noise.unit(Noise.mix(formSeed));
         double a0 = layout.treeAngle;
         V base = new V(layout.treeX, baseY, layout.treeZ);
         double height = TOP_Y - baseY;
@@ -54,10 +60,30 @@ final class TreeShape {
             V next = new V(base.x + 7 * Math.sin(level * .63 + a0), base.y + level * step, base.z + 6 * Math.sin(level * .89 + a0));
             double width = Math.max(2.2, TRUNK_R * (1 - level / 12.6));
             limb(last, next, radius, width, Part.TRUNK);
-            if (level >= 5 && level <= 10) {
+            if (form == Form.TWIN && level == 6) {
+                for (int side = 0; side < 2; side++) {
+                    double angle = a0 + side * Math.PI;
+                    double reach = (side == 0 ? 74 : 87) * spread;
+                    V shoulder = offset(next, angle, reach * .65, height * .20);
+                    V tip = offset(shoulder, angle + .18, reach * .35, TOP_Y - 12 - shoulder.y - 7 * side);
+                    limb(next, shoulder, width * .88, width * .58, Part.BRANCH);
+                    limb(shoulder, tip, width * .58, 3, Part.BRANCH);
+                    crown(tip, 42, 11);
+                    for (int sign : new int[]{-1, 1}) {
+                        V twig = offset(shoulder, angle + sign * .98, 50 * spread, 26);
+                        limb(shoulder, twig, width * .43, 2, Part.BRANCH);
+                        crown(twig, 38, 10);
+                    }
+                    streaks.add(new Streak(angle, next.y, side));
+                }
+                break;
+            }
+            if (level >= 5 && level <= 10 && (form != Form.TIERED || level % 2 == 1)) {
                 for (int k = 0; k < 3; k++) {
                     double angle = level * 2.39996 + k * 2.0944 + a0;
                     double length = 1.55 * (35 + 70 * Math.sin((level - 4) * Math.PI / 9));
+                    length *= spread;
+                    if (form == Form.SPREADING) length *= .93 + .36 * Math.cos(angle - a0);
                     V fork = offset(next, angle, length * .48, 22);
                     V tip = offset(fork, angle + .17, length * .52, 20);
                     limb(next, fork, width * .8, width * .42, Part.BRANCH);
@@ -65,9 +91,9 @@ final class TreeShape {
                     for (int sign : new int[] {-1, 1}) {
                         V twig = offset(fork, angle + sign * .7, length * .44, 30);
                         limb(fork, twig, width * .34, 1.6, Part.BRANCH);
-                        crown(twig, 26, 11);
+                        crown(twig, 30, form == Form.TIERED ? 7 : 11);
                     }
-                    crown(tip, 33, 13);
+                    crown(tip, 36, form == Form.TIERED ? 8 : 13);
                     crown(fork, 20, 9);
                     streaks.add(new Streak(angle, next.y, level * 1.7 + k));
                 }
@@ -75,9 +101,12 @@ final class TreeShape {
             last = next;
             radius = width;
         }
-        limb(last, new V(base.x, TOP_Y, base.z), 2.2, 1.2, Part.TRUNK);
+        if (form != Form.TWIN) {
+            limb(last, new V(base.x, TOP_Y, base.z), 2.2, 1.2, Part.TRUNK);
+            crown(new V(base.x, TOP_Y - 7, base.z), 26, 9);
+        }
         for (Crown c : crowns) canopyReach = Math.max(canopyReach, Math.hypot(c.x - base.x, c.z - base.z) + c.w);
-        crown(new V(base.x, TOP_Y - 5, base.z), 26, 10);
+
 
         // Ordinary roots, skipping any that would cross a walkway close to the ground.
         for (int i = 0; i < 12; i++) {
@@ -149,7 +178,8 @@ final class TreeShape {
     boolean groundLight(int x, int z) {
         if (Math.floorMod(x, 12) != 6 || Math.floorMod(z, 12) != 6) return false;
         double d = Math.hypot(x + .5 - layout.treeX, z + .5 - layout.treeZ);
-        return d > TRUNK_R + 2 && d < canopyReach;
+        // Cover the crown and the roots: a narrow two-stem crown can be smaller than the root spread.
+        return d > TRUNK_R + 2 && d < Math.max(canopyReach, groundReach + 10);
     }
 
     private void limb(V a, V b, double ra, double rb, Part part) {

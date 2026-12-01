@@ -6,7 +6,7 @@ Design notes: [DESIGN-HANDOFF.md](DESIGN-HANDOFF.md)
 
 [Latest progress and home playtest checklist (Thai)](HOME-TEST-HANDOFF.md)
 
-[Browse the 28 illustrated basin variants](concept/new-basin-concepts.html). Use a fresh world to test 0.3.1. Its three outline types change layouts at some coordinates used by 0.3.0, so newly generated chunks can meet older terrain abruptly.
+[Browse the 28 illustrated basin variants](concept/new-basin-concepts.html). Version 0.3.2 adds three crown shapes, daylight-transmitting Yggdrasil leaves and sparse meadows. Use a fresh world for whole trees and uninterrupted terrain. Version 0.3.1 introduced new layouts. The three outline types change layouts at some coordinates used by 0.3.0, so newly generated chunks can meet older terrain abruptly.
 
 ## Build
 
@@ -14,7 +14,7 @@ Design notes: [DESIGN-HANDOFF.md](DESIGN-HANDOFF.md)
 .\build.ps1            # needs D:/minecraft/Install with NeoForge 21.1.268 and a JDK 21+ (JAVA_HOME)
 ```
 
-Output: `build/yggdrasil-basin-0.3.1.jar`
+Output: `build/yggdrasil-basin-0.3.2.jar`
 
 ## In-game check
 
