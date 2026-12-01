@@ -78,11 +78,13 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
 </div></header>
 
 <section class="band concept" id="plan" style="background:color-mix(in srgb,var(--glow) 12%,var(--bg))"><div class="wrap">
-<h2>สถานะ 0.3.1: แอ่งทรงไบโอมใหญ่ ทำครบ 28 แบบแล้ว</h2>
-<p class="tag" style="max-width:76ch">โค้ดอยู่บน GitHub ครบทุกขั้น รวมทรง ก3 ปะติดตามไบโอมรอบข้าง รอทดสอบในเกมที่เครื่องบ้าน</p>
+<h2>Yggdrasil Basin 0.3.3 · แอ่งหายากขึ้น</h2>
+<p class="tag" style="max-width:76ch">แต่ละพื้นที่ 12,288 × 12,288 บล็อกมีหนึ่งแอ่ง โดย seed เลือกเก็บหนึ่งในสี่ตำแหน่งเดิม ความหนาแน่นลดลง 75% พื้นที่ที่โลกเคยสร้างแล้วจะคงสภาพเดิม · <a href="#finder">ดูตำแหน่งแอ่งใน seed ของคุณ</a></p>
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))">
-<div class="vs"><h3>ทำแล้ว</h3><ul>
-<li><b>082b73d ขั้นที่ 1:</b> ทรงแฉกยื่นและร่องคดเคี้ยว × ผาเทาและผาแดง แอ่ง 1.4–2.5 ล้านบล็อก² 1 แอ่งต่อเซลล์ 6,144 บล็อก ศูนย์กลางห่างขอบเซลล์ 1,600 บล็อก</li>
+<div class="vs"><h3>สิ่งที่พบในแอ่ง</h3><ul>
+<li><b>ทุ่งเปิดหรือทุ่งมีแนวไม้</b> แต่ละแอ่งมีโอกาสเป็นทุ่งเปิดราวครึ่งหนึ่ง ในทุ่งเปิดโอกาสวางต้นไม้เล็กเหลือหนึ่งในสิบของเดิม และเว้นพื้นที่ตามทางเดินกว้างขึ้น</li>
+<li><b>ต้น Yggdrasil สามทรง</b> พุ่มซ้อนชั้น พุ่มแผ่ข้าง และยอดแยกสองฝั่ง เลือกตาม seed แยกจากชนิดทุ่ง ใบของต้นยักษ์ให้แสงกลางวันลอดผ่านได้</li>
+<li><b>082b73d ขั้นที่ 1:</b> ทรงแฉกยื่นและร่องคดเคี้ยว × ผาเทาและผาแดง แอ่ง 1.4–2.5 ล้านบล็อก² รุ่นเดิมวาง 1 แอ่งต่อเซลล์กว้าง 6,144 บล็อก ศูนย์กลางห่างขอบเซลล์ 1,600 บล็อก</li>
 <li><b>9df102c ขั้นที่ 2–3:</b> ใจกลางเกาะกลางบึง อัฒจันทร์ หลุมยุบ เกือกม้า และร่องสะพานราก</li>
 <li><b>7800d42 แก้ตามรีวิว Codex:</b> ลำธารใช้การหาเส้นทางที่ไม่ออกนอกแอ่ง ทางลาดถูกวางก่อนลำธาร ช่องแห้งระหว่างแอ่งรับน้ำตกกับลำธารปิดแล้ว</li>
 <li><b>0.3.1 (ต้องใช้โลกใหม่ เพราะทรงแอ่งเปลี่ยนจาก 2 เป็น 3 แบบ):</b> น้ำต่อเนื่องจริงจากแอ่งรับน้ำตกทุกจุดถึงบ่อ (เลิกวางหินข้ามลำธาร บึงใช้สะพานไม้ให้น้ำลอด บ่อไม่อยู่นอกแอ่ง) · แถวเรืองแสงไหลตามลำต้น · ไฟฝังพื้นใต้พุ่มกันมอนเกิด · ทรง ก3 อ่านไบโอมจริงของโลก</li></ul></div>
@@ -102,7 +104,7 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
 <p class="tag" style="max-width:78ch">กรอก seed แล้วเลือก “ดูแผนที่” ในแถวของแอ่งที่สนใจ หน้าเว็บคำนวณไบโอมวานิลลาในเครื่อง หรือเปิดพิกัดเดียวกันบน Chunkbase เพื่อเทียบได้</p>
 <form id="finder-form" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px">
  <label style="display:grid;gap:4px;font-size:15px">Seed<input id="finder-seed" value="12345" style="font:16px inherit;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:16em"></label>
- <label style="display:grid;gap:4px;font-size:15px">รัศมีค้นหา<select id="finder-range" style="font:16px inherit;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><option value="1">9 แอ่ง (รอบละ 6,144)</option><option value="2" selected>25 แอ่ง</option><option value="3">49 แอ่ง</option></select></label>
+ <label style="display:grid;gap:4px;font-size:15px">รัศมีค้นหา<select id="finder-range" style="font:16px inherit;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><option value="1">9 แอ่ง (รอบละ 12,288)</option><option value="2" selected>25 แอ่ง</option><option value="3">49 แอ่ง</option></select></label>
  <button class="btn" type="submit" style="margin:0">คำนวณ</button></form>
 <p id="finder-note" class="cap"></p>
 <section id="local-map" class="vs" hidden>
@@ -122,7 +124,7 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
  <div id="local-map-legend" style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.85em"></div>
 </section>
 <div class="scroll" style="background:var(--card)"><table class="stack" style="border-collapse:collapse;width:100%;font-size:15px">
-<thead><tr style="text-align:left;border-bottom:2px solid var(--line)"><th style="padding:8px">ระยะจาก 0, 0</th><th>ศูนย์กลาง X, Z</th><th>ทรงขอบ</th><th>ใจกลาง</th><th>ผา</th><th>ไบโอมรอบข้าง</th></tr></thead>
+<thead><tr style="text-align:left;border-bottom:2px solid var(--line)"><th style="padding:8px">ระยะจาก 0, 0</th><th>ศูนย์กลาง X, Z</th><th>ทรงขอบ</th><th>ใจกลาง</th><th>ผา</th><th>ทุ่งและทรงต้นไม้</th><th>ไบโอมรอบข้าง</th></tr></thead>
 <tbody id="finder-rows"></tbody></table></div>
 <p class="cap">ทรง ก3 ปะติดตามไบโอม ใช้ไบโอมตรงกลางกับไบโอม 2 แบบที่ติดกันมากที่สุดเป็นขอบ ดูใน Chunkbase จะเห็นว่าขอบจะไปทางไหน ถ้าลิงก์ไม่พาไปพิกัดที่ถูก ให้พิมพ์ X และ Z ในช่องค้นหาของ Chunkbase เอง</p>
 </div></section>
@@ -134,9 +136,9 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
   <div class="scroll"><div class="stage"><canvas id="mixer-cv" width="760" height="472"></canvas><svg id="mixer-svg" viewBox="0 0 760 472" role="img" aria-label="แผนผังแบบที่สุ่ม"></svg></div></div>
   <p class="cap" id="mixer-cap"></p></div>
  <div class="notes"><h3>เลือกดูทีละแบบ</h3><div id="mixer-chips" class="chips"></div>
-  <div class="vs" style="margin-top:16px"><h3>แสงใต้ต้นไม้ กันมอนเกิด</h3><ul>
+  <div class="vs" style="margin-top:16px"><h3>แสงใต้ต้น Yggdrasil</h3><ul>
    <li><b>ทำแล้ว:</b> Shroomlight เป็นกระจุกตามใต้รากและโคนต้น ถี่ขึ้น 3 เท่าใกล้ทางเดิน</li>
-   <li><b>ทำแล้ว:</b> ไฟ Shroomlight ฝังเสมอพื้นเป็นตารางห่าง 12 บล็อก ทั่วพื้นใต้รากและพุ่ม ทุกจุดที่ยืนได้มีแสงบล็อกอย่างน้อย 1 มอนศัตรูจึงเกิดไม่ได้</li>
+   <li><b>ทำแล้ว:</b> ไฟ Shroomlight ฝังเสมอพื้นเป็นตารางห่าง 12 บล็อก ทั่วพื้นใต้รากและพุ่ม ใบ Yggdrasil ให้แสงท้องฟ้าลอดลงมาได้ในตอนกลางวัน การเกิดมอนตอนกลางคืนยังใช้กฎของ Minecraft</li>
    <li><b>ทำแล้ว:</b> แถวเรืองแสงไหลลงตามลำต้นจากทุกง่ามกิ่งถึงโคน คดไปมาเหมือนยางไม้ Shroomlight มีเม็ด Glowstone ทุก 6 บล็อก</li>
    <li>ยังต้องดูในเกมว่าแสงพอและไม่จ้าเกิน</li></ul></div>
   <figure class="variant-preview"><a id="variant-full"><img id="variant-image" alt="" decoding="async"></a>
@@ -569,18 +571,23 @@ JRandom.prototype.nextInt = function (bound) {
   return r;
 };
 JRandom.prototype.nextDouble = function () { return (this.next(26) * 134217728 + this.next(27)) * 2 ** -53; };
-const CELL = 6144, MARGIN = 1600;
+const SITE = 6144, CELL = SITE * 2, MARGIN = 1600;
 const TYPES = ['LOBED', 'WINDING', 'PATCH'];
 const CENTERS = {LOBED: ['MEADOW', 'LAKE', 'TERRACE', 'CENOTE', 'HORSESHOE'], PATCH: ['MEADOW', 'LAKE', 'TERRACE', 'CENOTE', 'HORSESHOE'], WINDING: ['MEADOW', 'LAKE', 'TERRACE', 'GORGE']};
-function basinCell(seed, gx, gz) {
+function basinCell(seed, regionX, regionZ) {
+  const pick = Number(yHash(BigInt(seed) ^ 0x52415245n, regionX, regionZ) & 3n);
+  const gx = 2 * regionX + (pick & 1), gz = 2 * regionZ + (pick >> 1);
   seed = s64(BigInt(seed));
   const r = new JRandom(s64(seed ^ s64(BigInt(gx) * 341873128712n) ^ s64(BigInt(gz) * 132897987541n)));
-  const x = gx * CELL + MARGIN + r.nextInt(CELL - 2 * MARGIN), z = gz * CELL + MARGIN + r.nextInt(CELL - 2 * MARGIN);
+  const x = gx * SITE + MARGIN + r.nextInt(SITE - 2 * MARGIN), z = gz * SITE + MARGIN + r.nextInt(SITE - 2 * MARGIN);
   const type = TYPES[Math.floor(yUnit(yHash(seed ^ 0x54595045n, gx, gz)) * 3)];
   const list = CENTERS[type];
   const center = list[Math.floor(yUnit(yHash(seed ^ 0x43454E54n, gx, gz)) * list.length)];
   const style = yUnit(yHash(seed ^ 0x434C4946n, gx, gz)) < .5 ? 'STONE' : 'TERRACOTTA';
-  return {gx, gz, x, z, type, center, style};
+  const open = s64(yHash(seed ^ 0x4D4541444F57n, gx, gz)) < 0n;
+  const treeSeed = yMix(seed ^ 0x5947474452n) ^ 0x54524545n;
+  const form = Number((s64(yHash(treeSeed, gx, gz)) % 3n + 3n) % 3n);
+  return {gx, gz, x, z, type, center, style, grove:open?'ทุ่งเปิด':'ทุ่งมีแนวไม้', crown:['พุ่มซ้อนชั้น','พุ่มแผ่ข้าง','ยอดแยกสองฝั่ง'][form]};
 }
 
 const TN={LOBED:'ก1 แฉกยื่น',WINDING:'ก2 ร่องคดเคี้ยว',PATCH:'ก3 ปะติดตามไบโอม'},CN={MEADOW:'ทุ่งธรรมดา',LAKE:'เกาะกลางบึง',TERRACE:'อัฒจันทร์ขั้นนา',CENOTE:'หลุมยุบ',HORSESHOE:'ม่านน้ำตกเกือกม้า',GORGE:'ร่องสะพานราก'},SN={STONE:'ผาหินเทา',TERRACOTTA:'ผาแดง'};
@@ -593,10 +600,10 @@ function find(){const raw=document.getElementById('finder-seed').value,seed=toSe
  if(!raw.trim()){found=[];document.getElementById('finder-note').textContent='กรอก seed ของโลกก่อนค้นหา';document.getElementById('finder-rows').replaceChildren();return}
  for(let gx=-r;gx<=r;gx++)for(let gz=-r;gz<=r;gz++)out.push(basinCell(seed,gx,gz));
  out.forEach(b=>b.d=Math.hypot(b.x,b.z));out.sort((a,b)=>a.d-b.d);
- found=out.map(b=>({...b,seed:String(seed),label:[TN[b.type],CN[b.center],SN[b.style]].join(' · ')}));
+ found=out.map(b=>({...b,seed:String(seed),label:[TN[b.type],CN[b.center],SN[b.style],b.grove,b.crown].join(' · ')}));
  document.getElementById('finder-note').textContent=`Seed ${seed} · ${out.length} แอ่ง เรียงตามระยะจากพิกัด 0, 0`;
  document.getElementById('finder-rows').innerHTML=out.map((b,i)=>{const url=`https://www.chunkbase.com/apps/seed-map#seed=${seed}&platform=java_1_21&dimension=overworld&x=${b.x}&z=${b.z}&zoom=0.25`;
-  return `<tr style="border-bottom:1px solid var(--line)"><td data-l="ระยะจาก 0, 0" style="padding:8px;white-space:nowrap">${Math.round(b.d).toLocaleString()} บล็อก</td><td data-l="ศูนย์กลาง" style="white-space:nowrap">${b.x}, ${b.z}</td><td data-l="ทรงขอบ">${TN[b.type]}</td><td data-l="ใจกลาง">${CN[b.center]}</td><td data-l="ผา">${SN[b.style]}</td><td data-l="ไบโอม"><button type="button" class="btn" data-map="${i}">ดูแผนที่</button> <a href="${url}" target="_blank" rel="noopener">เปิด Chunkbase</a></td></tr>`}).join('');
+  return `<tr style="border-bottom:1px solid var(--line)"><td data-l="ระยะจาก 0, 0" style="padding:8px;white-space:nowrap">${Math.round(b.d).toLocaleString()} บล็อก</td><td data-l="ศูนย์กลาง" style="white-space:nowrap">${b.x}, ${b.z}</td><td data-l="ทรงขอบ">${TN[b.type]}</td><td data-l="ใจกลาง">${CN[b.center]}</td><td data-l="ผา">${SN[b.style]}</td><td data-l="ทุ่งและทรงต้นไม้">${b.grove} · ${b.crown}</td><td data-l="ไบโอม"><button type="button" class="btn" data-map="${i}">ดูแผนที่</button> <a href="${url}" target="_blank" rel="noopener">เปิด Chunkbase</a></td></tr>`}).join('');
  window.basinSeedMap.open(found[0], false);}
 document.getElementById('finder-rows').addEventListener('click',event=>{const button=event.target.closest('button[data-map]');if(button)window.basinSeedMap.open(found[Number(button.dataset.map)])});
 document.getElementById('finder-form').addEventListener('submit',e=>{e.preventDefault();find()});

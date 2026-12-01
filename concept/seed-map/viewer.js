@@ -27,7 +27,7 @@ window.basinSeedMap = (() => {
     const overlay = el('-overlay'), markers = document.createDocumentFragment();
     for (let gx=Math.floor((left-1500)/cellSize); gx<=Math.floor((left+span+1500)/cellSize); gx++) {
       for (let gz=Math.floor((top-1500)/cellSize); gz<=Math.floor((top+span+1500)/cellSize); gz++) {
-        const b=cellAt(selection.seed,gx,gz), key=[selection.seed,gx,gz].join('_');
+        const b=cellAt(selection.seed,gx,gz), key=[selection.seed,b.gx,b.gz].join('_');
         const px=100*(b.x-left)/span, py=100*(b.z-top)/span;
         const area=document.createElement(outlines.has(key)?'img':'span');
         area.style.cssText='position:absolute;transform:translate(-50%,-50%);left:'+px+'%;top:'+py+'%;width:'+300000/span+'%;height:'+300000/span+'%';
