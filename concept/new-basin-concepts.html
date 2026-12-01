@@ -1,3 +1,7 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>แอ่งอิกดราซิลแบบใหม่</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -59,6 +63,12 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
 .badge{display:inline-block;padding:3px 12px;border-radius:999px;font-size:14px;margin-bottom:10px;background:#2f8a3a;color:#fff}
 .badge.todo{background:#e08a1a}
 .rule{font-size:15px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:14px}
+.variant-preview{margin:16px 0 0}
+.variant-preview img{display:block;width:100%;height:auto;border-radius:8px}
+.variant-preview figcaption{margin-top:8px}
+.variant-preview p{margin:.25em 0}
+#local-map-legend span{display:inline-flex;align-items:center;gap:.35em}
+#local-map-legend .sw{width:1em;height:1em;flex:0 0 1em;margin:0}
 </style>
 
 <header class="band top"><div class="wrap">
@@ -87,23 +97,32 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
 <li>แสงบนทางเดินใต้ราก · เดินจากปากทางลาดลงถึงพื้นได้จริง</li>
 <li>Stronghold ยังยกเว้นไว้ จึงซ้อนกับแอ่งได้ ตั้งใจให้ลูกตาเอนเดอร์ยังใช้ได้</li></ul></div>
 </div></div></section>
-<section class="band concept" id="real-biomes"><div class="wrap">
-<h2>ไบโอมจริงรอบแอ่ง seed 12345</h2>
-<p class="tag" style="max-width:78ch">ภาพชุดนี้ใช้ตัวคำนวณไบโอมของ Minecraft 1.21.1 เอง โหลดจากไฟล์เกมนอกเกม ไบโอมจึงตรงกับในเกมและ Chunkbase แล้ววาดแอ่งของมอด 0.3.1 ทับ ขอบดำคือขอบแอ่ง เส้นฟ้าคือลำธาร วงขาวคือน้ำตก เส้นเหลืองคือทางลาด วงเข้มคือพุ่มต้นยักษ์ จุดแดงคือจุดชม ภาพละ 3,120 × 3,120 บล็อก 1 พิกเซล = 4 บล็อก เรียงจากแอ่งที่ใกล้จุดเกิดที่สุด</p>
-<div class="legend" style="margin:0 0 18px"><div style="color:var(--ink)"><span class="sw" style="background:#8db360"></span><span>ทุ่งหญ้า plains</span></div><div style="color:var(--ink)"><span class="sw" style="background:#056621"></span><span>ป่า forest</span></div><div style="color:var(--ink)"><span class="sw" style="background:#307444"></span><span>ป่าเบิร์ช</span></div><div style="color:var(--ink)"><span class="sw" style="background:#40511a"></span><span>ป่ามืด</span></div><div style="color:var(--ink)"><span class="sw" style="background:#0b6659"></span><span>ไทกา</span></div><div style="color:var(--ink)"><span class="sw" style="background:#537b09"></span><span>ป่าดิบชื้น</span></div><div style="color:var(--ink)"><span class="sw" style="background:#bdb25f"></span><span>ซาวันนา</span></div><div style="color:var(--ink)"><span class="sw" style="background:#d94515"></span><span>แบดแลนด์</span></div><div style="color:var(--ink)"><span class="sw" style="background:#fa9418"></span><span>ทะเลทราย</span></div><div style="color:var(--ink)"><span class="sw" style="background:#fade55"></span><span>ชายหาด</span></div><div style="color:var(--ink)"><span class="sw" style="background:#0000ff"></span><span>แม่น้ำ</span></div><div style="color:var(--ink)"><span class="sw" style="background:#000070"></span><span>ทะเล</span></div><div style="color:var(--ink)"><span class="sw" style="background:#202038"></span><span>ทะเลลึกเย็น</span></div><div style="color:var(--ink)"><span class="sw" style="background:#ff9bd0"></span><span>ป่าซากุระ</span></div><div style="color:var(--ink)"><span class="sw" style="background:#606060"></span><span>เนินเขา / ถ้ำใต้ดิน</span></div><div style="color:var(--ink)"><span class="sw" style="background:#ffffff"></span><span>ที่ราบหิมะ</span></div><div style="color:var(--ink)"><span class="sw" style="background:#ff00ff"></span><span>ทุ่งเห็ด</span></div><div style="color:var(--ink)"><span class="sw" style="background:#78c850"></span><span>พื้นแอ่งของมอด</span></div><div style="color:var(--ink)"><span class="sw" style="background:#969187"></span><span>สันหินกั้นน้ำของมอด</span></div></div>
-<div class="gallery"><figure><img src="biome-maps/biome_12345_-1_0.png" alt="ไบโอมจริงรอบแอ่ง -1719, 2736" loading="lazy" style="image-rendering:pixelated"><figcaption><b>ก3 ปะติดตามไบโอม · ทุ่งธรรมดา · ผาหินเทา</b>ศูนย์กลาง -1719, 2736 · ต้นยักษ์ -1359, 3432 · <a href="https://www.chunkbase.com/apps/seed-map#seed=12345&platform=java_1_21&dimension=overworld&x=-1719&z=2736&zoom=0.152" target="_blank" rel="noopener">เทียบกับ Chunkbase</a></figcaption></figure><figure><img src="biome-maps/biome_12345_0_0.png" alt="ไบโอมจริงรอบแอ่ง 2091, 3672" loading="lazy" style="image-rendering:pixelated"><figcaption><b>ก3 ปะติดตามไบโอม · อัฒจันทร์ขั้นนา · ผาแดง</b>ศูนย์กลาง 2091, 3672 · ต้นยักษ์ 2803, 2832 · <a href="https://www.chunkbase.com/apps/seed-map#seed=12345&platform=java_1_21&dimension=overworld&x=2091&z=3672&zoom=0.152" target="_blank" rel="noopener">เทียบกับ Chunkbase</a></figcaption></figure><figure><img src="biome-maps/biome_12345_0_-1.png" alt="ไบโอมจริงรอบแอ่ง 3073, -3807" loading="lazy" style="image-rendering:pixelated"><figcaption><b>ก2 ร่องคดเคี้ยว · ทุ่งธรรมดา · ผาแดง</b>ศูนย์กลาง 3073, -3807 · ต้นยักษ์ 2441, -3847 · <a href="https://www.chunkbase.com/apps/seed-map#seed=12345&platform=java_1_21&dimension=overworld&x=3073&z=-3807&zoom=0.152" target="_blank" rel="noopener">เทียบกับ Chunkbase</a></figcaption></figure><figure><img src="biome-maps/biome_12345_-1_-1.png" alt="ไบโอมจริงรอบแอ่ง -3301, -4361" loading="lazy" style="image-rendering:pixelated"><figcaption><b>ก1 แฉกยื่น · ทุ่งธรรมดา · ผาหินเทา</b>ศูนย์กลาง -3301, -4361 · ต้นยักษ์ -3437, -4209 · <a href="https://www.chunkbase.com/apps/seed-map#seed=12345&platform=java_1_21&dimension=overworld&x=-3301&z=-4361&zoom=0.152" target="_blank" rel="noopener">เทียบกับ Chunkbase</a></figcaption></figure><figure><img src="biome-maps/biome_12345_1_-1.png" alt="ไบโอมจริงรอบแอ่ง 7927, -3114" loading="lazy" style="image-rendering:pixelated"><figcaption><b>ก2 ร่องคดเคี้ยว · อัฒจันทร์ขั้นนา · ผาแดง</b>ศูนย์กลาง 7927, -3114 · ต้นยักษ์ 7407, -3122 · <a href="https://www.chunkbase.com/apps/seed-map#seed=12345&platform=java_1_21&dimension=overworld&x=7927&z=-3114&zoom=0.152" target="_blank" rel="noopener">เทียบกับ Chunkbase</a></figcaption></figure><figure><img src="biome-maps/biome_12345_0_-2.png" alt="ไบโอมจริงรอบแอ่ง 1650, -8680" loading="lazy" style="image-rendering:pixelated"><figcaption><b>ก3 ปะติดตามไบโอม · เกาะกลางบึง · ผาหินเทา</b>ศูนย์กลาง 1650, -8680 · ต้นยักษ์ 1178, -8528 · <a href="https://www.chunkbase.com/apps/seed-map#seed=12345&platform=java_1_21&dimension=overworld&x=1650&z=-8680&zoom=0.152" target="_blank" rel="noopener">เทียบกับ Chunkbase</a></figcaption></figure><figure><img src="biome-maps/biome_12345_-1_-2.png" alt="ไบโอมจริงรอบแอ่ง -4406, -8818" loading="lazy" style="image-rendering:pixelated"><figcaption><b>ก2 ร่องคดเคี้ยว · ทุ่งธรรมดา · ผาหินเทา</b>ศูนย์กลาง -4406, -8818 · ต้นยักษ์ -3838, -8778 · <a href="https://www.chunkbase.com/apps/seed-map#seed=12345&platform=java_1_21&dimension=overworld&x=-4406&z=-8818&zoom=0.152" target="_blank" rel="noopener">เทียบกับ Chunkbase</a></figcaption></figure><figure><img src="biome-maps/biome_12345_0_1.png" alt="ไบโอมจริงรอบแอ่ง 3582, 9228" loading="lazy" style="image-rendering:pixelated"><figcaption><b>ก1 แฉกยื่น · เกาะกลางบึง · ผาหินเทา</b>ศูนย์กลาง 3582, 9228 · ต้นยักษ์ 3638, 9092 · <a href="https://www.chunkbase.com/apps/seed-map#seed=12345&platform=java_1_21&dimension=overworld&x=3582&z=9228&zoom=0.152" target="_blank" rel="noopener">เทียบกับ Chunkbase</a></figcaption></figure></div>
-<p class="cap">ไบโอมอ่านที่ระดับ Y=64 ใต้ทะเลบางจุดจึงเป็นไบโอมถ้ำ (สีเทา) สร้างภาพใหม่ของ seed อื่นได้ด้วย tools/biomemap/BiomeMap.java ความสูงภูเขาจริงยังไม่ได้ใส่ ใช้ค่าประมาณ บกสูง 70 ทะเลผิวน้ำ 62</p>
-</div></section>
 <section class="band concept" id="finder"><div class="wrap">
-<h2>หาแอ่งจาก seed แล้วดูไบโอมรอบข้างบน Chunkbase</h2>
-<p class="tag" style="max-width:78ch">หน้านี้คำนวณตำแหน่งและรูปแบบแอ่งด้วยสูตรเดียวกับมอด 0.3.1 (ตรวจแล้วตรงกับโค้ด Java ทุกตำแหน่ง) ฝัง Chunkbase ลงหน้านี้ไม่ได้ จึงให้เป็นลิงก์แทน กดแล้วจะเปิด seed map ที่ seed และพิกัดนั้น เห็นไบโอมวานิลลาที่แอ่งจะไปทับ แอ่งกินรัศมีราว 1,400 บล็อกรอบจุดศูนย์กลาง</p>
+<h2>หาแอ่งจาก seed และดูแผนที่ไบโอมรอบข้าง</h2>
+<p class="tag" style="max-width:78ch">กรอก seed แล้วเลือก “ดูแผนที่” ในแถวของแอ่งที่สนใจ หน้าเว็บคำนวณไบโอมวานิลลาในเครื่อง หรือเปิดพิกัดเดียวกันบน Chunkbase เพื่อเทียบได้</p>
 <form id="finder-form" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px">
  <label style="display:grid;gap:4px;font-size:15px">Seed<input id="finder-seed" value="12345" style="font:16px inherit;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:16em"></label>
  <label style="display:grid;gap:4px;font-size:15px">รัศมีค้นหา<select id="finder-range" style="font:16px inherit;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><option value="1">9 แอ่ง (รอบละ 6,144)</option><option value="2" selected>25 แอ่ง</option><option value="3">49 แอ่ง</option></select></label>
  <button class="btn" type="submit" style="margin:0">คำนวณ</button></form>
 <p id="finder-note" class="cap"></p>
+<section id="local-map" class="vs" hidden>
+ <h3 id="local-map-title"></h3>
+ <p id="local-map-location"></p>
+ <button type="button" id="local-map-out" aria-label="ซูมออก">−</button> <button type="button" id="local-map-in" aria-label="ซูมเข้า">+</button> <button type="button" id="local-map-home">กลับแอ่งที่เลือก</button>
+ <label><input type="checkbox" id="local-map-highlight" checked> เน้นแอ่ง Yggdrasil</label>
+ <span id="local-map-status" role="status"></span>
+ <div style="position:relative;width:min(100%,720px);aspect-ratio:1;overflow:hidden;background:#263429;margin:10px 0;touch-action:none;cursor:grab">
+  <canvas id="local-map-canvas" style="position:absolute;inset:0;width:100%;height:100%;transform-origin:0 0;image-rendering:pixelated" aria-label="แผนที่ไบโอม รอบศูนย์กลางแอ่ง ทิศเหนืออยู่ด้านบน"></canvas>
+  <div id="local-map-overlay" style="position:absolute;inset:0;pointer-events:none">
+
+  </div>
+ </div>
+ <p id="local-map-pick">แตะหรือชี้บนแผนที่เพื่อดูชื่อไบโอมและพิกัด</p>
+ <p class="cap">Java 1.21.1 · Overworld ที่ Y=64 · ลากเพื่อเลื่อน ใช้ล้อเมาส์หรือปุ่ม − / + เพื่อซูม · หมุดทองคือศูนย์กลางแอ่ง เส้นทองคือขอบจากผังมอด วงประคือรัศมีอ้างอิง 1,500 บล็อก</p>
+ <div id="local-map-legend" style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.85em"></div>
+</section>
 <div class="scroll" style="background:var(--card)"><table class="stack" style="border-collapse:collapse;width:100%;font-size:15px">
-<thead><tr style="text-align:left;border-bottom:2px solid var(--line)"><th style="padding:8px">ห่างจุดเกิด</th><th>ศูนย์กลาง X, Z</th><th>ทรงขอบ</th><th>ใจกลาง</th><th>ผา</th><th>ไบโอมรอบข้าง</th></tr></thead>
+<thead><tr style="text-align:left;border-bottom:2px solid var(--line)"><th style="padding:8px">ระยะจาก 0, 0</th><th>ศูนย์กลาง X, Z</th><th>ทรงขอบ</th><th>ใจกลาง</th><th>ผา</th><th>ไบโอมรอบข้าง</th></tr></thead>
 <tbody id="finder-rows"></tbody></table></div>
 <p class="cap">ทรง ก3 ปะติดตามไบโอม ใช้ไบโอมตรงกลางกับไบโอม 2 แบบที่ติดกันมากที่สุดเป็นขอบ ดูใน Chunkbase จะเห็นว่าขอบจะไปทางไหน ถ้าลิงก์ไม่พาไปพิกัดที่ถูก ให้พิมพ์ X และ Z ในช่องค้นหาของ Chunkbase เอง</p>
 </div></section>
@@ -119,7 +138,10 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
    <li><b>ทำแล้ว:</b> Shroomlight เป็นกระจุกตามใต้รากและโคนต้น ถี่ขึ้น 3 เท่าใกล้ทางเดิน</li>
    <li><b>ทำแล้ว:</b> ไฟ Shroomlight ฝังเสมอพื้นเป็นตารางห่าง 12 บล็อก ทั่วพื้นใต้รากและพุ่ม ทุกจุดที่ยืนได้มีแสงบล็อกอย่างน้อย 1 มอนศัตรูจึงเกิดไม่ได้</li>
    <li><b>ทำแล้ว:</b> แถวเรืองแสงไหลลงตามลำต้นจากทุกง่ามกิ่งถึงโคน คดไปมาเหมือนยางไม้ Shroomlight มีเม็ด Glowstone ทุก 6 บล็อก</li>
-   <li>ยังต้องดูในเกมว่าแสงพอและไม่จ้าเกิน</li></ul></div></div>
+   <li>ยังต้องดูในเกมว่าแสงพอและไม่จ้าเกิน</li></ul></div>
+  <figure class="variant-preview"><a id="variant-full"><img id="variant-image" alt="" decoding="async"></a>
+   <figcaption aria-live="polite"><strong id="variant-title"></strong><p id="variant-description"></p></figcaption>
+  </figure></div>
 </div></section>
 <section class="band concept" id="mix"><div class="wrap">
 <h2>ผสมกันได้ 28 รูปแบบ ทำในมอดครบแล้ว</h2>
@@ -480,7 +502,44 @@ B.forEach(c=>{const go=()=>{try{render(c,seeds[c.id])}catch(e){document.getEleme
 let mixIdx=0,mixSeed=4242;
 const chips=document.getElementById('mixer-chips');
 chips.innerHTML=COMBOS.map((c,i)=>`<button type="button" class="chip${c.inMod?' mod':''}" data-i="${i}" title="${c.name}">${i+1}</button>`).join('');
+const variantDescriptions=[
+ "ทุ่งหญ้าแยกเป็นหลายแขนระหว่างเดือยผาเทา ลำธารเลาะขอบทุ่ง เปิดมุมมองตรงไปยังโคนต้น",
+ "ชั้นหินแดงยื่นสลับกับแฉกทุ่งสีเขียว พื้นที่รอบโคนต้นเปิดกว้างให้เห็นรากจากไกล",
+ "แขนของแอ่งโอบบึงหลายด้าน ต้นยักษ์ยืนบนเกาะที่มีน้ำคั่นจากฝั่งผาเทา",
+ "มองข้ามบึงจากผาแดงจะเห็นเกาะเขียวกับต้นยักษ์อยู่กลางน้ำ แนวฝั่งเว้าตามแฉกของแอ่ง",
+ "ลานหญ้ากว้างลดระดับเป็นชั้นจากผาเทา แต่ละแฉกเปิดทางลงคนละด้านของอัฒจันทร์",
+ "ขอบขั้นเผยชั้นดินเผาสีแดงสลับหญ้าเขียว มองจากชั้นบนเห็นลานโคนต้นอยู่เบื้องล่าง",
+ "ภายในทุ่งที่แผ่ออกหลายแฉกมีหลุมยุบอีกชั้น ผาหินเทาล้อมน้ำเขียวใสรอบฐานต้นไม้",
+ "ขอบหลุมยุบเผยหน้าตัดหินแดงชัน น้ำสีเขียวด้านล่างช่วยให้เห็นความลึกของแอ่งชั้นใน",
+ "ผาเทาโค้งเป็นรูปเกือกม้ารับน้ำตกหลายสาย ปากโค้งเปิดออกสู่ทุ่งและรากไม้",
+ "น้ำตกสีขาวตกจากชั้นหินแดงหลายจุดตามแนวเกือกม้า แล้วรวมลงบ่อข้างต้นยักษ์",
+ "ทุ่งยาวคดตามแนวผาเทา เมื่อเดินพ้นหัวโค้ง หุบจะเปิดกว้างให้เห็นต้นไม้",
+ "หุบผาแดงหักเลี้ยวตามลำธาร ต้นยักษ์อยู่ตรงช่วงที่ผาสองด้านถอยห่างจากกัน",
+ "ร่องแคบระหว่างผาเทาขยายเป็นบึงตรงข้อโค้ง มองจากทางเข้าจะเห็นต้นไม้บนเกาะเลยผืนน้ำออกไป",
+ "ชั้นหินแดงนำสายตาไปตามร่องคดเคี้ยว ก่อนเปิดสู่บึงกว้างที่โอบเกาะต้นไม้",
+ "ขั้นหญ้าโค้งเลียบผาเทาไปตามหุบ แต่ละระดับให้มุมมองลงสู่ลานต้นไม้ต่างกัน",
+ "แนวขั้นหินแดงทอดยาวตามโค้งหุบ ลานหญ้าแต่ละชั้นค่อย ๆ ลดระดับเข้าหาโคนต้น",
+ "ร่องลึกผ่าพื้นหุบหินเทา รากไม้พาดเป็นสะพานข้ามน้ำด้านล่าง",
+ "รากใหญ่พาดข้ามช่องผาแดงที่แคบและลึก มองจากสันรากจะเห็นลำน้ำคดอยู่เบื้องล่าง",
+ "ทุ่งหญ้าล้อมต้นยักษ์ตรงรอยต่อป่าเบิร์ชกับป่าสน เดินเลียบลำธารแล้วจะเห็นผาหินเทาโผล่ตามขอบทุ่ง",
+ "ทุ่งโล่งข้างป่าหลายชนิดเปิดมุมมองถึงรากไม้ใหญ่ แนวผาแดงตัดกับหญ้าเขียวและลำธาร",
+ "ต้นไม้ยืนบนเกาะกลางบึง ฝั่งน้ำสลับระหว่างป่าสน ป่าเบิร์ช และผาหินเทา",
+ "บึงสีน้ำเงินโอบเกาะต้นยักษ์ รอบฝั่งเปลี่ยนจากทุ่งเป็นป่าและขั้นผาดินเผาสีแดง",
+ "แนวขั้นหญ้าลดระดับจากผาเทาลงสู่ลานต้นไม้ ป่าคนละชนิดอยู่บนขอบแอ่งคนละด้าน",
+ "หน้าตัดดินเผาแดงคั่นลานหญ้าเป็นชั้น ๆ จากขอบป่าลงไปยังโคนต้นไม้",
+ "จากแนวป่าหลายผืนจะเห็นหลุมยุบล้อมด้วยผาเทาชั้นใน น้ำสีเขียวอยู่ต่ำกว่าพื้นทุ่ง",
+ "หน้าผาแดงชั้นในล้อมแอ่งน้ำเขียว ต้นยักษ์แผ่รากอยู่ใจกลาง ส่วนขอบนอกต่อกับทุ่งและป่า",
+ "ม่านน้ำตกหลายสายตกจากผาเทาโค้งรูปเกือกม้า ปากโค้งเปิดเข้าสู่ทุ่งรอบต้นไม้",
+ "น้ำตกแยกเป็นหลายสายบนผาแดงรูปเกือกม้า สายน้ำมาบรรจบใกล้ต้นยักษ์ระหว่างทุ่งกับป่า"
+];
 function showMix(){const c=Object.assign({id:'mixer'},COMBOS[mixIdx]);
+ const number=mixIdx+1, src='variants/variant-'+String(number).padStart(2,'0')+'.jpg';
+ const image=document.getElementById('variant-image');
+ image.src=src;
+ image.alt=variantDescriptions[mixIdx];
+ document.getElementById('variant-full').href=src;
+ document.getElementById('variant-title').textContent='ภาพคอนเซ็ปต์แบบที่ '+number+' · '+c.name;
+ document.getElementById('variant-description').textContent=variantDescriptions[mixIdx];
  document.getElementById('mixer-name').textContent=`แบบที่ ${mixIdx+1} จาก ${COMBOS.length}: ${c.name}`;
  const b=document.getElementById('mixer-badge');b.textContent='มีในมอด 0.3.1 แล้ว';b.className='badge'+(c.inMod?'':' todo');
  chips.querySelectorAll('.chip').forEach((el,i)=>el.classList.toggle('on',i===mixIdx));
@@ -491,6 +550,7 @@ document.getElementById('mixer-seed').addEventListener('click',()=>{mixSeed=Math
 showMix();
 }
 </script>
+<script src="seed-map/viewer.js"></script>
 <script>
 {
 // Port of Basin.cell and the layout picks from the mod (bit-exact, BigInt for Java long maths).
@@ -525,13 +585,20 @@ function basinCell(seed, gx, gz) {
 
 const TN={LOBED:'ก1 แฉกยื่น',WINDING:'ก2 ร่องคดเคี้ยว',PATCH:'ก3 ปะติดตามไบโอม'},CN={MEADOW:'ทุ่งธรรมดา',LAKE:'เกาะกลางบึง',TERRACE:'อัฒจันทร์ขั้นนา',CENOTE:'หลุมยุบ',HORSESHOE:'ม่านน้ำตกเกือกม้า',GORGE:'ร่องสะพานราก'},SN={STONE:'ผาหินเทา',TERRACOTTA:'ผาแดง'};
 // Text seeds become String.hashCode, as Minecraft does; numbers are used as they are.
-const toSeed=v=>{v=v.trim();if(/^-?\d+$/.test(v)){const b=BigInt(v);if(b>=-(1n<<63n)&&b<(1n<<63n))return b}let h=0;for(const ch of v)h=(Math.imul(31,h)+ch.charCodeAt(0))|0;return BigInt(h)};
+const toSeed=v=>{v=v.trim();if(/^[+-]?\d+$/.test(v)){const b=BigInt(v);if(b>=-(1n<<63n)&&b<(1n<<63n))return b}let h=0;for(let i=0;i<v.length;i++)h=(Math.imul(31,h)+v.charCodeAt(i))|0;return BigInt(h)};
+window.basinSeedMap.setGrid(CELL, basinCell);
+let found=[];
 function find(){const raw=document.getElementById('finder-seed').value,seed=toSeed(raw),r=+document.getElementById('finder-range').value,out=[];
+ window.basinSeedMap.reset();
+ if(!raw.trim()){found=[];document.getElementById('finder-note').textContent='กรอก seed ของโลกก่อนค้นหา';document.getElementById('finder-rows').replaceChildren();return}
  for(let gx=-r;gx<=r;gx++)for(let gz=-r;gz<=r;gz++)out.push(basinCell(seed,gx,gz));
  out.forEach(b=>b.d=Math.hypot(b.x,b.z));out.sort((a,b)=>a.d-b.d);
- document.getElementById('finder-note').textContent=`seed ที่ใช้คำนวณ: ${seed} · ${out.length} แอ่ง เรียงจากใกล้จุดเกิด (0, 0) ไปไกล`;
- document.getElementById('finder-rows').innerHTML=out.map(b=>{const url=`https://www.chunkbase.com/apps/seed-map#seed=${seed}&platform=java_1_21&dimension=overworld&x=${b.x}&z=${b.z}&zoom=0.25`;
-  return `<tr style="border-bottom:1px solid var(--line)"><td data-l="ห่างจุดเกิด" style="padding:8px;white-space:nowrap">${Math.round(b.d).toLocaleString()} บล็อก</td><td data-l="ศูนย์กลาง" style="white-space:nowrap">${b.x}, ${b.z}</td><td data-l="ทรงขอบ">${TN[b.type]}</td><td data-l="ใจกลาง">${CN[b.center]}</td><td data-l="ผา">${SN[b.style]}</td><td data-l="ไบโอม"><a href="${url}" target="_blank" rel="noopener">เปิด Chunkbase</a></td></tr>`}).join('');}
+ found=out.map(b=>({...b,seed:String(seed),label:[TN[b.type],CN[b.center],SN[b.style]].join(' · ')}));
+ document.getElementById('finder-note').textContent=`Seed ${seed} · ${out.length} แอ่ง เรียงตามระยะจากพิกัด 0, 0`;
+ document.getElementById('finder-rows').innerHTML=out.map((b,i)=>{const url=`https://www.chunkbase.com/apps/seed-map#seed=${seed}&platform=java_1_21&dimension=overworld&x=${b.x}&z=${b.z}&zoom=0.25`;
+  return `<tr style="border-bottom:1px solid var(--line)"><td data-l="ระยะจาก 0, 0" style="padding:8px;white-space:nowrap">${Math.round(b.d).toLocaleString()} บล็อก</td><td data-l="ศูนย์กลาง" style="white-space:nowrap">${b.x}, ${b.z}</td><td data-l="ทรงขอบ">${TN[b.type]}</td><td data-l="ใจกลาง">${CN[b.center]}</td><td data-l="ผา">${SN[b.style]}</td><td data-l="ไบโอม"><button type="button" class="btn" data-map="${i}">ดูแผนที่</button> <a href="${url}" target="_blank" rel="noopener">เปิด Chunkbase</a></td></tr>`}).join('');
+ window.basinSeedMap.open(found[0], false);}
+document.getElementById('finder-rows').addEventListener('click',event=>{const button=event.target.closest('button[data-map]');if(button)window.basinSeedMap.open(found[Number(button.dataset.map)])});
 document.getElementById('finder-form').addEventListener('submit',e=>{e.preventDefault();find()});
 find();
 }
