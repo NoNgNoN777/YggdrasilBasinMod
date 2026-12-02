@@ -16,6 +16,8 @@ Design notes: [DESIGN-HANDOFF.md](DESIGN-HANDOFF.md)
 
 Output: `build/yggdrasil-basin-0.4.0.jar`
 
+A ready-to-install copy of the current version is kept in [release/](release/).
+
 ## In-game check
 
 ```powershell
