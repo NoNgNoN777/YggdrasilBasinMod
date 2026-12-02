@@ -30,7 +30,7 @@ window.basinSeedMap = (() => {
         const b=cellAt(selection.seed,gx,gz), key=[selection.seed,b.gx,b.gz].join('_');
         const px=100*(b.x-left)/span, py=100*(b.z-top)/span;
         const area=document.createElement(outlines.has(key)?'img':'span');
-        area.style.cssText='position:absolute;transform:translate(-50%,-50%);left:'+px+'%;top:'+py+'%;width:'+300000/span+'%;height:'+300000/span+'%';
+        area.style.cssText='position:absolute;transform:translate(-50%,-50%);left:'+px+'%;top:'+py+'%;width:'+312000/span+'%;height:'+312000/span+'%';
         if(outlines.has(key)){area.src='seed-map/outlines/biome_'+key+'.png';area.alt='';}
         else {area.style.border='1px dashed #fff9';area.style.borderRadius='50%';}
         const pin=document.createElement('span');

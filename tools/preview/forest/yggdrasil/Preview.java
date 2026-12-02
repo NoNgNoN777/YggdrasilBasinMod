@@ -22,7 +22,8 @@ public final class Preview {
         long seed = Long.parseLong(args[0]);
         File out = new File(args[1]);
         out.mkdirs();
-        BasinLayout.useBiomes(seed, fakeBiomes(seed));
+        FAKE = fakeBiomes(seed);
+        BasinLayout.useBiomes(seed, FAKE);
         if (args[2].equals("stats")) { stats(seed); return; }
         if (args[2].equals("at")) { at(seed, Integer.parseInt(args[3]), Integer.parseInt(args[4]), out); return; }
         if (args[2].equals("sheet")) { sheet(seed, out); return; }
@@ -35,23 +36,34 @@ public final class Preview {
     }
 
     /** Stand-in for the vanilla biome map: warped Voronoi patches about 640 blocks across. */
+    static BasinLayout.Biomes FAKE;
+
+    /** Stand-in for the vanilla biome map. Patch 6 plays the sea and patch 5 a river or beach. */
     static BasinLayout.Biomes fakeBiomes(long seed) {
-        return (x, z) -> {
-            double wx = x + 220 * Noise.fbm(seed + 301, x, z, 900, 2), wz = z + 220 * Noise.fbm(seed + 302, x, z, 900, 2);
-            int cx = (int) Math.floor(wx / 640), cz = (int) Math.floor(wz / 640), best = 0;
-            double bd = Double.MAX_VALUE;
-            for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
-                long h = Noise.hash(seed + 303, cx + i, cz + j);
-                double px = (cx + i + Noise.unit(h)) * 640, pz = (cz + j + Noise.unit(Noise.mix(h))) * 640;
-                double d = (px - wx) * (px - wx) + (pz - wz) * (pz - wz);
-                if (d < bd) { bd = d; best = (int) (h % 7); }
+        return new BasinLayout.Biomes() {
+            @Override public int at(int x, int z) {
+                double wx = x + 220 * Noise.fbm(seed + 301, x, z, 900, 2), wz = z + 220 * Noise.fbm(seed + 302, x, z, 900, 2);
+                int cx = (int) Math.floor(wx / 640), cz = (int) Math.floor(wz / 640), best = 0;
+                double bd = Double.MAX_VALUE;
+                for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+                    long h = Noise.hash(seed + 303, cx + i, cz + j);
+                    double px = (cx + i + Noise.unit(h)) * 640, pz = (cz + j + Noise.unit(Noise.mix(h))) * 640;
+                    double d = (px - wx) * (px - wx) + (pz - wz) * (pz - wz);
+                    if (d < bd) { bd = d; best = (int) (h % 7); }
+                }
+                return best;
             }
-            return best;
+            @Override public int water(int x, int z) {
+                int id = Math.floorMod(at(x, z), 7);
+                return id == 6 ? 2 : id == 5 ? 1 : 0;
+            }
         };
     }
 
+    /** Fake vanilla top: rolling land at Y=61..79, and the sea surface (62) over the fake sea patches. */
     static int fakeTop(long seed, int x, int z, boolean ocean) {
-        return ocean ? 62 : (int) Math.round(70 + 9 * Noise.fbm(seed + 999, x, z, 300, 3));
+        if (ocean || FAKE != null && FAKE.water(x, z) == 2) return 62;
+        return (int) Math.round(70 + 9 * Noise.fbm(seed + 999, x, z, 300, 3));
     }
 
     /** Layout-level checks over many basins: sizes, extents, feature counts, water containment around water. */
@@ -60,7 +72,8 @@ public final class Preview {
         double maxExtent = 0, maxTree = 0, minArea = 1e9, maxArea = 0, ms = 0;
         int n = 0, leaks = 0, badFalls = 0, fewFalls = 0, fewRamps = 0, badView = 0, brokenCreeks = 0, creekCount = 0, creekOnRamp = 0;
         double worstOut = 0;
-        int cutOff = 0;
+        int cutOff = 0, seaFalls = 0, seaFallsOpen = 0, logs = 0, limbs = 0, rimPts = 0, rimFull = 0, rimWet = 0, rimCapped = 0, rimHigh = 0;
+        double crestMax = 0;
         for (int gx = -10; gx <= 10; gx++) for (int gz = -10; gz <= 10; gz++) {
             long t0 = System.nanoTime();
             BasinLayout l = BasinLayout.of(seed, Basin.cell(seed, gx, gz));
@@ -99,15 +112,38 @@ public final class Preview {
                 if (onRamp) creekOnRamp++;
             }
             cutOff += disconnectedFalls(l, false);
+            if (l.seaFall != null) {
+                seaFalls++;
+                BasinLayout.Fall f = l.seaFall;
+                if (FAKE.water((int) (f.x() - f.nx() * l.seaLen), (int) (f.z() - f.nz() * l.seaLen)) == 2) seaFallsOpen++;
+            }
+            for (BasinLayout.Log g : l.logs()) { if (g.wood() < 0) limbs++; else logs++; }
+            // Ridge along the rim: every 16 blocks just outside the outline, how much of the wanted crest it gets.
+            for (int x = (int) (b.x() - l.extent); x <= b.x() + l.extent; x += 16)
+                for (int z = (int) (b.z() - l.extent); z <= b.z() + l.extent; z += 16) {
+                    double u = l.inside(x + .5, z + .5);
+                    if (u >= 0 || u < -3) continue;
+                    int top = fakeTop(l.seed, x, z, false);
+                    rimPts++;
+                    double want = l.crestY(x, z, 63) - top, lift = l.bermLift(x + .5, z + .5, 0, top, 63);
+                    crestMax = Math.max(crestMax, top + lift);
+                    if (want <= 0) rimHigh++;
+                    else if (l.bermCapped(x + .5, z + .5, 0, top, 63)) rimCapped++;
+                    else if (lift < want * .5) rimWet++;
+                    else rimFull++;
+                }
             Terrain.plan(l, (int) Math.floor(l.viewX), (int) Math.floor(l.viewZ), 70, 63, c);
             if (c.kind != Terrain.Kind.FLOOR || c.y != l.viewY - 1) badView++;
         }
         System.out.printf(Locale.ROOT, "seed %d: %d basins %s%n  area %.2f..%.2f M blocks^2  maxExtent=%.0f (limit %.0f)  maxTreeAxis=%.0f (limit %d)%n"
                 + "  waterLeaks=%d  fallsWithoutSpring=%d  basinsUnder2Falls=%d  basinsUnder2Ramps=%d  badViewpoints=%d  build %.1f ms/basin%n"
                 + "  creeks=%d  brokenCreeks=%d (a centre point with no water)  creeksOverFans=%d  worstCreekOutside=%.1f blocks%n"
-                + "  fallsNotReachingPond=%d (water-only side-by-side walk from each plunge pool)%n",
+                + "  fallsNotReachingPond=%d (water-only side-by-side walk from each plunge pool)%n"
+                + "  seaFalls=%d (channel ends in sea %d)  creekLogs=%d  limbs=%d%n"
+                + "  rim points=%d: full ridge %.1f%%, faded by water %.1f%%, cut by region edge %.2f%%, ground already high %.1f%%, highest crest Y=%.0f%n",
             seed, n, kinds, minArea, maxArea, maxExtent, BasinLayout.MAX_EXTENT, maxTree, Basin.MARGIN, leaks, badFalls, fewFalls, fewRamps, badView, ms / n,
-            creekCount, brokenCreeks, creekOnRamp, worstOut, cutOff);
+            creekCount, brokenCreeks, creekOnRamp, worstOut, cutOff, seaFalls, seaFallsOpen, logs, limbs,
+            rimPts, 100.0 * rimFull / rimPts, 100.0 * rimWet / rimPts, 100.0 * rimCapped / rimPts, 100.0 * rimHigh / rimPts, crestMax);
     }
 
     /**
@@ -191,10 +227,17 @@ public final class Preview {
             if (me[1] == Terrain.NONE) continue;
             for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
                 int[] nb = get(plan, l, x + d[0], z + d[1], c, ocean);
-                if (nb[1] != me[1] && nb[0] < me[1]) leaks++;
+                // Water over the lip into a falling-sheet column is the waterfall itself (the sea fall's notch).
+                if (nb[1] != me[1] && nb[0] < me[1] && !seaSheet(l, x + d[0], z + d[1])) leaks++;
             }
         }
         return leaks;
+    }
+
+    /** A falling-sheet column of the sea waterfall: the notch water pours into it on purpose. */
+    static boolean seaSheet(BasinLayout l, int x, int z) {
+        BasinLayout.Fall f = l.seaFall;
+        return f != null && Math.hypot(x + .5 - f.x(), z + .5 - f.z()) < f.half() + 6 && Terrain.waterfall(l, x, z) == 2;
     }
 
     /** Full lake scans are slow; only the first few lake basins of a stats run get one. */
@@ -283,6 +326,7 @@ public final class Preview {
                 case BAND -> path[k] && drop <= 1 ? new Color(170, 140, 90) : drop >= 3
                     ? (L.style == BasinLayout.CliffStyle.TERRACOTTA ? new Color(170, 90, 50) : new Color(130, 130, 130)) : new Color(90, 150, 60);
                 case OUTER, SPINE -> drop >= 3 ? new Color(120, 120, 115) : new Color(80, 130, 70);
+                case BERM -> drop >= 3 ? new Color(150, 140, 120) : new Color(120 + (int) Noise.clamp((y - 70) * 4, 0, 90), 150, 70);
                 case WATER -> new Color(40, 100, 210);
                 case FORD -> new Color(150, 150, 150);
             };
@@ -305,7 +349,17 @@ public final class Preview {
         g.setColor(Color.YELLOW);
         for (BasinLayout.Ramp rp : L.ramps) g.draw(new Line2D.Double(X.applyAsDouble(rp.ax()), Z.applyAsDouble(rp.az()), X.applyAsDouble(rp.ax() + rp.dx()), Z.applyAsDouble(rp.az() + rp.dz())));
         g.setColor(Color.MAGENTA);
-        for (BasinLayout.Fall f : L.falls) g.fill(new Ellipse2D.Double(X.applyAsDouble(f.x()) - 6, Z.applyAsDouble(f.z()) - 6, 12, 12));
+        for (BasinLayout.Fall f : L.falls) {
+            double r = f.sea() ? 10 : 6;
+            g.fill(new Ellipse2D.Double(X.applyAsDouble(f.x()) - r, Z.applyAsDouble(f.z()) - r, 2 * r, 2 * r));
+        }
+        g.setColor(new Color(90, 50, 20));
+        g.setStroke(new BasicStroke(4));
+        for (BasinLayout.Log lg : L.logs()) {
+            double ex = lg.x() + (lg.alongX() ? lg.len() : lg.rows()), ez = lg.z() + (lg.alongX() ? lg.rows() : lg.len());
+            g.draw(new Line2D.Double(X.applyAsDouble(lg.x()), Z.applyAsDouble(lg.z()), X.applyAsDouble(ex), Z.applyAsDouble(ez)));
+        }
+        g.setStroke(new BasicStroke(3));
         g.setColor(Color.RED);
         g.fill(new Ellipse2D.Double(X.applyAsDouble(L.viewX) - 7, Z.applyAsDouble(L.viewZ) - 7, 14, 14));
         g.setColor(Color.WHITE);

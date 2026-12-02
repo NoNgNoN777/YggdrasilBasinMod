@@ -6,7 +6,7 @@ Design notes: [DESIGN-HANDOFF.md](DESIGN-HANDOFF.md)
 
 [Latest progress and home playtest checklist (Thai)](HOME-TEST-HANDOFF.md)
 
-[Browse the 28 illustrated basin variants](concept/new-basin-concepts.html). Version 0.3.3 keeps one of every four former basin sites, chosen per seed. Existing chunks keep their terrain. Version 0.3.2 adds three crown shapes, daylight-transmitting Yggdrasil leaves and sparse meadows. Use a fresh world for whole trees and uninterrupted terrain. Version 0.3.1 introduced new layouts. The three outline types change layouts at some coordinates used by 0.3.0, so newly generated chunks can meet older terrain abruptly.
+[Browse the 28 illustrated basin variants](concept/new-basin-concepts.html). Version 0.4.0 raises a walkable ridge to Y 80–90 round the rim on dry land (none where the rim meets sea, beach, river or swamp), opens a sea waterfall in about one in four coast basins, adds fallen logs and an old Yggdrasil limb, and puts the fan tops in low passes. Villages may start on the ridge slope; nothing starts on its crest. Version 0.3.3 keeps one of every four former basin sites, chosen per seed. Existing chunks keep their terrain. Version 0.3.2 adds three crown shapes, daylight-transmitting Yggdrasil leaves and sparse meadows. Use a fresh world for whole trees and uninterrupted terrain. Version 0.3.1 introduced new layouts. The three outline types change layouts at some coordinates used by 0.3.0, so newly generated chunks can meet older terrain abruptly.
 
 ## Build
 
@@ -14,7 +14,7 @@ Design notes: [DESIGN-HANDOFF.md](DESIGN-HANDOFF.md)
 .\build.ps1            # needs D:/minecraft/Install with NeoForge 21.1.268 and a JDK 21+ (JAVA_HOME)
 ```
 
-Output: `build/yggdrasil-basin-0.3.3.jar`
+Output: `build/yggdrasil-basin-0.4.0.jar`
 
 ## In-game check
 

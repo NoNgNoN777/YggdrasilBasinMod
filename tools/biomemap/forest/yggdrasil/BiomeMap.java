@@ -41,11 +41,17 @@ public final class BiomeMap {
         RandomState random = RandomState.create(settings.value(), lookup.lookupOrThrow(Registries.NOISE), seed);
         Climate.Sampler sampler = random.sampler();
         Map<Integer, String> names = new HashMap<>();
-        BasinLayout.Biomes biomes = (x, z) -> {
-            String id = source.getNoiseBiome(x >> 2, 16, z >> 2, sampler).unwrapKey().map(k -> k.location().getPath()).orElse("?");
-            int h = id.hashCode();
-            names.putIfAbsent(h, id);
-            return h;
+        BasinLayout.Biomes biomes = new BasinLayout.Biomes() {
+            @Override public int at(int x, int z) {
+                String id = source.getNoiseBiome(x >> 2, 16, z >> 2, sampler).unwrapKey().map(k -> k.location().getPath()).orElse("?");
+                int h = id.hashCode();
+                names.putIfAbsent(h, id);
+                return h;
+            }
+            // Same rule as the game (Worldgen.biomes), so ridges and sea waterfalls match.
+            @Override public int water(int x, int z) {
+                return BasinLayout.waterOf(source.getNoiseBiome(x >> 2, 16, z >> 2, sampler).unwrapKey().map(k -> k.location().getPath()).orElse("?"));
+            }
         };
         BasinLayout.useBiomes(seed, biomes);
 
@@ -133,7 +139,12 @@ public final class BiomeMap {
         for (BasinLayout.Ramp rp : L.ramps) g.draw(new Line2D.Double(X.applyAsDouble(rp.ax()), Z.applyAsDouble(rp.az()), X.applyAsDouble(rp.ax() + rp.dx()), Z.applyAsDouble(rp.az() + rp.dz())));
         for (BasinLayout.Fall f : L.falls) {
             g.setColor(Color.WHITE);
-            g.fill(new Ellipse2D.Double(X.applyAsDouble(f.x()) - 6, Z.applyAsDouble(f.z()) - 6, 12, 12));
+            double r = f.sea() ? 11 : 6;
+            g.fill(new Ellipse2D.Double(X.applyAsDouble(f.x()) - r, Z.applyAsDouble(f.z()) - r, 2 * r, 2 * r));
+            if (f.sea()) {
+                g.setColor(new Color(45, 120, 230));
+                g.draw(new Line2D.Double(X.applyAsDouble(f.x()), Z.applyAsDouble(f.z()), X.applyAsDouble(f.x() - f.nx() * L.seaLen), Z.applyAsDouble(f.z() - f.nz() * L.seaLen)));
+            }
             g.setColor(new Color(45, 120, 230));
             g.fill(new Ellipse2D.Double(X.applyAsDouble(f.x()) - 3, Z.applyAsDouble(f.z()) - 3, 6, 6));
         }

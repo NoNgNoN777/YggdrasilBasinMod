@@ -1,6 +1,7 @@
 package forest.yggdrasil;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
@@ -15,6 +16,7 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -34,6 +36,8 @@ public final class Worldgen {
         ResourceLocation.fromNamespaceAndPath("yggdrasil", "basin"));
     /** Generator of the loaded Overworld; set when the level loads, used to tell Overworld structure checks apart. */
     static volatile ChunkGenerator overworld;
+    /** Seed of the loaded Overworld, for the base-height hook, which is not handed the seed. */
+    static volatile long overworldSeed;
 
     private static final BlockState AIR = Blocks.AIR.defaultBlockState(), STONE = Blocks.STONE.defaultBlockState(),
         WATER = Blocks.WATER.defaultBlockState(), GRASS = Blocks.GRASS_BLOCK.defaultBlockState(),
@@ -50,7 +54,14 @@ public final class Worldgen {
     /** Vanilla biome lookup for the patchwork outline: the biome source at Y=64, as a stable per-biome id. */
     static BasinLayout.Biomes biomes(net.minecraft.world.level.biome.BiomeSource source, RandomState random) {
         var sampler = random.sampler();
-        return (x, z) -> source.getNoiseBiome(x >> 2, 16, z >> 2, sampler).unwrapKey().map(k -> k.location().hashCode()).orElse(0);
+        return new BasinLayout.Biomes() {
+            @Override public int at(int x, int z) {
+                return source.getNoiseBiome(x >> 2, 16, z >> 2, sampler).unwrapKey().map(k -> k.location().hashCode()).orElse(0);
+            }
+            @Override public int water(int x, int z) {
+                return source.getNoiseBiome(x >> 2, 16, z >> 2, sampler).unwrapKey().map(k -> BasinLayout.waterOf(k.location().getPath())).orElse(0);
+            }
+        };
     }
 
     /** Layout of the basin this chunk belongs to, or null when the chunk is too far away for any edit to reach it. */
@@ -90,13 +101,26 @@ public final class Worldgen {
             Terrain.plan(layout, x0 + i, z0 + j, t, sea, c);
             plan[(i + 1) * 18 + j + 1] = c;
             if (inner && c.processed()) changed = true;
+            // A chunk holding only the sea channel's side walls still has to seal them.
+            if (inner && layout.seaChannel(x0 + i + .5, z0 + j + .5) < layout.seaHalf() + 4) changed = true;
         }
         if (!changed) return;
 
         for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) {
             Terrain.Column c = plan[(i + 1) * 18 + j + 1];
-            if (!c.processed()) continue;
             int x = x0 + i, z = z0 + j, k = i * 16 + j;
+            if (!c.processed()) {
+                // Dry ground beside the sea channel: fill any cave or gap below the top so sea water cannot drain away.
+                if (!wet[k] && layout.seaChannel(x + .5, z + .5) < layout.seaHalf() + 4)
+                    for (int h = Math.max(minY, sea - 8); h < top[k]; h++) {
+                        BlockState old = chunk.getBlockState(pos.set(x, h, z));
+                        if (old.isAir() || !old.getFluidState().isEmpty()) chunk.setBlockState(pos, STONE, false);
+                    }
+                continue;
+            }
+            // Open sea along the sea channel already is the channel: leave it as it is.
+            if (c.kind == Terrain.Kind.WATER && c.water == sea - 1 && wet[k] && seabed[k] <= c.y) continue;
+            BlockState oldTop = chunk.getBlockState(pos.set(x, top[k], z)), oldSub = chunk.getBlockState(pos.set(x, top[k] - 1, z));
             int y = Math.max(minY + 6, Math.min(maxY, c.y));
             int lowest = y;
             for (int n : new int[] {(i + 2) * 18 + j + 1, i * 18 + j + 1, (i + 1) * 18 + j + 2, (i + 1) * 18 + j}) {
@@ -104,6 +128,8 @@ public final class Worldgen {
             }
             int seal = Math.min(y - 4, lowest - 2);
             if (wet[k]) seal = Math.min(seal, seabed[k]);
+            // Raised ground (ridge, raised rim, fans) is solid all the way down to the old surface, never a shell.
+            if (y > top[k]) seal = Math.min(seal, top[k] + 1);
             seal = Math.max(seal, minY);
 
             int clear = Math.min(maxY, Math.max(top[k], c.water));
@@ -116,6 +142,15 @@ public final class Worldgen {
             boolean red = layout.style == BasinLayout.CliffStyle.TERRACOTTA && drop >= 3 && c.kind != Terrain.Kind.WATER;
             if (red) for (int h = lowest; h < y; h++) chunk.setBlockState(pos.set(x, h, z), band(layout, x, h, z), false);
             if (c.keepsTop() && !wet[k]) continue;
+            if (c.kind == Terrain.Kind.BERM || c.kind == Terrain.Kind.BAND && drop <= 2 && y > top[k] && !c.path) {
+                // Raised ground wears the surface of the biome it rises from: grass, sand, snow, mud.
+                boolean natural = !wet[k] && oldTop.getFluidState().isEmpty() && !oldTop.isAir();
+                BlockState face = natural ? oldTop : GRASS, under = natural && oldSub.getFluidState().isEmpty() && !oldSub.isAir() ? oldSub : DIRT;
+                if (drop > 3 && c.kind == Terrain.Kind.BERM) face = under.is(BlockTags.SAND) ? Blocks.SANDSTONE.defaultBlockState() : STONE;
+                chunk.setBlockState(pos.set(x, y, z), face, false);
+                for (int h = y - 1; h >= Math.max(seal, y - 3); h--) chunk.setBlockState(pos.set(x, h, z), under.is(BlockTags.SAND) && h < y - 2 ? Blocks.SANDSTONE.defaultBlockState() : under, false);
+                continue;
+            }
             long hash = Noise.hash(layout.seed + 7, x, z);
             BlockState surface = surface(layout, c, drop, x, y, z, hash);
             chunk.setBlockState(pos.set(x, y, z), surface, false);
@@ -138,9 +173,9 @@ public final class Worldgen {
         }
 
         // Springs and falling sheets of the waterfalls, placed whole so they show at once.
-        int spring = Terrain.springY(sea);
         for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) {
             int x = x0 + i, z = z0 + j, w = Terrain.waterfall(layout, x, z);
+            int spring = w == 0 ? 0 : Terrain.springY(layout, x, z, sea);
             if (w == 1) chunk.setBlockState(pos.set(x, spring, z), WATER, false);
             if (w == 2) {
                 Terrain.Column c = plan[(i + 1) * 18 + j + 1];
@@ -205,12 +240,53 @@ public final class Worldgen {
         TreeShape tree = layout.tree();
         if (layout.touchesChunk(x0, z0)) {
             groves(region, generator, layout, tree, x0, z0);
-            int spring = Terrain.springY(region.getSeaLevel());
+            int sea = region.getSeaLevel();
             for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++)
                 if (Terrain.waterfall(layout, x0 + i, z0 + j) != 0)
-                    region.scheduleTick(new BlockPos(x0 + i, spring, z0 + j), Fluids.WATER, 2);
+                    region.scheduleTick(new BlockPos(x0 + i, Terrain.springY(layout, x0 + i, z0 + j, sea), z0 + j), Fluids.WATER, 2);
+            logs(region, layout, x0, z0);
         }
         WorldTree.draw(chunk, tree);
+    }
+
+    /** Wood of a creek-bank log: the basin's own small-tree mix, with now and then a spruce. */
+    private static Block logWood(BasinLayout layout, int roll) {
+        if (roll < 120) return Blocks.SPRUCE_LOG;
+        boolean red = layout.style == BasinLayout.CliffStyle.TERRACOTTA;
+        if (red) return roll < 560 ? Blocks.OAK_LOG : Blocks.ACACIA_LOG;
+        return roll < 520 ? Blocks.BIRCH_LOG : Blocks.OAK_LOG;
+    }
+
+    /** Fallen logs and the old Yggdrasil limb, the parts inside this chunk, lying on the floor with moss and fungi. */
+    private static void logs(WorldGenLevel region, BasinLayout layout, int x0, int z0) {
+        var pos = new BlockPos.MutableBlockPos();
+        for (BasinLayout.Log log : layout.logs()) {
+            boolean limb = log.wood() < 0;
+            int sx = log.alongX() ? log.len() : log.rows(), sz = log.alongX() ? log.rows() : log.len();
+            if (log.x() + sx <= x0 || log.x() >= x0 + 16 || log.z() + sz <= z0 || log.z() >= z0 + 16) continue;
+            Block wood = limb ? Blocks.DARK_OAK_LOG : logWood(layout, log.wood());
+            BlockState body = wood.defaultBlockState().setValue(RotatedPillarBlock.AXIS, log.alongX() ? Direction.Axis.X : Direction.Axis.Z);
+            for (int a = 0; a < log.len(); a++) for (int r = 0; r < log.rows(); r++) {
+                int x = log.alongX() ? log.x() + a : log.x() + r, z = log.alongX() ? log.z() + r : log.z() + a;
+                if (x < x0 || x >= x0 + 16 || z < z0 || z >= z0 + 16) continue;
+                int y = layout.floorY(x + .5, z + .5) + 1;
+                long h = Noise.hash(layout.seed + 231, x, z);
+                // The ends of a limb are broken off unevenly.
+                if (limb && (a == 0 || a == log.len() - 1) && (h & 3) == 0) continue;
+                int top = y;
+                for (int l = 0; l < log.layers(); l++) {
+                    BlockState old = region.getBlockState(pos.set(x, y + l, z));
+                    if (!old.isAir() && !old.canBeReplaced()) break;
+                    region.setBlock(pos, body, 2);
+                    top = y + l + 1;
+                }
+                if (top == y) continue;
+                BlockState above = region.getBlockState(pos.set(x, top, z));
+                if (!above.isAir() && !above.canBeReplaced()) continue;
+                // Moss only: mushrooms on a log in daylight would pop off at the first block update.
+                if (Noise.unit(Noise.mix(h)) < (limb ? .55 : .4)) region.setBlock(pos, Blocks.MOSS_CARPET.defaultBlockState(), 2);
+            }
+        }
     }
 
     /** Small trees by the cliff feet and in groves, kept off the creek, the paths and the open ground around the trunk. */
@@ -267,7 +343,7 @@ public final class Worldgen {
             for (int gz = Math.floorDiv(box.minZ(), Basin.CELL); gz <= Math.floorDiv(box.maxZ(), Basin.CELL); gz++) {
                 Basin basin = Basin.cell(seed, gx, gz);
                 double nx = Math.max(box.minX(), Math.min(box.maxX(), basin.x())), nz = Math.max(box.minZ(), Math.min(box.maxZ(), basin.z()));
-                if (basin.reaches(nx, nz, 10) && basin.layout(seed).touches(box.minX(), box.minZ(), box.maxX(), box.maxZ(), 8)) return false;
+                if (basin.reaches(nx, nz, 10) && basin.layout(seed).touchesStructureZone(box.minX(), box.minZ(), box.maxX(), box.maxZ(), 8)) return false;
             }
         return true;
     }
@@ -277,7 +353,27 @@ public final class Worldgen {
         int x = pos.getMiddleBlockX(), z = pos.getMiddleBlockZ();
         Basin basin = Basin.at(seed, x, z);
         if (!basin.reaches(x, z, 10) || keep(access, structure)) return false;
-        return basin.layout(seed).inZone(x, z, 8);
+        return basin.layout(seed).structureZone(x, z, 8);
+    }
+
+    // ------------------------------------------------------------------ base height (structures, /locate)
+
+    /**
+     * Vanilla asks the generator for the ground height before a chunk exists (villages, portals, igloos). Outside the
+     * rim that answer has to include the raised ridge, or a village start on the slope would end up buried.
+     */
+    public static int baseHeight(ChunkGenerator generator, int x, int z, int height) {
+        if (generator != overworld) return height;
+        long seed = overworldSeed;
+        Basin basin = Basin.at(seed, x, z);
+        if (!basin.reaches(x, z, 0)) return height;
+        BasinLayout layout = basin.layout(seed);
+        double u = layout.inside(x + .5, z + .5);
+        if (u >= 0 || u < -BasinLayout.BERM_REACH - 2) return height;
+        Terrain.Column c = new Terrain.Column();
+        Terrain.plan(layout, x, z, height - 1, generator.getSeaLevel(), c);
+        if (c.kind == Terrain.Kind.BERM || c.kind == Terrain.Kind.OUTER) return Math.max(height, c.y + 1);
+        return height;
     }
 
     /**

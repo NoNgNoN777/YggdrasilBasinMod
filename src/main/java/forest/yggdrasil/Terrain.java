@@ -7,7 +7,7 @@ package forest.yggdrasil;
 final class Terrain {
     static final int NONE = Integer.MIN_VALUE;
 
-    enum Kind { UNTOUCHED, FLOOR, BAND, OUTER, SPINE, WATER, FORD }
+    enum Kind { UNTOUCHED, FLOOR, BAND, OUTER, SPINE, WATER, FORD, BERM }
 
     static final class Column {
         int y;            // top solid block (the bed under water)
@@ -32,12 +32,20 @@ final class Terrain {
         return sea + 2;
     }
 
+    /** Spring height at a column: the sea waterfall leaves at the sea surface, the others from the cliff face. */
+    static int springY(BasinLayout layout, int x, int z, int sea) {
+        BasinLayout.Fall f = layout.seaFall;
+        if (f != null && Math.hypot(x + .5 - f.x(), z + .5 - f.z()) < f.half() + 8) return sea - 1;
+        return springY(sea);
+    }
+
     static void plan(BasinLayout layout, int x, int z, int topY, int sea, Column c) {
         double cx = x + .5, cz = z + .5;
         BasinLayout.Shape s = new BasinLayout.Shape();
         layout.shape(cx, cz, s);
         double u = s.u;
-        int rimY = Math.max(sea + 4, topY);
+        // Raised ridge: the rim itself sits on the crest, so the cliff below it grows by the same amount.
+        int rimY = Math.max(sea + 4, topY + (int) Math.round(layout.bermLift(cx, cz, 0, topY, sea)));
         int floor = layout.floorY(cx, cz);
         double y;
         Kind kind;
@@ -70,6 +78,8 @@ final class Terrain {
                 double raised = sea + 4 + (topY - sea - 4) * Noise.smooth(-u / layout.outerBand);
                 if (raised > topY + .5) { y = raised; kind = Kind.OUTER; }
             }
+            double lift = layout.bermLift(cx, cz, -u, topY, sea);
+            if (topY + lift > y + .5) { y = topY + lift; kind = Kind.BERM; }
             double spine = layout.spineY(cx, cz, sea);
             if (spine != Integer.MIN_VALUE) {
                 double lifted = rimY + (spine - rimY) * Noise.smooth(-u / 30);
@@ -116,6 +126,15 @@ final class Terrain {
                 } else if (kind == Kind.FLOOR || kind == Kind.BAND) c.path = true;
             }
         }
+        // Sea channel through the rim: sea-level water over a bed four blocks down, out to open water.
+        if (u < 2 && layout.seaChannel(cx, cz) < layout.seaHalf()) {
+            y = Math.min(y, Math.min(topY, sea - 4));
+            c.water = sea - 1;
+            c.pool = true;
+            c.deck = NONE;
+            c.path = false;
+            kind = Kind.WATER;
+        }
         c.y = (int) Math.round(y);
         c.kind = kind;
     }
@@ -141,10 +160,10 @@ final class Terrain {
     /** 1 = spring in a cliff face, 2 = falling sheet in front of it, 0 = neither. Checks every waterfall. */
     static int waterfall(BasinLayout layout, int x, int z) {
         for (BasinLayout.Fall f : layout.falls) {
-            if (Math.abs(x - f.x()) > 8 || Math.abs(z - f.z()) > 8) continue;
+            if (Math.abs(x - f.x()) > f.half() + 5 || Math.abs(z - f.z()) > f.half() + 5) continue;
             if (source(layout, f, x, z)) return 1;
             double fx = f.x() + f.nx() * 1.4, fz = f.z() + f.nz() * 1.4;
-            if (Math.hypot(x + .5 - fx, z + .5 - fz) > 3.8 || layout.inside(x + .5, z + .5) < 2) continue;
+            if (Math.hypot(x + .5 - fx, z + .5 - fz) > f.half() + .6 || layout.inside(x + .5, z + .5) < 2) continue;
             if (source(layout, f, x + 1, z) || source(layout, f, x - 1, z) || source(layout, f, x, z + 1) || source(layout, f, x, z - 1)) return 2;
         }
         return 0;
@@ -152,7 +171,7 @@ final class Terrain {
 
     private static boolean source(BasinLayout layout, BasinLayout.Fall f, int x, int z) {
         double fx = f.x() + f.nx() * 1.4, fz = f.z() + f.nz() * 1.4;
-        if (Math.hypot(x + .5 - fx, z + .5 - fz) > 3.2) return false;
+        if (Math.hypot(x + .5 - fx, z + .5 - fz) > f.half()) return false;
         double u = layout.inside(x + .5, z + .5);
         if (u < .4 || u >= 2) return false;
         return layout.inside(x + 1.5, z + .5) >= 2 || layout.inside(x - .5, z + .5) >= 2

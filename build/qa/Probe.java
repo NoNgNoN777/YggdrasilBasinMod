@@ -10,6 +10,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
@@ -26,7 +27,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
- * In-game check for Yggdrasil Basin 0.3.3. Creates a fresh world, generates the chunks that matter around two basins
+ * In-game check for Yggdrasil Basin 0.4.0. Creates a fresh world, generates the chunks that matter around two basins
  * (the one nearest spawn and the most sea-facing one nearby), prints BASIN_QA lines, waits ten seconds of ticks so
  * water can move, checks again and quits. Seed: -Dbasin.seed (default 12345).
  */
@@ -200,6 +201,7 @@ public class Probe {
         System.out.printf(Locale.ROOT, "BASIN_QA %s %s waterY=%d creek=%d/%d springs=%d sheet=%d/%d leaks=%d %s%n",
             tag, id, b.waterY, creekOk, creekN, fall[0], fall[1], fall[2], leaks, leakAt);
         System.out.println("BASIN_QA " + tag + " " + id + " falls " + waterfallEach(level, b, sea));
+        System.out.println("BASIN_QA " + tag + " " + id + " " + ridge(level, b, sea));
         System.out.printf(Locale.ROOT, "BASIN_QA %s %s floorCover=%d/%d (%.0f%%) smallLogs=%d structures=%s view=%s viewOk=%s biome=%s%n",
             tag, id, covered, floorN, floorN == 0 ? 0 : 100.0 * covered / floorN, logs, structures,
             String.format(Locale.ROOT, "%.1f %d %.1f %.0f %.0f", b.viewX, b.viewY, b.viewZ, b.viewYaw, b.viewPitch), viewOk, biome);
@@ -248,11 +250,11 @@ public class Probe {
 
     /** Over every waterfall: {spring sources present, falling water cells, sheet columns}. */
     int[] waterfall(ServerLevel level, BasinLayout b, int sea) {
-        int springs = 0, falling = 0, columns = 0, spring = sea + 2;
-        for (double[] wf : b.waterfallPoints()) for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) {
-            int x = (int) Math.floor(wf[0]) + dx, z = (int) Math.floor(wf[1]) + dz;
-            boolean source = b.expectsWater(x, spring, z, sea) && !b.expectsWater(x, spring - 1, z, sea);
-            boolean sheet = b.expectsWater(x, spring - 1, z, sea) && b.expectsWater(x, spring, z, sea);
+        int springs = 0, falling = 0, columns = 0;
+        for (double[] wf : b.waterfallPoints()) for (int dx = -reach(wf); dx <= reach(wf); dx++) for (int dz = -reach(wf); dz <= reach(wf); dz++) {
+            int x = (int) Math.floor(wf[0]) + dx, z = (int) Math.floor(wf[1]) + dz, spring = b.springY(x, z, sea);
+            boolean source = b.waterfallKind(x, z) == 1;
+            boolean sheet = b.waterfallKind(x, z) == 2;
             if (source && level.getFluidState(new BlockPos(x, spring, z)).isSource()) springs++;
             if (sheet) {
                 columns++;
@@ -280,20 +282,43 @@ public class Probe {
     /** One line per waterfall: where it is, whether its springs and falling sheet are there. */
     List<String> waterfallEach(ServerLevel level, BasinLayout b, int sea) {
         List<String> out = new ArrayList<>();
-        int spring = sea + 2, n = 0;
+        int n = 0;
         for (double[] wf : b.waterfallPoints()) {
             int springs = 0, falling = 0, columns = 0;
-            for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) {
-                int x = (int) Math.floor(wf[0]) + dx, z = (int) Math.floor(wf[1]) + dz;
-                boolean source = b.expectsWater(x, spring, z, sea) && !b.expectsWater(x, spring - 1, z, sea);
-                boolean sheet = b.expectsWater(x, spring - 1, z, sea) && b.expectsWater(x, spring, z, sea);
+            for (int dx = -reach(wf); dx <= reach(wf); dx++) for (int dz = -reach(wf); dz <= reach(wf); dz++) {
+                int x = (int) Math.floor(wf[0]) + dx, z = (int) Math.floor(wf[1]) + dz, spring = b.springY(x, z, sea);
+                boolean source = b.waterfallKind(x, z) == 1;
+                boolean sheet = b.waterfallKind(x, z) == 2;
                 if (source && level.getFluidState(new BlockPos(x, spring, z)).isSource()) springs++;
                 if (sheet) { columns++; if (level.getFluidState(new BlockPos(x, (spring + b.waterY) / 2, z)).is(FluidTags.WATER)) falling++; }
             }
-            out.add(String.format(Locale.ROOT, "#%d@%d,%d springs=%d sheet=%d/%d%s", n++, (int) wf[0], (int) wf[1], springs, falling, columns,
+            out.add(String.format(Locale.ROOT, "#%d%s@%d,%d springs=%d sheet=%d/%d%s", n++, wf[5] > 0 ? "sea" : "", (int) wf[0], (int) wf[1], springs, falling, columns,
                 springs == 0 || columns == 0 || falling < columns ? " BROKEN" : ""));
         }
         return out;
+    }
+
+    /** Scan radius round a waterfall point: the sea fall is wider. */
+    static int reach(double[] wf) {
+        return (int) Math.ceil(wf[4]) + 3;
+    }
+
+    /** Ground just outside the rim at 24 points round the tree, against the planned ridge. */
+    String ridge(ServerLevel level, BasinLayout b, int sea) {
+        int n = 0, ok = 0, hollow = 0, min = Integer.MAX_VALUE, max = Integer.MIN_VALUE;
+        for (int a = 0; a < 24; a++) {
+            double[] e = b.edgeFromTree(a * Math.PI / 12);
+            double dx = e[0] - b.treeX, dz = e[1] - b.treeZ, l = Math.hypot(dx, dz);
+            int x = (int) Math.floor(e[0] + dx / l * 3), z = (int) Math.floor(e[1] + dz / l * 3);
+            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            int y = level.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z) - 1;
+            for (int h = y - 1; h >= y - 30; h--) if (level.getBlockState(new BlockPos(x, h, z)).isAir()) hollow++;
+            n++;
+            min = Math.min(min, y);
+            max = Math.max(max, y);
+            if (y >= sea + 3) ok++;
+        }
+        return String.format(Locale.ROOT, "ridge outside rim: %d points, Y %d..%d, %d at or above sea+3, air within 30 below the surface=%d (should be about 0; natural caves can add some); seaFall=%s logs=%d", n, min, max, ok, hollow, b.hasSeaFall(), b.logCount());
     }
 
     static boolean isWood(BlockState s) {

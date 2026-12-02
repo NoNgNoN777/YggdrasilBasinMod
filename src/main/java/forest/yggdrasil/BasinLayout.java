@@ -14,7 +14,18 @@ public final class BasinLayout {
     public enum Archetype { LOBED, WINDING, PATCH }
 
     /** Vanilla biome at a column (any stable id per biome). Lets the patchwork outline follow real biome borders. */
-    public interface Biomes { int at(int x, int z); }
+    public interface Biomes {
+        int at(int x, int z);
+        /** 0 = dry land, 1 = shore water (beach, river, swamp), 2 = sea. Edges next to water get no raised ridge. */
+        default int water(int x, int z) { return 0; }
+    }
+
+    /** Water class of a vanilla biome by its path name, the same rule in the game and in the offline tools. */
+    public static int waterOf(String path) {
+        if (path.contains("ocean")) return 2;
+        if (path.contains("beach") || path.contains("river") || path.contains("swamp") || path.contains("shore")) return 1;
+        return 0;
+    }
     private static volatile Biomes biomes;
     private static volatile long biomeSeed;
 
@@ -37,7 +48,11 @@ public final class BasinLayout {
     static final int GORGE_LIFT = 18;
 
     /** Blocks from the centre that any edit may reach; the centre sits at least 1,600 blocks inside its cell. */
-    static final double MAX_EXTENT = 1500;
+    static final double MAX_EXTENT = 1560;
+    /** How far the raised ridge (berm) may reach out from the outline. */
+    static final double BERM_REACH = 175;
+    /** Ridge edits stop this far from the edge of the basin's region, so a chunk never needs a neighbour's plan. */
+    static final double REGION_PAD = 48;
     /** Creek, small trees and pools keep this far from the giant trunk axis. */
     static final double TRUNK_CLEAR = TreeShape.TRUNK_R + 30;
     /** Outline grid: 16 blocks a cell, 190 cells a side (about 3,000 blocks). */
@@ -65,7 +80,12 @@ public final class BasinLayout {
     }
 
     /** A waterfall: edge point on the outline and the unit normal pointing into the basin. */
-    record Fall(double x, double z, double nx, double nz) {}
+    record Fall(double x, double z, double nx, double nz, double half, boolean sea) {
+        Fall(double x, double z, double nx, double nz) { this(x, z, nx, nz, 3.2, false); }
+    }
+
+    /** A fallen log on the floor: start column, length along X or Z, rows side by side and layers, and its wood. */
+    record Log(int x, int z, int len, boolean alongX, int rows, int layers, int wood) {}
 
     /** Shape sample: inside distance in blocks (positive inside) and the local half-width of the open ground. */
     static final class Shape { double u, hw; }
@@ -94,6 +114,8 @@ public final class BasinLayout {
     final double edgeAmp, rampWave, rampBias;
     /** Signed distance to the outline (blocks) and local half-width, at cell centres. */
     private final float[] sd = new float[N * N], hwg = new float[N * N];
+    /** Distance (blocks) from each cell to the nearest shore or sea cell, and to the nearest sea cell. */
+    private final float[] wetD = new float[N * N], seaD = new float[N * N];
     private final double gx0, gz0;
     int cells;
 
@@ -113,6 +135,11 @@ public final class BasinLayout {
     double[] paletteWeight;
     double extent;
     private volatile TreeShape tree;
+    private volatile List<Log> logs;
+    /** Sea waterfall, or null: the channel runs from the fall point at the rim outward along (-nx,-nz) for seaLen blocks. */
+    Fall seaFall;
+    double seaLen;
+    final double regionX0, regionZ0;
 
     private BasinLayout(long worldSeed, Basin basin) {
         this.basin = basin;
@@ -136,13 +163,19 @@ public final class BasinLayout {
         gx0 = basin.x() - HALF * G;
         gz0 = basin.z() - HALF * G;
 
+        regionX0 = Math.floorDiv(basin.x(), Basin.CELL) * (double) Basin.CELL;
+        regionZ0 = Math.floorDiv(basin.z(), Basin.CELL) * (double) Basin.CELL;
         Biomes bio = biomes != null && biomeSeed == worldSeed ? biomes : null;
         boolean[] inside = outline(bio);
         distances(inside);
+        waterFields(bio);
         placeTree(inside, r);
         if (center == Center.LAKE) { lakeR = rr(r, 330, 420); lakeNoise = 70; }
         if (center == Center.CENOTE) { ringR = rr(r, 230, 280); lakeR = ringR - 3; lakeNoise = 0; ringH = rr(r, 14, 20); }
         P pond = placePond(r);
+        // Own hash and no draws from r, so basins without a sea fall keep the layout they had before.
+        boolean seaRoll = Noise.unit(Noise.hash(worldSeed ^ 0x5345414641L, basin.gridX(), basin.gridZ())) < .25;
+        if (seaRoll && bio != null) placeSeaFall(inside, bio);
         placeFalls(inside, r);
         // Fans first, so the creeks know where the walkable slopes are and route round them.
         placeRamps(inside, r);
@@ -420,6 +453,7 @@ public final class BasinLayout {
         int want = shoe ? 5 : 2 + r.nextInt(2);
         List<Integer> edge = edgeCells(inside);
         List<P> chosen = new ArrayList<>();
+        if (seaFall != null) { chosen.add(new P(seaFall.x(), seaFall.z())); want = Math.max(1, want - 1); }
         P tree = tree2();
         // Horseshoe: a curtain of falls on the stretch of wall nearest the tree.
         double facing = 0;
@@ -600,7 +634,7 @@ public final class BasinLayout {
     /** Distance to the nearest waterfall edge point. */
     double waterfallDistance(double x, double z) {
         double best = Double.POSITIVE_INFINITY;
-        for (Fall f : falls) best = Math.min(best, Math.hypot(x - f.x, z - f.z));
+        for (Fall f : falls) best = Math.min(best, Math.max(0, Math.hypot(x - f.x, z - f.z) - (f.half - 3.2)));
         return best;
     }
 
@@ -661,7 +695,212 @@ public final class BasinLayout {
     /** True when a column at (x,z) may be edited: inside the outline or the outer ridge band. */
     boolean inZone(double x, double z, double margin) {
         if (Math.hypot(x - basin.x(), z - basin.z()) > extent + margin) return false;
-        return inside(x, z) >= -(outerBand + margin);
+        return inside(x, z) >= -(Math.max(outerBand, BERM_REACH) + margin) || seaChannel(x, z) < seaHalf() + margin + 4;
+    }
+
+    /**
+     * Where vanilla structures may not start: the basin, the crest strip of the ridge (so no house hangs over the
+     * cliff) and the sea channel. Villages on the outer slope stay, set on the raised ground (Worldgen.baseHeight).
+     */
+    boolean structureZone(double x, double z, double margin) {
+        if (Math.hypot(x - basin.x(), z - basin.z()) > extent + margin) return false;
+        return inside(x, z) >= -(Math.max(outerBand, 40) + margin) || seaChannel(x, z) < seaHalf() + margin + 4;
+    }
+
+    // ---------------------------------------------------------------- raised ridge and sea channel
+
+    /** Distance from (x,z) to the edge of this basin's region. */
+    double regionEdge(double x, double z) {
+        return Math.min(Math.min(x - regionX0, regionX0 + Basin.CELL - x), Math.min(z - regionZ0, regionZ0 + Basin.CELL - z));
+    }
+
+    /** Blocks to the nearest shore or sea water by biome (grid accuracy), or a large value when none is near. */
+    double wetDistance(double x, double z) {
+        return bilinear(wetD, x, z, 1e4);
+    }
+
+    /** Crest height of the ridge: 80 to 90 at sea level 63, dipping to a pass at the top of every fan. */
+    double crestY(double x, double z, int sea) {
+        double crest = sea + 17 + 10 * Noise.smooth(.5 + .75 * Noise.fbm(seed + 201, x, z, 320, 2));
+        double pass = Double.POSITIVE_INFINITY;
+        for (Ramp rp : ramps) pass = Math.min(pass, Math.hypot(x - rp.ax, z - rp.az));
+        double low = sea + 10;
+        return crest + (low - crest) * (1 - Noise.smooth((pass - 40) / 150));
+    }
+
+    /**
+     * Blocks the ridge lifts a column by, given its vanilla top and the outside distance d (0 on the outline). Fades
+     * out near shore water, never goes above the crest, and is cut lower only where the region edge is close.
+     */
+    double bermLift(double x, double z, double d, int topY, int sea) {
+        if (d >= BERM_REACH) return 0;
+        double h = crestY(x, z, sea) - topY;
+        if (h <= 0) return 0;
+        double w = Noise.smooth((wetDistance(x, z) - 16) / 100);
+        if (w <= 0) return 0;
+        double slope = 1 / (4 + 2 * (.5 + .5 * Noise.fbm(seed + 203, x, z, 200, 1)));
+        double t = d * slope / h;
+        if (t >= 1) return 0;
+        double p = 1 - .5 * (t + Noise.smooth(t));
+        double cap = Math.max(0, (regionEdge(x, z) - REGION_PAD) * .45);
+        return w * Math.min(h * p, cap);
+    }
+
+    /** True when the region edge, not the wanted slope, limits the ridge at (x,z). For the QA tools. */
+    public boolean bermCapped(double x, double z, double d, int topY, int sea) {
+        double h = crestY(x, z, sea) - topY;
+        return h > 0 && (regionEdge(x, z) - REGION_PAD) * .45 < h;
+    }
+
+    /**
+     * Sideways distance to the sea channel axis, scaled so the channel is everything below seaHalf(); +infinity away
+     * from it. The channel runs from 3 blocks inside the rim out to the sea and widens toward its mouth.
+     */
+    double seaChannel(double x, double z) {
+        Fall f = seaFall;
+        if (f == null) return Double.POSITIVE_INFINITY;
+        double dx = x - f.x(), dz = z - f.z();
+        double along = -(dx * f.nx() + dz * f.nz());   // positive outward
+        if (along < -3 || along > seaLen) return Double.POSITIVE_INFINITY;
+        double side = Math.abs(dx * -f.nz() + dz * f.nx());
+        double out = Noise.clamp(along / 10, 0, 1);
+        double widen = 1 + .35 * Noise.clamp(along / seaLen, 0, 1) + .12 * out * Noise.fbm(seed + 215, x, z, 40, 1);
+        // At the lip the notch is a little narrower than the falling sheet, so all of it pours over the sheet.
+        if (side > f.half() * 1.6 + 4) return side;
+        double u = inside(x, z);
+        return side / widen + 1.6 * (1 - Noise.clamp(-u / 6, 0, 1));
+    }
+
+    double seaHalf() {
+        return seaFall == null ? 0 : seaFall.half();
+    }
+
+    private void waterFields(Biomes bio) {
+        boolean[] wet = new boolean[N * N], sea = new boolean[N * N];
+        if (bio != null) for (int q = 0; q < sd.length; q++) {
+            if (sd[q] < -420 || sd[q] > 64) continue;
+            P c = cellCenter(q);
+            int w = bio.water((int) c.x, (int) c.z);
+            wet[q] = w > 0;
+            sea[q] = w == 2;
+        }
+        float[] a = chamfer(wet, false), b = chamfer(sea, false);
+        for (int q = 0; q < sd.length; q++) {
+            // Without the biome map nothing is known about water, so no ridge is raised anywhere (wetD = 0).
+            if (bio == null) { wetD[q] = 0; seaD[q] = 1e4f; continue; }
+            wetD[q] = a[q] >= 1e5f ? 1e4f : (float) (a[q] * G);
+            seaD[q] = b[q] >= 1e5f ? 1e4f : (float) (b[q] * G);
+        }
+    }
+
+    /**
+     * One wide waterfall where sea water comes within reach of the rim: the closest stretch of edge to the sea, far
+     * from the tree. The sea pours through a notch, falls into a deep plunge pool and runs on as the main river.
+     */
+    private void placeSeaFall(boolean[] inside, Biomes bio) {
+        P tree = tree2();
+        int best = -1;
+        double bestScore = Double.MAX_VALUE;
+        for (int q : edgeCells(inside)) {
+            if (seaD[q] > 64) continue;   // sea right at the rim, not just somewhere nearby
+            P c = cellCenter(q);
+            if (c.dist(tree) < 450) continue;
+            double score = seaD[q] + Noise.unit(Noise.hash(seed + 211, q, 0)) * 40;
+            if (score < bestScore) { bestScore = score; best = q; }
+        }
+        if (best < 0) return;
+        P c = cellCenter(best), in = inland(c);
+        P out = c.dist(in) > 1 ? c.sub(in).unit() : gradient(c).mul(-1);
+        P w = edge(in, out);
+        P nrm = inward(w.sub(out.mul(4)));
+        // Outward to the first sea column, then on past it so the channel opens into open water.
+        double len = -1, first = -1;
+        for (double s = 8; s <= 150; s += 4) {
+            P p = w.sub(nrm.mul(s));
+            // A bay of the outline in the way: the notch would pour into the basin a second time. No sea fall here.
+            if (inside(p.x, p.z) > -4) return;
+            // Past the low ridge that keeps the sea out of the basin elsewhere, or the notch would end in a wall.
+            if (bio.water((int) p.x, (int) p.z) == 2) { first = s; len = Math.max(s + 18, outerBand + 16); break; }
+        }
+        if (len < 0) return;
+        // From the first sea column to its end the notch runs through open water only, never back onto land.
+        for (double s = first; s <= len; s += 4) {
+            P p = w.sub(nrm.mul(s));
+            if (bio.water((int) p.x, (int) p.z) != 2 || inside(p.x, p.z) > -4) return;
+        }
+        P end = w.sub(nrm.mul(len));
+        if (regionEdge(end.x, end.z) < REGION_PAD + 30 || Math.hypot(end.x - basin.x(), end.z - basin.z()) > MAX_EXTENT - 40) return;
+        double half = 7 + Noise.unit(Noise.hash(seed + 213, best, 1)) * 4;
+        seaFall = new Fall(w.x, w.z, nrm.x, nrm.z, half, true);
+        seaLen = len;
+        falls.add(seaFall);
+        pools.add(new Pool(w.x + nrm.x * (half + 7), w.z + nrm.z * (half + 7), half + 7, 4));
+    }
+
+    // ---------------------------------------------------------------- fallen logs
+
+    /** Logs along the creek banks in some basins, and one fallen Yggdrasil limb near the trunk in some others. */
+    List<Log> logs() {
+        List<Log> l = logs;
+        if (l == null) synchronized (this) {
+            if ((l = logs) == null) logs = l = buildLogs();
+        }
+        return l;
+    }
+
+    private List<Log> buildLogs() {
+        List<Log> out = new ArrayList<>();
+        long h = Noise.hash(seed + 221, basin.gridX(), basin.gridZ());
+        if (Noise.unit(h) < .65) {
+            int k = 0;
+            for (Polyline c : creeks) for (int i = 20; i < c.n - 20; i += 37) {
+                long hi = Noise.hash(seed + 223, basin.gridX() * 131 + k++, basin.gridZ() * 977 + i);
+                if (Noise.unit(hi) > .30) continue;
+                double tx = c.x[i + 1] - c.x[i - 1], tz = c.z[i + 1] - c.z[i - 1], tl = Math.hypot(tx, tz);
+                if (tl < 1e-6) continue;
+                tx /= tl;
+                tz /= tl;
+                double side = (hi & 1) == 0 ? 1 : -1, off = c.w[i] + 9 + Noise.unit(Noise.mix(hi)) * 3;
+                double px = c.x[i] - tz * off * side, pz = c.z[i] + tx * off * side;
+                boolean alongX = Math.abs(tx) >= Math.abs(tz);
+                int len = 5 + (int) (Noise.unit(Noise.mix(hi ^ 7)) * 5);
+                int x = (int) Math.floor(px) - (alongX ? len / 2 : 0), z = (int) Math.floor(pz) - (alongX ? 0 : len / 2);
+                Log log = new Log(x, z, len, alongX, 1, 1, (int) (Noise.unit(Noise.mix(hi ^ 11)) * 1000));
+                if (logFits(log, 1)) out.add(log);
+            }
+        }
+        if (Noise.unit(Noise.mix(h ^ 0x4C494D42L)) < .5) {
+            TreeShape t = tree();
+            for (int k = 0; k < 12; k++) {
+                double a = Noise.unit(Noise.hash(seed + 227, basin.gridX(), basin.gridZ() * 31 + k)) * Math.PI * 2;
+                double dist = t.groundReach + 22, cx = treeX + Math.cos(a) * dist, cz = treeZ + Math.sin(a) * dist;
+                boolean alongX = Math.abs(Math.cos(a)) >= Math.abs(Math.sin(a));
+                int len = 16 + (int) (Noise.unit(Noise.hash(seed + 229, basin.gridZ(), basin.gridX() * 31 + k)) * 8);
+                int x = (int) Math.floor(cx) - (alongX ? 0 : 1), z = (int) Math.floor(cz) - (alongX ? 1 : 0);
+                if (alongX && Math.cos(a) < 0) x -= len;
+                if (!alongX && Math.sin(a) < 0) z -= len;
+                Log limb = new Log(x, z, len, alongX, 2, 2, -1);
+                if (logFits(limb, 4)) { out.add(limb); break; }
+            }
+        }
+        return out;
+    }
+
+    /** Every column of the log lies on plain dry floor: off water, paths, fans, falls, the ring wall and the trunk clearing. */
+    private boolean logFits(Log log, double clearance) {
+        Shape s = new Shape();
+        for (int i = 0; i < log.len(); i++) for (int r = 0; r < log.rows(); r++) {
+            double x = (log.alongX() ? log.x() + i : log.x() + r) + .5, z = (log.alongX() ? log.z() + r : log.z() + i) + .5;
+            shape(x, z, s);
+            if (s.u < band(x, z, s.hw) + 12) return false;
+            if (waterEdge(x, z, null) < 6 + clearance || walkDistance(x, z) < clearance + 3) return false;
+            if (waterfallDistance(x, z) < 40 || onRamp(x, z, 8)) return false;
+            if (Math.hypot(x - treeX, z - treeZ) < TreeShape.TRUNK_R + 90) return false;
+            double floor = floorY(x, z);
+            if (ringWall(x, z, floor) != Double.NEGATIVE_INFINITY) return false;
+            if (fan(x, z, 63 + 27, floor) > floor + .5) return false;
+        }
+        return true;
     }
 
     /** Columns that should carry the basin biome. */
@@ -676,12 +915,21 @@ public final class BasinLayout {
 
     /** Whether a box on the XZ plane comes within margin blocks of the edited zone. */
     public boolean touches(int minX, int minZ, int maxX, int maxZ, int margin) {
+        return touches(minX, minZ, maxX, maxZ, margin, false);
+    }
+
+    /** Whether a structure box comes within margin blocks of the zone structures must keep out of. */
+    public boolean touchesStructureZone(int minX, int minZ, int maxX, int maxZ, int margin) {
+        return touches(minX, minZ, maxX, maxZ, margin, true);
+    }
+
+    private boolean touches(int minX, int minZ, int maxX, int maxZ, int margin, boolean structures) {
         double nx = Noise.clamp(basin.x(), minX, maxX), nz = Noise.clamp(basin.z(), minZ, maxZ);
         if (Math.hypot(nx - basin.x(), nz - basin.z()) > extent + margin) return false;
         int step = 6;
         for (int x = minX; ; x = Math.min(maxX, x + step)) {
             for (int z = minZ; ; z = Math.min(maxZ, z + step)) {
-                if (inZone(x, z, margin + step)) return true;
+                if (structures ? structureZone(x, z, margin + step) : inZone(x, z, margin + step)) return true;
                 if (z == maxZ) break;
             }
             if (x == maxX) break;
@@ -727,8 +975,9 @@ public final class BasinLayout {
 
     /** Water the layout places on purpose: creeks, pools and waterfalls. Anything else in the zone is a leak. */
     public boolean expectsWater(int x, int y, int z, int sea) {
-        int fall = Terrain.waterfall(this, x, z), spring = Terrain.springY(sea);
+        int fall = Terrain.waterfall(this, x, z), spring = Terrain.springY(this, x, z, sea);
         if (fall == 1 && y == spring || fall == 2 && y <= spring) return true;
+        if (y <= sea - 1 && y >= sea - 4 && inside(x + .5, z + .5) < 2 && seaChannel(x + .5, z + .5) < seaHalf()) return true;
         return y <= waterY && y >= waterY - 4 && waterEdge(x + .5, z + .5, null) < .5;
     }
 
@@ -751,8 +1000,31 @@ public final class BasinLayout {
     /** All waterfalls as {x, z, nx, nz}. */
     public List<double[]> waterfallPoints() {
         List<double[]> out = new ArrayList<>();
-        for (Fall f : falls) out.add(new double[] {f.x, f.z, f.nx, f.nz});
+        for (Fall f : falls) out.add(new double[] {f.x, f.z, f.nx, f.nz, f.half, f.sea ? 1 : 0});
         return out;
+    }
+
+    /** Spring height of the waterfall at a column: sea surface for the sea fall, cliff spring otherwise. */
+    public int springY(int x, int z, int sea) {
+        return Terrain.springY(this, x, z, sea);
+    }
+
+    /** Planned ridge crest just outside the rim at (x,z) for a vanilla top of topY, for the in-game check. */
+    public int plannedRim(int x, int z, int topY, int sea) {
+        return topY + (int) Math.round(bermLift(x + .5, z + .5, 0, topY, sea));
+    }
+
+    /** 1 = spring column, 2 = falling sheet column, 0 = neither (see Terrain.waterfall). */
+    public int waterfallKind(int x, int z) {
+        return Terrain.waterfall(this, x, z);
+    }
+
+    public boolean hasSeaFall() {
+        return seaFall != null;
+    }
+
+    public int logCount() {
+        return logs().size();
     }
 
     /** First waterfall, {x, z, nx, nz}. */
@@ -799,7 +1071,7 @@ public final class BasinLayout {
             case HORSESHOE -> "horseshoe falls";
             case GORGE -> "root-bridge gorge";
         };
-        return (type == Archetype.LOBED ? "lobed" : type == Archetype.WINDING ? "winding" : "patchwork") + " basin, " + c + ", " + (style == CliffStyle.STONE ? "grey cliffs" : "red cliffs") + (openMeadow ? ", sparse trees" : "");
+        return (type == Archetype.LOBED ? "lobed" : type == Archetype.WINDING ? "winding" : "patchwork") + " basin, " + c + ", " + (style == CliffStyle.STONE ? "grey cliffs" : "red cliffs") + (openMeadow ? ", sparse trees" : "") + (seaFall != null ? ", sea waterfall" : "");
     }
 
     // ---------------------------------------------------------------- builders
@@ -964,7 +1236,9 @@ public final class BasinLayout {
             P c = cellCenter(q);
             e = Math.max(e, Math.hypot(c.x - basin.x(), c.z - basin.z()));
         }
-        return e + G + edgeAmp + outerBand + 10;
+        e += G + edgeAmp + Math.max(outerBand, BERM_REACH) + 10;
+        if (seaFall != null) e = Math.max(e, Math.hypot(seaFall.x() - seaFall.nx() * seaLen - basin.x(), seaFall.z() - seaFall.nz() * seaLen - basin.z()) + 20);
+        return e;
     }
 
     // ---------------------------------------------------------------- curves
