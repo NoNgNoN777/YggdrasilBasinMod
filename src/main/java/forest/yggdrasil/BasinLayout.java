@@ -1201,7 +1201,7 @@ public final class BasinLayout {
         pts = resample(pts, 2);
         double[] w = new double[pts.size()];
         Arrays.fill(w, 1.7);
-        walkways.add(new Polyline(pts, w, 16));
+        walkways.add(new Polyline(pts, w, 32));   // open meadows keep trees 28 blocks off the path
         approaches.add(approach.angle());
     }
 
