@@ -143,6 +143,10 @@ public final class BasinLayout {
     double extent;
     private volatile TreeShape tree;
     private volatile List<Log> logs;
+    private volatile List<Boulder> boulders;
+
+    /** A mossy boulder by a root, centred at (x, y, z) on the floor; the root drawn later grows over part of it. */
+    record Boulder(int x, int y, int z, double r) {}
     /** Sea waterfall, or null: the channel runs from the fall point at the rim outward along (-nx,-nz) for seaLen blocks. */
     Fall seaFall;
     double seaLen;
@@ -1125,6 +1129,75 @@ public final class BasinLayout {
 
     public int logCount() {
         return logs().size();
+    }
+
+    /** Mossy boulders beside the roots where they spread over the floor, in about half the basins. */
+    List<Boulder> boulders() {
+        List<Boulder> b = boulders;
+        if (b == null) synchronized (this) {
+            if ((b = boulders) == null) boulders = b = buildBoulders();
+        }
+        return b;
+    }
+
+    private List<Boulder> buildBoulders() {
+        List<Boulder> out = new ArrayList<>();
+        if (Noise.unit(Noise.hash(seed + 241, basin.gridX(), basin.gridZ())) >= .5) return out;
+        TreeShape t = tree();
+        int k = 0;
+        for (TreeShape.Root root : t.roots) {
+            long h = Noise.hash(seed + 243, basin.gridX() * 131 + k, basin.gridZ() * 977 + k++);
+            if (Noise.unit(h) >= .3) continue;
+            double ux = Math.cos(root.angle()), uz = Math.sin(root.angle());
+            double side = (h & 1) == 0 ? 1 : -1, off = 4 + Noise.unit(Noise.mix(h)) * 4, out2 = 2 + Noise.unit(Noise.mix(h ^ 3)) * 6;
+            double cx = root.footX() + ux * out2 - uz * off * side, cz = root.footZ() + uz * out2 + ux * off * side;
+            double r = 2 + Noise.unit(Noise.mix(h ^ 5)) * 1.5;
+            int y = boulderFloor(cx, cz, r);
+            if (y == Integer.MIN_VALUE) continue;
+            Boulder nb = new Boulder((int) Math.floor(cx), y, (int) Math.floor(cz), r);
+            if (out.stream().anyMatch(o -> Math.hypot(o.x() - nb.x(), o.z() - nb.z()) < o.r() + nb.r() + 3)) continue;
+            out.add(nb);
+        }
+        return out;
+    }
+
+    /**
+     * Planned ground height under a boulder at (cx,cz), or Integer.MIN_VALUE when it does not fit: plain dry floor
+     * within two blocks of level, clear of paths, water, ramps, fans and logs.
+     */
+    private int boulderFloor(double cx, double cz, double r) {
+        Shape s = new Shape();
+        Terrain.Column col = new Terrain.Column();
+        int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+        for (double dx = -r - 1; dx <= r + 1; dx += 1) for (double dz = -r - 1; dz <= r + 1; dz += 1) {
+            if (dx * dx + dz * dz > (r + 1) * (r + 1)) continue;
+            double x = cx + dx, z = cz + dz;
+            shape(x, z, s);
+            if (s.u < band(x, z, s.hw) + 8) return Integer.MIN_VALUE;
+            if (walkDistance(x, z) < 3 || waterEdge(x, z, null) < 3 || onRamp(x, z, 4) || waterfallDistance(x, z) < 20) return Integer.MIN_VALUE;
+            double floor = floorY(x, z);
+            if (fan(x, z, 63 + 27, floor) > floor + .5 || ringWall(x, z, floor) != Double.NEGATIVE_INFINITY) return Integer.MIN_VALUE;
+            if (nearLog(x, z, 2)) return Integer.MIN_VALUE;
+            Terrain.plan(this, (int) Math.floor(x), (int) Math.floor(z), 70, 63, col);
+            if (col.kind != Terrain.Kind.FLOOR || col.water != Terrain.NONE || col.path) return Integer.MIN_VALUE;
+            lo = Math.min(lo, col.y);
+            hi = Math.max(hi, col.y);
+        }
+        return hi - lo > 2 ? Integer.MIN_VALUE : lo;
+    }
+
+    /** Whether (x,z) lies within margin blocks of a root boulder; small trees keep off them. */
+    boolean nearBoulder(double x, double z, double margin) {
+        for (Boulder b : boulders()) if (Math.hypot(x - b.x() - .5, z - b.z() - .5) < b.r() + margin) return true;
+        return false;
+    }
+
+    private boolean nearLog(double x, double z, double margin) {
+        for (Log l : logs()) {
+            double x1 = l.x() + (l.alongX() ? l.len() : l.rows()), z1 = l.z() + (l.alongX() ? l.rows() : l.len());
+            if (x > l.x() - margin && x < x1 + margin && z > l.z() - margin && z < z1 + margin) return true;
+        }
+        return false;
     }
 
     /** Whether (x,z) lies within margin blocks of the limb across the creek; small trees keep off it. */

@@ -245,6 +245,8 @@ public final class Worldgen {
                 if (Terrain.waterfall(layout, x0 + i, z0 + j) != 0)
                     region.scheduleTick(new BlockPos(x0 + i, Terrain.springY(layout, x0 + i, z0 + j, sea), z0 + j), Fluids.WATER, 2);
             logs(region, layout, x0, z0);
+            boulders(region, layout, x0, z0);
+            flowers(region, chunk, layout, x0, z0);
         }
         WorldTree.draw(region, chunk, tree);
     }
@@ -301,6 +303,72 @@ public final class Worldgen {
         }
     }
 
+    /** The parts of the mossy root boulders inside this chunk: rounded, half sunk, moss on top. Water and wood stay. */
+    private static void boulders(WorldGenLevel region, BasinLayout layout, int x0, int z0) {
+        var pos = new BlockPos.MutableBlockPos();
+        for (BasinLayout.Boulder b : layout.boulders()) {
+            int rr = (int) Math.ceil(b.r()) + 1;
+            if (b.x() + rr < x0 || b.x() - rr > x0 + 15 || b.z() + rr < z0 || b.z() - rr > z0 + 15) continue;
+            double cy = b.y() + .2, ry = b.r() * .75;
+            for (int x = Math.max(x0, b.x() - rr); x <= Math.min(x0 + 15, b.x() + rr); x++)
+                for (int z = Math.max(z0, b.z() - rr); z <= Math.min(z0 + 15, b.z() + rr); z++) {
+                    double dx = x + .5 - (b.x() + .5), dz = z + .5 - (b.z() + .5);
+                    for (int y = b.y() - 2; y <= b.y() + rr; y++) {
+                        long h = Noise.hash(layout.seed + 245, x * 31 + y, z);
+                        double rough = 1 + (Noise.unit(h) - .5) * .25;
+                        if (inBoulder(dx, y + .5 - cy, dz, b.r(), ry) > rough) continue;
+                        BlockState old = region.getBlockState(pos.set(x, y, z));
+                        if (!old.getFluidState().isEmpty() || old.is(BlockTags.LOGS)) continue;
+                        if (!old.isAir() && !old.canBeReplaced() && !old.is(BlockTags.DIRT) && !old.is(BlockTags.BASE_STONE_OVERWORLD)) continue;
+                        boolean top = inBoulder(dx, y + 1.5 - cy, dz, b.r(), ry) > rough;
+                        double roll = Noise.unit(Noise.mix(h));
+                        BlockState state = top ? (roll < .7 ? Blocks.MOSS_BLOCK : Blocks.MOSSY_COBBLESTONE).defaultBlockState()
+                            : (roll < .55 ? Blocks.MOSSY_COBBLESTONE : roll < .8 ? Blocks.COBBLESTONE : Blocks.STONE).defaultBlockState();
+                        region.setBlock(pos, state, 2);
+                    }
+                }
+        }
+    }
+
+    private static double inBoulder(double dx, double dy, double dz, double r, double ry) {
+        return (dx * dx + dz * dz) / (r * r) + dy * dy / (ry * ry);
+    }
+
+    private static final Block[] WET_FLOWERS = {Blocks.FERN, Blocks.FERN, Blocks.MOSS_CARPET, Blocks.BLUE_ORCHID, Blocks.LILY_OF_THE_VALLEY};
+    private static final Block[] DRY_FLOWERS = {Blocks.OXEYE_DAISY, Blocks.CORNFLOWER, Blocks.ALLIUM, Blocks.AZURE_BLUET, Blocks.OXEYE_DAISY};
+
+    /**
+     * Flower patches on the basin floor, following the wet: ferns, moss and orchids near water, meadow flowers on the
+     * drier ground. Each patch has one main kind with a few others mixed in. Paths and cliffs stay bare, open meadows
+     * get fewer patches.
+     */
+    private static void flowers(WorldGenLevel region, ChunkAccess chunk, BasinLayout layout, int x0, int z0) {
+        var pos = new BlockPos.MutableBlockPos();
+        var shape = new BasinLayout.Shape();
+        double threshold = layout.openMeadow ? .36 : .26;
+        for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) {
+            int x = x0 + i, z = z0 + j;
+            double patch = Noise.fbm(layout.seed + 251, x, z, 36, 2);
+            if (patch < threshold) continue;
+            long h = Noise.hash(layout.seed + 253, x, z);
+            if (Noise.unit(h) >= .35 * Math.min(1, (patch - threshold) / .12)) continue;
+            double cx = x + .5, cz = z + .5;
+            if (layout.walkDistance(cx, cz) < 2.5) continue;
+            layout.shape(cx, cz, shape);
+            if (shape.u < layout.band(cx, cz, shape.hw) + 3) continue;
+            double wet = layout.waterEdge(cx, cz, null);
+            if (wet < .5) continue;
+            int y = chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, i, j);
+            if (!region.getBlockState(pos.set(x, y, z)).is(Blocks.GRASS_BLOCK)) continue;
+            if (!region.getBlockState(pos.set(x, y + 1, z)).isAir()) continue;
+            Block[] kinds = wet < 9 ? WET_FLOWERS : DRY_FLOWERS;
+            // One main kind per patch cell, a quarter of the flowers drawn from the rest.
+            long cell = Noise.hash(layout.seed + 255, Math.floorDiv(x, 24), Math.floorDiv(z, 24));
+            int kind = Noise.unit(Noise.mix(h)) < .75 ? (int) (Noise.unit(cell) * kinds.length) : (int) (Noise.unit(Noise.mix(h ^ 9)) * kinds.length);
+            region.setBlock(pos, kinds[Math.min(kinds.length - 1, kind)].defaultBlockState(), 2);
+        }
+    }
+
     /** Small trees by the cliff feet and in groves, kept off the creek, the paths and the open ground around the trunk. */
     private static void groves(WorldGenLevel region, ChunkGenerator generator, BasinLayout layout, TreeShape tree, int x0, int z0) {
         var features = region.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE);
@@ -312,7 +380,7 @@ public final class Worldgen {
             double cx = x + .5, cz = z + .5;
             if (Math.hypot(cx - layout.treeX, cz - layout.treeZ) < tree.groundReach + 10) continue;
             if (layout.waterEdge(cx, cz, null) < 4 || layout.walkDistance(cx, cz) < (layout.openMeadow ? 28 : 7)) continue;
-            if (layout.nearBridge(cx, cz, 5)) continue;   // leave room for the limb across the creek
+            if (layout.nearBridge(cx, cz, 5) || layout.nearBoulder(cx, cz, 4)) continue;   // room for the limb and boulders
             layout.shape(cx, cz, shape);
             double density;
             if (shape.u < 0) density = layout.nearSpine(cx, cz, -20) ? .42 : 0;
