@@ -1208,10 +1208,10 @@ public final class BasinLayout {
         return village;
     }
 
-    /** Whether (x,z) is on the village pad or blend ring, or within margin blocks of them. */
+    /** Whether (x,z) is on the village pad, blend ring or paths, or within margin blocks of them. */
     boolean nearVillage(double x, double z, double margin) {
         VillageSite v = village();
-        return v != null && v.covers(x, z, margin);
+        return v != null && (v.covers(x, z, margin) || v.pathDistance(x, z) < margin + 1.5);
     }
 
     private boolean nearLog(double x, double z, double margin) {

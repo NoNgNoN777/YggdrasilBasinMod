@@ -7,13 +7,11 @@ import java.io.File;
 import javax.imageio.ImageIO;
 
 /**
- * Top-down plan of one basin with the prototype village site: squircle pad, blend ring, jigsaw box, start chunk,
- * link path to the nearest walkway and the dock on the nearest wide water within DOCK_REACH of the pad.
- * usage: SiteMap seed CENTER[:river|:dock] out.png halfWidth   (ignores the 25% roll so any basin can be drawn)
+ * Top-down map of one village basin, drawn from the mod's real VillageSite and terrain plan (fake biomes from Preview):
+ * pad squircle, blend ring, jigsaw box, start chunk, the link and dock paths (painted by the terrain plan) and the pier.
+ * usage: SiteMap seed CENTER[:dock] out.png halfWidth
  */
 public class SiteMap {
-    static final int DOCK_REACH = 80;
-
     public static void main(String[] a) throws Exception {
         long seed = Long.parseLong(a[0]);
         String want = a[1];
@@ -21,50 +19,33 @@ public class SiteMap {
         int half = Integer.parseInt(a[3]);
         Preview.FAKE = Preview.fakeBiomes(seed);
         BasinLayout.useBiomes(seed, Preview.FAKE);
-        for (int gx = -5; gx <= 5; gx++) for (int gz = -5; gz <= 5; gz++) {
+        for (int gx = -8; gx <= 8; gx++) for (int gz = -8; gz <= 8; gz++) {
             BasinLayout L = BasinLayout.of(seed, Basin.cell(seed, gx, gz));
             if (!L.center.name().equals(want.split(":")[0])) continue;
-            SiteProbe.Result r = SiteProbe.site(L);
-            if (r == null) continue;
-            double[] dock = dock(L, r);
-            if (want.endsWith(":dock") && dock == null) continue;
-            draw(L, r, dock, out, half);
-            System.out.printf("%d,%d %s start chunk %d,%d padY %d relief %d dock %s%n", gx, gz, L.typeName(), r.chunkX, r.chunkZ, r.padY, r.relief,
-                dock == null ? "none" : String.format("%.0f %.0f (%.0f from the pad)", dock[0], dock[1], dock[2]));
+            VillageSite v = L.village();
+            if (v == null || want.endsWith(":dock") && v.dock == null) continue;
+            draw(L, v, out, half);
+            System.out.println(gx + "," + gz + " " + L.typeName() + " start chunk " + v.chunkX + "," + v.chunkZ + " padY " + v.padY
+                + " relief " + v.relief + " link " + (v.link != null) + " dock " + (v.dock == null ? "none" : v.dock.toString()));
             return;
         }
         System.out.println("none");
     }
 
-    /** {x, z, distance from the pad's outer edge} of the nearest wide water (6+ across) within DOCK_REACH, or null. */
-    static double[] dock(BasinLayout L, SiteProbe.Result r) {
-        double[] best = null;
-        for (int ang = 0; ang < 360; ang += 3) {
-            double ux = Math.cos(Math.toRadians(ang)), uz = Math.sin(Math.toRadians(ang)), edge = 0;
-            for (double t = 0; t < 200; t += 1) if (SiteProbe.pad(ux * t, uz * t) > SiteProbe.A + SiteProbe.BLEND) { edge = t; break; }
-            for (double t = edge; t < edge + DOCK_REACH; t += 2) {
-                double x = r.x + ux * t, z = r.z + uz * t;
-                if (L.waterEdge(x, z, null) >= 0) continue;
-                if (L.waterEdge(x + ux * 6, z + uz * 6, null) < -3 && (best == null || t - edge < best[2])) best = new double[] {x, z, t - edge};
-                break;
-            }
-        }
-        return best;
-    }
-
-    static void draw(BasinLayout L, SiteProbe.Result r, double[] dock, File out, int half) throws Exception {
-        double cx = (r.x + L.treeX) / 2, cz = (r.z + L.treeZ) / 2;
-        int N = 900;
-        double k = 2.0 * half / N;
-        BufferedImage img = new BufferedImage(N, N, BufferedImage.TYPE_INT_RGB);
+    static void draw(BasinLayout L, VillageSite v, File out, int half) throws Exception {
+        double cx = (v.x + L.treeX) / 2, cz = (v.z + L.treeZ) / 2;
+        int n = 900;
+        double k = 2.0 * half / n;
+        BufferedImage img = new BufferedImage(n, n, BufferedImage.TYPE_INT_RGB);
         Terrain.Column c = new Terrain.Column();
-        for (int px = 0; px < N; px++) for (int pz = 0; pz < N; pz++) {
+        for (int px = 0; px < n; px++) for (int pz = 0; pz < n; pz++) {
             int x = (int) Math.floor(cx - half + px * k), z = (int) Math.floor(cz - half + pz * k);
             Terrain.plan(L, x, z, Preview.fakeTop(L.seed, x, z, false), 63, c);
             boolean sea = Preview.FAKE.water(x, z) == 2 && c.kind == Terrain.Kind.UNTOUCHED;
             Color col;
-            if (sea || c.water != Terrain.NONE && c.water >= c.y) col = new Color(60, 112, 205);
-            else if (c.path) col = new Color(196, 168, 112);
+            if (c.deck != Terrain.NONE) col = new Color(120, 84, 50);
+            else if (sea || c.water != Terrain.NONE && c.water >= c.y) col = new Color(60, 112, 205);
+            else if (c.path) col = new Color(224, 194, 128);
             else if (c.kind == Terrain.Kind.FLOOR) col = new Color(92, 156, 64);
             else if (c.kind == Terrain.Kind.BAND) col = L.style == BasinLayout.CliffStyle.TERRACOTTA ? new Color(170, 96, 60) : new Color(138, 136, 130);
             else col = new Color(110, 132, 92);
@@ -72,48 +53,41 @@ public class SiteMap {
         }
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        java.util.function.DoubleUnaryOperator X = v -> (v - (cx - half)) / k, Z = v -> (v - (cz - half)) / k;
+        java.util.function.DoubleUnaryOperator X = w -> (w - (cx - half)) / k, Z = w -> (w - (cz - half)) / k;
+        // Paths again, thicker, so they read at this scale.
+        g.setColor(new Color(250, 220, 120));
+        g.setStroke(new BasicStroke(4f));
+        for (BasinLayout.Polyline p : new BasinLayout.Polyline[] {v.link, v.dockPath}) {
+            if (p == null) continue;
+            for (int i = 1; i < p.n; i++) g.draw(new Line2D.Double(X.applyAsDouble(p.x[i - 1]), Z.applyAsDouble(p.z[i - 1]), X.applyAsDouble(p.x[i]), Z.applyAsDouble(p.z[i])));
+        }
         TreeShape t = L.tree();
         double tr = TreeShape.TRUNK_R / k, cr = (TreeShape.TRUNK_R + t.groundReach) / k;
         g.setColor(new Color(40, 90, 30, 120));
         g.fill(new Ellipse2D.Double(X.applyAsDouble(L.treeX) - cr, Z.applyAsDouble(L.treeZ) - cr, 2 * cr, 2 * cr));
         g.setColor(new Color(60, 40, 24));
         g.fill(new Ellipse2D.Double(X.applyAsDouble(L.treeX) - tr, Z.applyAsDouble(L.treeZ) - tr, 2 * tr, 2 * tr));
-        // Pad (flat squircle), blend ring (dashed) and the jigsaw box (thin square)
-        Path2D padShape = squircle(r.x, r.z, SiteProbe.A, X, Z), blend = squircle(r.x, r.z, SiteProbe.A + SiteProbe.BLEND, X, Z);
-        g.setColor(new Color(255, 236, 170, 110));
-        g.fill(padShape);
+        Path2D pad = squircle(v.x, v.z, VillageSite.A, X, Z), blend = squircle(v.x, v.z, VillageSite.A + VillageSite.BLEND, X, Z);
+        g.setColor(new Color(255, 236, 170, 90));
+        g.fill(pad);
         g.setColor(Color.WHITE);
         g.setStroke(new BasicStroke(3f));
-        g.draw(padShape);
+        g.draw(pad);
         g.setStroke(new BasicStroke(3f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[] {10f, 7f}, 0f));
         g.draw(blend);
         g.setStroke(new BasicStroke(1.5f));
         g.setColor(new Color(255, 255, 255, 170));
-        double bx0 = X.applyAsDouble(r.x - SiteProbe.MAX_DIST), bz0 = Z.applyAsDouble(r.z - SiteProbe.MAX_DIST);
-        g.draw(new Rectangle2D.Double(bx0, bz0, 2 * SiteProbe.MAX_DIST / k, 2 * SiteProbe.MAX_DIST / k));
-        // Start chunk and bell
+        g.draw(new Rectangle2D.Double(X.applyAsDouble(v.x - VillageSite.MAX_DIST), Z.applyAsDouble(v.z - VillageSite.MAX_DIST),
+            2 * VillageSite.MAX_DIST / k, 2 * VillageSite.MAX_DIST / k));
         g.setColor(new Color(240, 200, 60));
-        g.fill(new Rectangle2D.Double(X.applyAsDouble(r.chunkX * 16), Z.applyAsDouble(r.chunkZ * 16), 16 / k, 16 / k));
-        // Link to the nearest walkway point, when no walkway crosses the pad
-        double wx = 0, wz = 0, wd = 1e18;
-        for (BasinLayout.Polyline w : L.walkways) for (int i = 0; i < w.n; i++) {
-            if (L.waterEdge(w.x[i], w.z[i], null) < 1) continue;   // boardwalks over the lake do not count
-            double d = Math.hypot(w.x[i] - r.x, w.z[i] - r.z);
-            if (d < wd) { wd = d; wx = w.x[i]; wz = w.z[i]; }
-        }
-        g.setColor(new Color(250, 220, 120));
-        g.setStroke(new BasicStroke(5f));
-        if (wd < 1e17 && SiteProbe.pad(wx - r.x, wz - r.z) > SiteProbe.A)
-            g.draw(new Line2D.Double(X.applyAsDouble(r.x), Z.applyAsDouble(r.z), X.applyAsDouble(wx), Z.applyAsDouble(wz)));
-        if (dock != null) {
-            g.draw(new Line2D.Double(X.applyAsDouble(r.x), Z.applyAsDouble(r.z), X.applyAsDouble(dock[0]), Z.applyAsDouble(dock[1])));
+        g.fill(new Rectangle2D.Double(X.applyAsDouble(v.x), Z.applyAsDouble(v.z), 16 / k, 16 / k));
+        if (v.dock != null) {
             g.setColor(new Color(220, 60, 50));
-            g.fill(new Rectangle2D.Double(X.applyAsDouble(dock[0]) - 9, Z.applyAsDouble(dock[1]) - 9, 18, 18));
+            g.fill(new Rectangle2D.Double(X.applyAsDouble(v.dock.x()) - 8, Z.applyAsDouble(v.dock.z()) - 8, 16, 16));
         }
         g.setColor(Color.WHITE);
         g.setStroke(new BasicStroke(4f));
-        g.draw(new Line2D.Double(20, N - 24, 20 + 100 / k, N - 24));
+        g.draw(new Line2D.Double(20, n - 24, 20 + 100 / k, n - 24));
         g.dispose();
         ImageIO.write(img, "png", out);
     }

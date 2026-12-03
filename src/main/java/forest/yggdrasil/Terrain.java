@@ -127,6 +127,11 @@ final class Terrain {
                     // Creeks are one block deep and waded; no stones, so nothing ever cuts the water off.
                 } else if (kind == Kind.FLOOR || kind == Kind.BAND) c.path = true;
             }
+            // The village's link and dock path: dirt on dry ground, a plank bridge one block above any creek.
+            if (village != null && village.onPath(cx, cz)) {
+                if (kind == Kind.WATER) c.deck = layout.waterY + 1;
+                else if (kind == Kind.FLOOR || kind == Kind.BAND) c.path = true;
+            }
         }
         // Sea channel through the rim: sea-level water over a bed four blocks down, out to open water.
         if (u < 2 && layout.seaChannel(cx, cz) < layout.seaHalf()) {

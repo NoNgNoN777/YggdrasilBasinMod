@@ -247,6 +247,7 @@ public final class Worldgen {
             logs(region, layout, x0, z0);
             boulders(region, layout, x0, z0);
             flowers(region, chunk, layout, x0, z0);
+            dock(region, layout, x0, z0);
         }
         WorldTree.draw(region, chunk, tree);
     }
@@ -354,7 +355,8 @@ public final class Worldgen {
             if (Noise.unit(h) >= .35 * Math.min(1, (patch - threshold) / .12)) continue;
             double cx = x + .5, cz = z + .5;
             VillageSite village = layout.village();
-            if (layout.walkDistance(cx, cz) < 2.5 || village != null && village.pad(cx, cz) < VillageSite.A) continue;
+            if (layout.walkDistance(cx, cz) < 2.5
+                || village != null && (village.pad(cx, cz) < VillageSite.A || village.pathDistance(cx, cz) < 2.5)) continue;
             layout.shape(cx, cz, shape);
             if (shape.u < layout.band(cx, cz, shape.hw) + 3) continue;
             double wet = layout.waterEdge(cx, cz, null);
@@ -367,6 +369,36 @@ public final class Worldgen {
             long cell = Noise.hash(layout.seed + 255, Math.floorDiv(x, 24), Math.floorDiv(z, 24));
             int kind = Noise.unit(Noise.mix(h)) < .75 ? (int) (Noise.unit(cell) * kinds.length) : (int) (Noise.unit(Noise.mix(h ^ 9)) * kinds.length);
             region.setBlock(pos, kinds[Math.min(kinds.length - 1, kind)].defaultBlockState(), 2);
+        }
+    }
+
+    /**
+     * The parts of the village dock inside this chunk: a pier three planks wide one block above the water, dark oak
+     * posts down to the bed, lanterns at the far end, a barrel (the fisherman's job site) and a composter.
+     */
+    private static void dock(WorldGenLevel region, BasinLayout layout, int x0, int z0) {
+        VillageSite village = layout.village();
+        if (village == null || village.dock == null) return;
+        VillageSite.Dock d = village.dock;
+        int deck = layout.waterY + 1;
+        var pos = new BlockPos.MutableBlockPos();
+        for (int i = 0; i <= d.length(); i++) for (int w = -1; w <= 1; w++) {
+            int x = d.x() + d.ax() * i - d.az() * w, z = d.z() + d.az() * i + d.ax() * w;
+            if (x < x0 || x >= x0 + 16 || z < z0 || z >= z0 + 16) continue;
+            region.setBlock(pos.set(x, deck, z), Blocks.OAK_PLANKS.defaultBlockState(), 2);
+            for (int h = deck + 1; h <= deck + 2; h++) region.setBlock(pos.set(x, h, z), AIR, 2);
+            if (w != 0 && i > 0 && (i % 3 == 0 || i == d.length()))
+                for (int h = deck - 1; h >= deck - 6; h--) {
+                    BlockState old = region.getBlockState(pos.set(x, h, z));
+                    if (!old.isAir() && old.getFluidState().isEmpty()) break;
+                    region.setBlock(pos, Blocks.DARK_OAK_LOG.defaultBlockState(), 2);
+                }
+            if (w != 0 && i == d.length()) {
+                region.setBlock(pos.set(x, deck + 1, z), Blocks.OAK_FENCE.defaultBlockState(), 2);
+                region.setBlock(pos.set(x, deck + 2, z), Blocks.LANTERN.defaultBlockState(), 2);
+            }
+            if (i == 1 && w == -1) region.setBlock(pos.set(x, deck + 1, z), Blocks.BARREL.defaultBlockState(), 2);
+            if (i == 1 && w == 1) region.setBlock(pos.set(x, deck + 1, z), Blocks.COMPOSTER.defaultBlockState(), 2);
         }
     }
 

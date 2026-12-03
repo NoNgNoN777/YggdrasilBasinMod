@@ -72,7 +72,7 @@ public final class Preview {
         double maxExtent = 0, maxTree = 0, minArea = 1e9, maxArea = 0, ms = 0;
         int n = 0, leaks = 0, badFalls = 0, fewFalls = 0, fewRamps = 0, badView = 0, brokenCreeks = 0, creekCount = 0, creekOnRamp = 0;
         double worstOut = 0;
-        int cutOff = 0, seaFalls = 0, seaFallsOpen = 0, logs = 0, limbs = 0, bridges = 0, boulders = 0, boulderBasins = 0, villages = 0, padBad = 0, decorInPad = 0, boxOutside = 0, villageRelief = 0, rimPts = 0, rimFull = 0, rimWet = 0, rimCapped = 0, rimHigh = 0;
+        int cutOff = 0, seaFalls = 0, seaFallsOpen = 0, logs = 0, limbs = 0, bridges = 0, boulders = 0, boulderBasins = 0, villages = 0, padBad = 0, decorInPad = 0, boxOutside = 0, villageRelief = 0, links = 0, pathGaps = 0, docks = 0, dockDry = 0, rimPts = 0, rimFull = 0, rimWet = 0, rimCapped = 0, rimHigh = 0;
         double crestMax = 0;
         for (int gx = -10; gx <= 10; gx++) for (int gz = -10; gz <= 10; gz++) {
             long t0 = System.nanoTime();
@@ -134,6 +134,24 @@ public final class Preview {
                     if (v.covers(px + .5, pz + .5, 0)) decorInPad++;
                 }
                 for (BasinLayout.Boulder bd : l.boulders()) if (v.covers(bd.x() + .5, bd.z() + .5, 0)) decorInPad++;
+                for (BasinLayout.Polyline path : new BasinLayout.Polyline[] {v.link, v.dockPath}) {
+                    if (path == null) continue;
+                    if (path == v.link) links++;
+                    for (int i = 1; i < path.n; i++) for (int k = 0; k <= 4; k++) {
+                        int px = (int) Math.floor(path.x[i - 1] + (path.x[i] - path.x[i - 1]) * k / 4), pz = (int) Math.floor(path.z[i - 1] + (path.z[i] - path.z[i - 1]) * k / 4);
+                        Terrain.plan(l, px, pz, fakeTop(l.seed, px, pz, false), 63, c);
+                        // Every step of a path is dirt path, a bridge deck, or one of the walkway's own creek wades.
+                        if (!c.path && c.deck == Terrain.NONE && l.walkDistance(px + .5, pz + .5) >= 2) pathGaps++;
+                    }
+                }
+                if (v.dock != null) {
+                    docks++;
+                    for (int i = 1; i <= v.dock.length(); i++) {
+                        int px = v.dock.x() + v.dock.ax() * i, pz = v.dock.z() + v.dock.az() * i;
+                        Terrain.plan(l, px, pz, fakeTop(l.seed, px, pz, false), 63, c);
+                        if (c.water == Terrain.NONE || c.water != l.waterY) dockDry++;
+                    }
+                }
                 // The jigsaw box round a first piece up to 6 blocks off the corner must stay on the pad.
                 for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2)
                     if (VillageSite.measure(sx * (VillageSite.MAX_DIST + 6), sz * (VillageSite.MAX_DIST + 6)) > VillageSite.A + 1e-6) boxOutside++;
@@ -161,10 +179,10 @@ public final class Preview {
                 + "  waterLeaks=%d  fallsWithoutSpring=%d  basinsUnder2Falls=%d  basinsUnder2Ramps=%d  badViewpoints=%d  build %.1f ms/basin%n"
                 + "  creeks=%d  brokenCreeks=%d (a centre point with no water)  creeksOverFans=%d  worstCreekOutside=%.1f blocks%n"
                 + "  fallsNotReachingPond=%d (water-only side-by-side walk from each plunge pool)%n"
-                + "  seaFalls=%d (channel ends in sea %d)  creekLogs=%d  limbs=%d  bridges=%d  boulders=%d in %d basins%n  villages=%d padColumnsBad=%d decorInPad=%d jigsawCornersOffPad=%d meanRelief=%.1f%n"
+                + "  seaFalls=%d (channel ends in sea %d)  creekLogs=%d  limbs=%d  bridges=%d  boulders=%d in %d basins%n  villages=%d padColumnsBad=%d decorInPad=%d jigsawCornersOffPad=%d meanRelief=%.1f%n  villageLinks=%d pathGaps=%d docks=%d dockColumnsWithoutWater=%d%n"
                 + "  rim points=%d: full ridge %.1f%%, faded by water %.1f%%, cut by region edge %.2f%%, ground already high %.1f%%, highest crest Y=%.0f%n",
             seed, n, kinds, minArea, maxArea, maxExtent, BasinLayout.MAX_EXTENT, maxTree, Basin.MARGIN, leaks, badFalls, fewFalls, fewRamps, badView, ms / n,
-            creekCount, brokenCreeks, creekOnRamp, worstOut, cutOff, seaFalls, seaFallsOpen, logs, limbs, bridges, boulders, boulderBasins, villages, padBad, decorInPad, boxOutside, villages == 0 ? 0 : (double) villageRelief / villages,
+            creekCount, brokenCreeks, creekOnRamp, worstOut, cutOff, seaFalls, seaFallsOpen, logs, limbs, bridges, boulders, boulderBasins, villages, padBad, decorInPad, boxOutside, villages == 0 ? 0 : (double) villageRelief / villages, links, pathGaps, docks, dockDry,
             rimPts, 100.0 * rimFull / rimPts, 100.0 * rimWet / rimPts, 100.0 * rimCapped / rimPts, 100.0 * rimHigh / rimPts, crestMax);
     }
 

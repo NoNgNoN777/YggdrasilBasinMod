@@ -10,6 +10,10 @@ import java.util.*;
  * round the centre of the first piece, a few blocks from that corner. The pad is therefore centred on the chunk corner
  * and shaped as a squircle (|dx|^6 + |dz|^6 <= A^6) big enough to hold the box and its corners, with a blend ring
  * outside. The 25% roll comes from the seed before any search.
+ *
+ * When no walkway crosses the pad, a straight dirt link runs from the bell to the nearest walkway over dry floor,
+ * bridging creeks; a site without such a link is not used. A dock is added when wide water lies close enough.
+ * The search uses only the basin's raw shape functions: calling Terrain.plan from here would recurse.
  */
 public final class VillageSite {
     /** jigsaw max_distance_from_center of the structure. */
@@ -18,6 +22,18 @@ public final class VillageSite {
     static final double A = (MAX_DIST + 6) * Math.pow(2, 1 / 6.0);
     static final int BLEND = 20;
     static final double CHANCE = .25;
+    /** How far beyond the blend ring a dock may be, and its longest pier. */
+    static final int DOCK_REACH = 80, DOCK_LENGTH = 7;
+    private static final double PATH_HALF = 1.6;
+
+    /** Pier from the dry shore column (x,z) along the unit axis (ax,az), length blocks out over the water. */
+    record Dock(int x, int z, int ax, int az, int length) {}
+
+    /** Link to the walkway, or null when a walkway already crosses the pad. */
+    final BasinLayout.Polyline link;
+    /** Dock and the path leading to it, both null without wide water nearby. */
+    final Dock dock;
+    final BasinLayout.Polyline dockPath;
 
     public final int chunkX, chunkZ;
     /** Pad centre (the start chunk corner) and the height of the pad's top block. */
@@ -27,7 +43,8 @@ public final class VillageSite {
     final int relief;
     final boolean riverside;
 
-    private VillageSite(int chunkX, int chunkZ, int padY, int relief, boolean riverside) {
+    private VillageSite(int chunkX, int chunkZ, int padY, int relief, boolean riverside, BasinLayout.Polyline link,
+                        Dock dock, BasinLayout.Polyline dockPath) {
         this.chunkX = chunkX;
         this.chunkZ = chunkZ;
         this.x = chunkX * 16;
@@ -35,6 +52,9 @@ public final class VillageSite {
         this.padY = padY;
         this.relief = relief;
         this.riverside = riverside;
+        this.link = link;
+        this.dock = dock;
+        this.dockPath = dockPath;
     }
 
     static boolean rolls(long worldSeed, Basin basin) {
@@ -55,6 +75,16 @@ public final class VillageSite {
     boolean covers(double px, double pz, double margin) {
         double lim = A + BLEND + margin;
         return Math.abs(px - x) < lim && Math.abs(pz - z) < lim && pad(px, pz) < lim;
+    }
+
+    /** Whether the column belongs to the 3-wide link or dock path. */
+    boolean onPath(double px, double pz) {
+        return pathDistance(px, pz) < PATH_HALF;
+    }
+
+    double pathDistance(double px, double pz) {
+        double d = link == null ? Double.POSITIVE_INFINITY : link.distance(px, pz, null);
+        return dockPath == null ? d : Math.min(d, dockPath.distance(px, pz, null));
     }
 
     /** Terrain height after levelling: flat on the pad, easing back to y across the blend ring. */
@@ -94,10 +124,113 @@ public final class VillageSite {
         }
         cands.sort(Comparator.comparingDouble(Candidate::score));
         for (Candidate c : cands) {
-            Found f = check(L, c.chunkX * 16, c.chunkZ * 16, 2);
-            if (f != null) return new VillageSite(c.chunkX, c.chunkZ, f.padY, f.relief, f.riverside);
+            double x = c.chunkX * 16, z = c.chunkZ * 16;
+            Found f = check(L, x, z, 2);
+            if (f == null) continue;
+            BasinLayout.Polyline link = null;
+            if (walkway(L, x, z) > A) {
+                link = link(L, x, z);
+                if (link == null) continue;
+            }
+            Dock dock = dock(L, x, z);
+            BasinLayout.Polyline dockPath = dock == null ? null : line(x, z, dock.x() + .5, dock.z() + .5);
+            return new VillageSite(c.chunkX, c.chunkZ, f.padY, f.relief, f.riverside, link, dock, dockPath);
         }
         return null;
+    }
+
+    private static BasinLayout.Polyline line(double ax, double az, double bx, double bz) {
+        int n = Math.max(1, (int) Math.ceil(Math.hypot(bx - ax, bz - az) / 4));
+        List<BasinLayout.P> pts = new ArrayList<>();
+        for (int i = 0; i <= n; i++) pts.add(new BasinLayout.P(ax + (bx - ax) * i / n, az + (bz - az) * i / n));
+        double[] w = new double[pts.size()];
+        Arrays.fill(w, PATH_HALF);
+        return new BasinLayout.Polyline(pts, w, 16);
+    }
+
+    /** A straight walkable line from the pad centre to (bx,bz): plain floor outside the pad, creeks bridged, no pools. */
+    private static boolean walkable(BasinLayout L, double x, double z, double bx, double bz) {
+        double len = Math.hypot(bx - x, bz - z);
+        BasinLayout.Shape s = new BasinLayout.Shape();
+        BasinLayout.Pool[] pool = new BasinLayout.Pool[1];
+        int water = 0;
+        for (double d = 0; d <= len; d += 1) {
+            double px = x + (bx - x) * d / len, pz = z + (bz - z) * d / len;
+            if (measure(px - x, pz - z) <= A + BLEND) continue;
+            L.shape(px, pz, s);
+            if (s.u < L.band(px, pz, s.hw) + 3) return false;
+            if (L.waterfallDistance(px, pz) < 16 || Math.hypot(px - L.treeX, pz - L.treeZ) < TreeShape.TRUNK_R + 30) return false;
+            double f = L.floorY(px, pz);
+            if (L.fan(px, pz, 90, f) > f + .5 || L.ringWall(px, pz, f) != Double.NEGATIVE_INFINITY) return false;
+            if (L.waterEdge(px, pz, pool) < 0) {
+                if (pool[0] != null || ++water > 12) return false;
+            } else water = 0;
+        }
+        return true;
+    }
+
+    /** The shortest walkable line to a dry walkway point, or null. Boardwalk points over water do not count. */
+    private static BasinLayout.Polyline link(BasinLayout L, double x, double z) {
+        List<double[]> targets = new ArrayList<>();
+        BasinLayout.Shape s = new BasinLayout.Shape();
+        for (BasinLayout.Polyline w : L.walkways) for (int i = 0; i < w.n; i += 3) {
+            if (L.waterEdge(w.x[i], w.z[i], null) < 1) continue;
+            L.shape(w.x[i], w.z[i], s);
+            if (s.u < L.band(w.x[i], w.z[i], s.hw) + 3) continue;
+            targets.add(new double[] {w.x[i], w.z[i], Math.hypot(w.x[i] - x, w.z[i] - z)});
+        }
+        targets.sort(Comparator.comparingDouble(t -> t[2]));
+        for (double[] t : targets) {
+            if (t[2] > 400) break;
+            if (walkable(L, x, z, t[0], t[1])) return line(x, z, t[0], t[1]);
+        }
+        return null;
+    }
+
+    /** The nearest axis-aligned pier into water at least 6 wide within DOCK_REACH of the blend ring, or null. */
+    private static Dock dock(BasinLayout L, double x, double z) {
+        Dock best = null;
+        double bestGap = Double.POSITIVE_INFINITY;
+        for (int angle = 0; angle < 360; angle += 3) {
+            double ux = Math.cos(Math.toRadians(angle)), uz = Math.sin(Math.toRadians(angle)), edge = 0;
+            while (measure(ux * edge, uz * edge) <= A + BLEND) edge++;
+            for (double t = edge; t < edge + DOCK_REACH && t - edge < bestGap; t += 2) {
+                double px = x + ux * t, pz = z + uz * t;
+                if (L.waterEdge(px, pz, null) >= 0) continue;
+                int ax = Math.abs(ux) >= Math.abs(uz) ? (ux > 0 ? 1 : -1) : 0, az = ax != 0 ? 0 : uz > 0 ? 1 : -1;
+                Dock d = pier(L, (int) Math.floor(px), (int) Math.floor(pz), ax, az);
+                if (d != null && walkable(L, x, z, d.x() + .5, d.z() + .5)) {
+                    best = d;
+                    bestGap = t - edge;
+                }
+                break;
+            }
+        }
+        return best;
+    }
+
+    private static boolean wet(BasinLayout L, int x, int z) {
+        return L.waterEdge(x + .5, z + .5, null) < 0;
+    }
+
+    /** A pier through the water column (x,z): back up to the shore, measure the water ahead, keep to half of it. */
+    private static Dock pier(BasinLayout L, int x, int z, int ax, int az) {
+        int back = 0;
+        while (wet(L, x, z)) {
+            x -= ax;
+            z -= az;
+            if (++back > 20) return null;
+        }
+        int width = 0;
+        while (width < 40 && wet(L, x + ax * (width + 1), z + az * (width + 1))) width++;
+        if (width < 6) return null;
+        int length = Math.min(DOCK_LENGTH, width / 2);
+        for (int i = 0; i <= length; i++) for (int w = -1; w <= 1; w++) {
+            int px = x + ax * i - az * w, pz = z + az * i + ax * w;
+            if (i > 0 && !wet(L, px, pz)) return null;
+            if (L.waterfallDistance(px + .5, pz + .5) < 20 || L.walkDistance(px + .5, pz + .5) < 4) return null;
+        }
+        return new Dock(x, z, ax, az, length);
     }
 
     /** Squircle distance from (x,z) to the nearest walkway vertex. walkDistance only sees 32 blocks, so walk them all. */

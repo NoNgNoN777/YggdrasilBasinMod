@@ -79,7 +79,7 @@ public final class Yggdrasil {
             VillageSite village = layout.village();
             if (village != null)
                 source.sendSuccess(() -> Component.literal("Rootbank village: X " + (int) village.x + "  Y " + (village.padY + 1)
-                    + "  Z " + (int) village.z), false);
+                    + "  Z " + (int) village.z + (village.dock == null ? "" : "   |   Dock: X " + village.dock.x() + "  Z " + village.dock.z())), false);
             int[] bridge = layout.bridgeAt();
             if (bridge != null)
                 source.sendSuccess(() -> Component.literal("Fallen limb across the creek: X " + bridge[0] + "  Z " + bridge[1]), false);
