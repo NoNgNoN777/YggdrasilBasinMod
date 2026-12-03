@@ -246,7 +246,7 @@ public final class Worldgen {
                     region.scheduleTick(new BlockPos(x0 + i, Terrain.springY(layout, x0 + i, z0 + j, sea), z0 + j), Fluids.WATER, 2);
             logs(region, layout, x0, z0);
         }
-        WorldTree.draw(chunk, tree);
+        WorldTree.draw(region, chunk, tree);
     }
 
     /** Wood of a creek-bank log: the basin's own small-tree mix, with now and then a spruce. */
@@ -260,8 +260,9 @@ public final class Worldgen {
     /** Fallen logs and the old Yggdrasil limb, the parts inside this chunk, lying on the floor with moss and fungi. */
     private static void logs(WorldGenLevel region, BasinLayout layout, int x0, int z0) {
         var pos = new BlockPos.MutableBlockPos();
+        var bank = new Terrain.Column();
         for (BasinLayout.Log log : layout.logs()) {
-            boolean limb = log.wood() < 0;
+            boolean limb = log.wood() < 0, bridge = log.wood() == BasinLayout.Log.BRIDGE;
             int sx = log.alongX() ? log.len() : log.rows(), sz = log.alongX() ? log.rows() : log.len();
             if (log.x() + sx <= x0 || log.x() >= x0 + 16 || log.z() + sz <= z0 || log.z() >= z0 + 16) continue;
             Block wood = limb ? Blocks.DARK_OAK_LOG : logWood(layout, log.wood());
@@ -270,11 +271,22 @@ public final class Worldgen {
                 int x = log.alongX() ? log.x() + a : log.x() + r, z = log.alongX() ? log.z() + r : log.z() + a;
                 if (x < x0 || x >= x0 + 16 || z < z0 || z >= z0 + 16) continue;
                 int y = layout.floorY(x + .5, z + .5) + 1;
+                // A bridge spans the creek at one height; on a bank a block lower its end sags onto the ground. The bank
+                // height comes from the terrain plan, which shapes creek banks below the plain floor height.
+                if (bridge) {
+                    if (a < 3 || a >= log.len() - 3) {
+                        Terrain.plan(layout, x, z, 70, region.getSeaLevel(), bank);
+                        y = Math.min(log.deck(), bank.y + 1);
+                    } else y = log.deck();
+                }
                 long h = Noise.hash(layout.seed + 231, x, z);
                 // The ends of a limb are broken off unevenly.
                 if (limb && (a == 0 || a == log.len() - 1) && (h & 3) == 0) continue;
+                // A bridge limb is round: the side rows stop short of the ends and are one block high.
+                if (bridge && r != 1 && (a == 0 || a == log.len() - 1)) continue;
+                int layers = bridge && r != 1 ? 1 : log.layers();
                 int top = y;
-                for (int l = 0; l < log.layers(); l++) {
+                for (int l = 0; l < layers; l++) {
                     BlockState old = region.getBlockState(pos.set(x, y + l, z));
                     if (!old.isAir() && !old.canBeReplaced()) break;
                     region.setBlock(pos, body, 2);
@@ -300,6 +312,7 @@ public final class Worldgen {
             double cx = x + .5, cz = z + .5;
             if (Math.hypot(cx - layout.treeX, cz - layout.treeZ) < tree.groundReach + 10) continue;
             if (layout.waterEdge(cx, cz, null) < 4 || layout.walkDistance(cx, cz) < (layout.openMeadow ? 28 : 7)) continue;
+            if (layout.nearBridge(cx, cz, 5)) continue;   // leave room for the limb across the creek
             layout.shape(cx, cz, shape);
             double density;
             if (shape.u < 0) density = layout.nearSpine(cx, cz, -20) ? .42 : 0;

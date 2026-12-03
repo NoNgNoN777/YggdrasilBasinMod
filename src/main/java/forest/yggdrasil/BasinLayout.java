@@ -85,7 +85,14 @@ public final class BasinLayout {
     }
 
     /** A fallen log on the floor: start column, length along X or Z, rows side by side and layers, and its wood. */
-    record Log(int x, int z, int len, boolean alongX, int rows, int layers, int wood) {}
+    /** A fallen log: wood >= 0 a creek-bank log, LIMB the old Yggdrasil limb, BRIDGE a broken limb across a creek. deck
+     *  is the fixed Y of the bottom layer for a bridge, or Integer.MIN_VALUE when the log follows the floor. */
+    record Log(int x, int z, int len, boolean alongX, int rows, int layers, int wood, int deck) {
+        static final int LIMB = -1, BRIDGE = -2;
+        Log(int x, int z, int len, boolean alongX, int rows, int layers, int wood) {
+            this(x, z, len, alongX, rows, layers, wood, Integer.MIN_VALUE);
+        }
+    }
 
     /** Shape sample: inside distance in blocks (positive inside) and the local half-width of the open ground. */
     static final class Shape { double u, hw; }
@@ -879,11 +886,104 @@ public final class BasinLayout {
                 int x = (int) Math.floor(cx) - (alongX ? 0 : 1), z = (int) Math.floor(cz) - (alongX ? 1 : 0);
                 if (alongX && Math.cos(a) < 0) x -= len;
                 if (!alongX && Math.sin(a) < 0) z -= len;
-                Log limb = new Log(x, z, len, alongX, 2, 2, -1);
+                Log limb = new Log(x, z, len, alongX, 2, 2, Log.LIMB);
                 if (logFits(limb, 4)) { out.add(limb); break; }
             }
         }
+        if (Noise.unit(Noise.mix(h ^ 0x42524447L)) < .45) {
+            Log b = creekBridge();
+            if (b != null && out.stream().noneMatch(o -> overlaps(o, b, 3))) out.add(b);
+        }
         return out;
+    }
+
+    /**
+     * A broken Yggdrasil limb fallen across a narrow stretch of creek, near a walkway but off it, so players can use it
+     * as a shortcut. Three rows, the middle one two high: one step up from the bank, one more onto the top. Water keeps
+     * running underneath. Null when no stretch of creek fits.
+     */
+    private Log creekBridge() {
+        Log best = null;
+        double bestScore = Double.POSITIVE_INFINITY;
+        Terrain.Column col = new Terrain.Column();
+        int k = 0;
+        for (Polyline c : creeks) for (int i = 12; i < c.n - 12; i += 6) {
+            k++;
+            double tx = c.x[i + 2] - c.x[i - 2], tz = c.z[i + 2] - c.z[i - 2], tl = Math.hypot(tx, tz);
+            if (tl < 1e-6) continue;
+            tx /= tl;
+            tz /= tl;
+            // Logs are axis-aligned: keep stretches where the creek runs within about 27 degrees of an axis.
+            if (Math.min(Math.abs(tx), Math.abs(tz)) > .45) continue;
+            boolean alongX = Math.abs(tz) > Math.abs(tx);
+            double cx = c.x[i], cz = c.z[i];
+            double walk = walkDistance(cx, cz);
+            if (walk < 10 || walk > 40) continue;
+            if (Math.hypot(cx - treeX, cz - treeZ) < TreeShape.TRUNK_R + 90 || waterfallDistance(cx, cz) < 30) continue;
+            // Out from the creek axis to dry bank on both sides.
+            int neg = span(cx, cz, alongX, -1), pos = span(cx, cz, alongX, 1);
+            if (neg < 0 || pos < 0) continue;
+            int start = (int) Math.floor(alongX ? cx : cz) - neg - 3, len = neg + pos + 7;
+            if (len > 30) continue;
+            int x = alongX ? start : (int) Math.floor(cx) - 1, z = alongX ? (int) Math.floor(cz) - 1 : start;
+            int deck = bridgeDeck(x, z, len, alongX, col);
+            if (deck == Integer.MIN_VALUE) continue;
+            double score = walk + len * .5 + Noise.unit(Noise.hash(seed + 233, k, i)) * 8;
+            if (score < bestScore) { bestScore = score; best = new Log(x, z, len, alongX, 3, 2, Log.BRIDGE, deck); }
+        }
+        return best;
+    }
+
+    private static boolean overlaps(Log a, Log b, int gap) {
+        int ax1 = a.x() + (a.alongX() ? a.len() : a.rows()), az1 = a.z() + (a.alongX() ? a.rows() : a.len());
+        int bx1 = b.x() + (b.alongX() ? b.len() : b.rows()), bz1 = b.z() + (b.alongX() ? b.rows() : b.len());
+        return a.x() - gap < bx1 && b.x() - gap < ax1 && a.z() - gap < bz1 && b.z() - gap < az1;
+    }
+
+    /** Blocks from the creek axis to the first column 2 or more from water, or -1 past 12. */
+    private int span(double cx, double cz, boolean alongX, int dir) {
+        for (int s = 1; s <= 12; s++) {
+            double x = alongX ? cx + dir * s : cx, z = alongX ? cz : cz + dir * s;
+            if (waterEdge(x, z, null) >= 2) return s;
+        }
+        return -1;
+    }
+
+    /**
+     * Bottom-layer Y of a bridge laid at (x,z), or Integer.MIN_VALUE when it does not fit: both ends rest on dry,
+     * level floor; nothing between pokes up into the limb; no water at or above it; clear of walkways, decks and ramps.
+     */
+    private int bridgeDeck(int x, int z, int len, boolean alongX, Terrain.Column col) {
+        Shape s = new Shape();
+        int deck = Integer.MIN_VALUE, lo = Integer.MAX_VALUE;
+        // Ends first: the three outer columns on each side carry the limb.
+        for (int a = 0; a < len; a++) {
+            boolean end = a < 3 || a >= len - 3;
+            for (int r = 0; r < 3; r++) {
+                int bx = alongX ? x + a : x + r, bz = alongX ? z + r : z + a;
+                double px = bx + .5, pz = bz + .5;
+                if (walkDistance(px, pz) < 4 || onRamp(px, pz, 6)) return Integer.MIN_VALUE;
+                shape(px, pz, s);
+                if (s.u < band(px, pz, s.hw) + 6) return Integer.MIN_VALUE;
+                Terrain.plan(this, bx, bz, 70, 63, col);
+                if (col.deck != Terrain.NONE) return Integer.MIN_VALUE;
+                if (end) {
+                    if (col.water != Terrain.NONE || col.kind != Terrain.Kind.FLOOR) return Integer.MIN_VALUE;
+                    deck = Math.max(deck, col.y + 1);
+                    lo = Math.min(lo, col.y + 1);
+                }
+            }
+        }
+        if (deck - lo > 1) return Integer.MIN_VALUE;   // banks must be level within one block
+        for (int a = 3; a < len - 3; a++) for (int r = 0; r < 3; r++) {
+            int bx = alongX ? x + a : x + r, bz = alongX ? z + r : z + a;
+            Terrain.plan(this, bx, bz, 70, 63, col);
+            if (col.y >= deck || col.water != Terrain.NONE && col.water >= deck) return Integer.MIN_VALUE;
+        }
+        // The limb must actually span water, not just lie on a dip.
+        int mid = len / 2;
+        Terrain.plan(this, alongX ? x + mid : x + 1, alongX ? z + 1 : z + mid, 70, 63, col);
+        return col.water == Terrain.NONE ? Integer.MIN_VALUE : deck;
     }
 
     /** Every column of the log lies on plain dry floor: off water, paths, fans, falls, the ring wall and the trunk clearing. */
@@ -1025,6 +1125,24 @@ public final class BasinLayout {
 
     public int logCount() {
         return logs().size();
+    }
+
+    /** Whether (x,z) lies within margin blocks of the limb across the creek; small trees keep off it. */
+    boolean nearBridge(double x, double z, double margin) {
+        for (Log l : logs()) {
+            if (l.wood() != Log.BRIDGE) continue;
+            double x1 = l.x() + (l.alongX() ? l.len() : l.rows()), z1 = l.z() + (l.alongX() ? l.rows() : l.len());
+            if (x > l.x() - margin && x < x1 + margin && z > l.z() - margin && z < z1 + margin) return true;
+        }
+        return false;
+    }
+
+    /** Middle of the broken limb across a creek, as {x, z}, or null when this basin has none. */
+    public int[] bridgeAt() {
+        for (Log l : logs())
+            if (l.wood() == Log.BRIDGE)
+                return l.alongX() ? new int[] {l.x() + l.len() / 2, l.z() + 1} : new int[] {l.x() + 1, l.z() + l.len() / 2};
+        return null;
     }
 
     /** First waterfall, {x, z, nx, nz}. */

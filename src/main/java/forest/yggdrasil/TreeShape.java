@@ -29,6 +29,17 @@ final class TreeShape {
 
     private record V(double x, double y, double z) {}
 
+    record Root(double angle, double archX, double archZ, double footX, double footZ) {}
+    final List<Root> roots = new ArrayList<>();
+    private volatile RootLightPaths rootLights;
+    RootLightPaths rootLights() {
+        RootLightPaths result = rootLights;
+        if (result == null) synchronized (this) {
+            if ((result = rootLights) == null) rootLights = result = new RootLightPaths(this, layout.treeX, layout.treeZ);
+        }
+        return result;
+    }
+
     final List<Limb> limbs = new ArrayList<>();
     final List<Crown> crowns = new ArrayList<>();
     final List<Streak> streaks = new ArrayList<>();
@@ -125,6 +136,7 @@ final class TreeShape {
             limb(shoulder, arch, 20, 11, Part.ROOT);
             limb(arch, foot, 11, 7, Part.ROOT);
             limb(foot, deep, 7, 2.5, Part.ROOT);
+            roots.add(new Root(Math.atan2(shoulder.z - base.z, shoulder.x - base.x), arch.x, arch.z, foot.x, foot.z));
         }
         // Gate roots arch right over each walkway so the path runs underneath.
         for (double g : layout.approaches) {
@@ -136,6 +148,7 @@ final class TreeShape {
             limb(shoulder, arch, 18, 10, Part.GATE);
             limb(arch, foot, 10, 7, Part.GATE);
             limb(foot, deep, 7, 2.5, Part.GATE);
+            roots.add(new Root(Math.atan2(shoulder.z - base.z, shoulder.x - base.x), arch.x, arch.z, foot.x, foot.z));
         }
     }
 
@@ -159,7 +172,15 @@ final class TreeShape {
      * scattered Shroomlight above. ox/oz is the block's offset from the limb axis.
      */
     int light(Limb limb, int x, int y, int z, double normalY, double ox, double oz) {
-        if (limb.part == Part.TRUNK && y > baseY - 2) {
+        if (limb.part == Part.TRUNK) {
+            int streak = trunkStreak(y, ox, oz);
+            if (streak != NO_GLOW) return streak;
+        }
+        return glow(limb, x, y, z, normalY) ? SHROOM : NO_GLOW;
+    }
+
+    int trunkStreak(int y, double ox, double oz) {
+        if (y > baseY - 2) {
             double r = Math.hypot(ox, oz);
             if (r > 2.5) {
                 double a = Math.atan2(oz, ox);
@@ -171,7 +192,7 @@ final class TreeShape {
                 }
             }
         }
-        return glow(limb, x, y, z, normalY) ? SHROOM : NO_GLOW;
+        return NO_GLOW;
     }
 
     /** Ground-light grid under the roots and crown: one flush Shroomlight every 12 blocks keeps block light above 0. */

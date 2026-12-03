@@ -5,6 +5,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
 
@@ -17,7 +18,7 @@ final class WorldTree {
 
     private WorldTree() {}
 
-    static void draw(ChunkAccess chunk, TreeShape tree) {
+    static void draw(WorldGenLevel region, ChunkAccess chunk, TreeShape tree) {
         int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ(), x1 = x0 + 15, z1 = z0 + 15;
         if (x1 < tree.minX || x0 > tree.maxX || z1 < tree.minZ || z0 > tree.maxZ) return;
         int minY = chunk.getMinBuildHeight(), maxY = chunk.getMaxBuildHeight() - 1;
@@ -60,6 +61,24 @@ final class WorldTree {
                 chunk.setBlockState(pos.set(x, y, z), state, false);
             }
         }
+        // Root veins, drawn over the finished bark so intersecting roots cannot erase them. Only bark that shows (next
+        // to air or water) lights up; where a root runs under the ground it stays plain wood.
+        for (var voxel : tree.rootLights().inChunk(x0 >> 4, z0 >> 4)) {
+            if (!chunk.getBlockState(pos.set(voxel.x(), voxel.y(), voxel.z())).equals(BARK)) continue;
+            if (!open(region, pos, voxel.x(), voxel.y(), voxel.z())) continue;
+            chunk.setBlockState(pos.set(voxel.x(), voxel.y(), voxel.z()), GLOW, false);
+        }
+    }
+
+    private static final int[][] FACES = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+
+    /** Whether a face of (x,y,z) touches air or water. Reads neighbour chunks through the region (radius 1). */
+    private static boolean open(WorldGenLevel region, BlockPos.MutableBlockPos pos, int x, int y, int z) {
+        for (int[] d : FACES) {
+            BlockState s = region.getBlockState(pos.set(x + d[0], y + d[1], z + d[2]));
+            if (s.isAir() || !s.getFluidState().isEmpty()) return true;
+        }
+        return false;
     }
 
     private static double sq(double n) {

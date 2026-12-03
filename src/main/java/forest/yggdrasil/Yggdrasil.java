@@ -60,6 +60,9 @@ public final class Yggdrasil {
                 .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Click to put this in chat"))));
             source.sendSuccess(() -> Component.literal("Yggdrasil (" + layout.typeName() + "): X " + Math.round(layout.treeX)
                 + "  Z " + Math.round(layout.treeZ) + "   |   View: ").append(view), false);
+            int[] bridge = layout.bridgeAt();
+            if (bridge != null)
+                source.sendSuccess(() -> Component.literal("Fallen limb across the creek: X " + bridge[0] + "  Z " + bridge[1]), false);
             return Command.SINGLE_SUCCESS;
         })));
     }
