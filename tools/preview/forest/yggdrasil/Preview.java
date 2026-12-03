@@ -153,7 +153,7 @@ public final class Preview {
                             lastX = px;
                             lastZ = pz;
                             Terrain.plan(l, px, pz, fakeTop(l.seed, px, pz, false), 63, c);
-                            int top = path == v.dockPath && d >= len ? l.waterY + 1 : c.walkTop();
+                            int top = path == v.dockPath && px == v.dock.x() && pz == v.dock.z() ? l.waterY + 1 : c.walkTop();
                             if (last != Terrain.NONE && Math.abs(top - last) > 1) {
                                 pathSteps++;
                                 if (pathSteps <= 5) System.out.printf(Locale.ROOT, "  step %d -> %d at %d,%d (%s)%n", last, top, px, pz, l.center);

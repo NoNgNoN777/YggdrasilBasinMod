@@ -154,6 +154,7 @@ public class VillageDataCheck {
         var templates = new StructureTemplateManager(resources, storage, DataFixers.getDataFixer(), BuiltInRegistries.BLOCK.asLookup());
         var heights = LevelHeightAccessor.create(-64, 384);
 
+        VillageSite first = null;
         int found = 0, totalHouses = 0, zombies = 0;
         Map<String, Integer> pieceKinds = new TreeMap<>();
         for (int ring = 0; ring < 12 && found < wanted; ring++)
@@ -173,6 +174,7 @@ public class VillageDataCheck {
                     StructureStart start = village.generate(access, generator, source, random, templates, seed, new ChunkPos(v.chunkX, v.chunkZ), 0, heights, village.biomes()::contains);
                     check(start.isValid(), "village generates at " + v.chunkX + "," + v.chunkZ);
                     if (!start.isValid()) continue;
+                    if (first == null) first = v;
                     Worldgen.overworld = noise;
                     check(Worldgen.allowStructure(access, noise, seed, village, start), "mod allows its village");
                     Worldgen.overworld = generator;
@@ -209,8 +211,6 @@ public class VillageDataCheck {
                 }
         check(found == wanted, "found " + found + " of " + wanted + " villages");
         // A world with Generate Structures off: no site, so no pad, paths, dock or locate line either.
-        VillageSite first = Worldgen.villageIn(seed, 1, 1);
-        for (int gx = 0; first == null && gx < 12; gx++) first = Worldgen.villageIn(seed, gx * 768 + 1, 1);
         BasinLayout.useVillages(false);
         BasinLayout.useBiomes(seed, Worldgen.biomes(source, random));
         check(first != null && Worldgen.villageIn(seed, first.chunkX, first.chunkZ) == null
