@@ -1196,12 +1196,30 @@ public final class BasinLayout {
         return false;
     }
 
-    /** The basin's village site, or null. Searched once, only in the basins the seed rolled. */
+    private static volatile boolean villages = true;
+    private boolean villageSearching;
+
+    /** Called when the Overworld loads, before useBiomes clears the cache: whether the world generates structures. */
+    public static void useVillages(boolean on) {
+        villages = on;
+    }
+
+    /**
+     * The basin's village site, or null. Searched once, only in the basins the seed rolled and only in worlds that
+     * generate structures, so the pad, the paths, the dock and /yggdrasil locate all agree with the game. While the
+     * search runs it plans terrain heights along candidate paths, and the basin then reads as one without a village.
+     */
     public VillageSite village() {
-        if (!villageRoll) return null;
+        if (!villageRoll || !villages) return null;
         if (!villageSearched) synchronized (this) {
+            if (villageSearching) return null;
             if (!villageSearched) {
-                village = VillageSite.search(this);
+                villageSearching = true;
+                try {
+                    village = VillageSite.search(this);
+                } finally {
+                    villageSearching = false;
+                }
                 villageSearched = true;
             }
         }

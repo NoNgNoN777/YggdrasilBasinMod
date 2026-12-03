@@ -97,9 +97,20 @@ public class VillageDataCheck {
         RegistryAccess.Frozen world = RegistryDataLoader.load(resources, builtIn, RegistryDataLoader.WORLDGEN_REGISTRIES);
         RegistryAccess.Frozen access = new RegistryAccess.ImmutableRegistryAccess(
             Stream.concat(builtIn.registries(), world.registries()).map(RegistryAccess.RegistryEntry::value).toList()).freeze();
+        // Biome tags, bound as a server reload binds them, so the structure's biome filter is the real one.
+        var biomeReg = access.registryOrThrow(Registries.BIOME);
+        var biomeTags = new java.util.HashMap<net.minecraft.tags.TagKey<net.minecraft.world.level.biome.Biome>,
+            List<net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>>>();
+        new net.minecraft.tags.TagLoader<net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>>(
+            id -> biomeReg.getHolder(ResourceKey.create(Registries.BIOME, id)), "tags/worldgen/biome").loadAndBuild(resources)
+            .forEach((id, list) -> biomeTags.put(net.minecraft.tags.TagKey.create(Registries.BIOME, id), List.copyOf(list)));
+        biomeReg.bindTags(biomeTags);
         var structures = access.registryOrThrow(Registries.STRUCTURE);
         Structure village = structures.get(ResourceLocation.fromNamespaceAndPath("yggdrasil", "rootbank_village"));
         check(village != null, "structure loaded");
+        check(village.biomes().size() > 50 && village.biomes().contains(biomeReg.getHolderOrThrow(net.minecraft.world.level.biome.Biomes.PLAINS))
+            && !village.biomes().contains(biomeReg.getHolderOrThrow(net.minecraft.world.level.biome.Biomes.NETHER_WASTES)),
+            "village biome tag is the Overworld, " + village.biomes().size() + " biomes");
         var sets = access.registryOrThrow(Registries.STRUCTURE_SET);
         var set = sets.get(ResourceLocation.fromNamespaceAndPath("yggdrasil", "rootbank_villages"));
         check(set != null && set.placement() instanceof BasinVillagePlacement, "structure set uses the basin placement");
@@ -159,7 +170,7 @@ public class VillageDataCheck {
                     found++;
                     check(proposed.x == v.chunkX && proposed.z == v.chunkZ, "placement proposes the planned chunk");
                     check(Worldgen.villageStart(seed, v.chunkX, v.chunkZ) && !Worldgen.villageStart(seed, v.chunkX + 1, v.chunkZ), "only the planned chunk");
-                    StructureStart start = village.generate(access, generator, source, random, templates, seed, new ChunkPos(v.chunkX, v.chunkZ), 0, heights, h -> true);
+                    StructureStart start = village.generate(access, generator, source, random, templates, seed, new ChunkPos(v.chunkX, v.chunkZ), 0, heights, village.biomes()::contains);
                     check(start.isValid(), "village generates at " + v.chunkX + "," + v.chunkZ);
                     if (!start.isValid()) continue;
                     Worldgen.overworld = noise;
@@ -196,6 +207,15 @@ public class VillageDataCheck {
                     System.out.printf(Locale.ROOT, "village %d,%d at %d,%d padY %d: pieces %d houses %d, house floor rel pad %d..%d, farthest corner %.1f of %.1f%s%n",
                         gx, gz, v.chunkX * 16, v.chunkZ * 16, v.padY, start.getPieces().size(), houses, low, high, far, VillageSite.A, zombie ? " (zombie)" : "");
                 }
+        check(found == wanted, "found " + found + " of " + wanted + " villages");
+        // A world with Generate Structures off: no site, so no pad, paths, dock or locate line either.
+        VillageSite first = Worldgen.villageIn(seed, 1, 1);
+        for (int gx = 0; first == null && gx < 12; gx++) first = Worldgen.villageIn(seed, gx * 768 + 1, 1);
+        BasinLayout.useVillages(false);
+        BasinLayout.useBiomes(seed, Worldgen.biomes(source, random));
+        check(first != null && Worldgen.villageIn(seed, first.chunkX, first.chunkZ) == null
+            && !Worldgen.villageStart(seed, first.chunkX, first.chunkZ), "no village when structures are off");
+        BasinLayout.useVillages(true);
         System.out.println("villages " + found + " avg houses " + (found == 0 ? 0 : totalHouses / (double) found) + " zombie " + zombies + " pieces " + pieceKinds);
         System.out.println(failures == 0 ? "CHECK OK" : "CHECK FAILED " + failures);
         storage.close();

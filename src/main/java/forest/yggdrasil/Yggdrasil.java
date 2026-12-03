@@ -55,6 +55,7 @@ public final class Yggdrasil {
         if (event.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD) {
             Worldgen.overworldSeed = level.getSeed();
             Worldgen.overworld = level.getChunkSource().getGenerator();
+            BasinLayout.useVillages(level.getServer().getWorldData().worldGenOptions().generateStructures());
             BasinLayout.useBiomes(level.getSeed(), Worldgen.biomes(Worldgen.overworld.getBiomeSource(), level.getChunkSource().randomState()));
         }
     }

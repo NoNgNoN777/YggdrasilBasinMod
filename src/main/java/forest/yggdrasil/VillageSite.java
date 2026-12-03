@@ -13,7 +13,8 @@ import java.util.*;
  *
  * When no walkway crosses the pad, a straight dirt link runs from the bell to the nearest walkway over dry floor,
  * bridging creeks; a site without such a link is not used. A dock is added when wide water lies close enough.
- * The search uses only the basin's raw shape functions: calling Terrain.plan from here would recurse.
+ * Both paths are checked block by block on the planned terrain (BasinLayout.village answers null while the search runs,
+ * so Terrain.plan does not recurse): no step along them is higher than one block, the way back up included.
  */
 public final class VillageSite {
     /** jigsaw max_distance_from_center of the structure. */
@@ -103,7 +104,7 @@ public final class VillageSite {
     /** Best site in this basin, or null. A coarse scan ranks candidates; the winner must also pass a 2-block check. */
     static VillageSite search(BasinLayout L) {
         TreeShape t = L.tree();
-        double outer = (A + BLEND) * Math.pow(2, 1 / 6.0);                 // farthest pad point from its centre
+        double outer = (A + BLEND) * Math.pow(2, 1 / 3.0);                 // farthest pad point from its centre: the diagonal
         double minTree = Math.max(160 + outer, TreeShape.TRUNK_R + t.groundReach + 20 + outer);
         List<Candidate> cands = new ArrayList<>();
         BasinLayout.Shape s = new BasinLayout.Shape();
@@ -148,8 +149,12 @@ public final class VillageSite {
         return new BasinLayout.Polyline(pts, w, 16);
     }
 
-    /** A straight walkable line from the pad centre to (bx,bz): plain floor outside the pad, creeks bridged, no pools. */
-    private static boolean walkable(BasinLayout L, double x, double z, double bx, double bz) {
+    /**
+     * A straight walkable line from the pad centre to (bx,bz): plain floor outside the pad, creeks bridged, no pools,
+     * and on the planned terrain no step between neighbouring columns higher than one block. endTop, unless NONE, is
+     * the height the walk ends on (the dock deck covers the shore column).
+     */
+    private static boolean walkable(BasinLayout L, double x, double z, double bx, double bz, int endTop) {
         double len = Math.hypot(bx - x, bz - z);
         BasinLayout.Shape s = new BasinLayout.Shape();
         BasinLayout.Pool[] pool = new BasinLayout.Pool[1];
@@ -166,7 +171,30 @@ public final class VillageSite {
                 if (pool[0] != null || ++water > 12) return false;
             } else water = 0;
         }
-        return true;
+        // Heights, column by column. The blend ring eases smoothly into the pad, so the check starts outside it.
+        Terrain.Column c = new Terrain.Column();
+        c.asVillagePath = true;
+        int ex = (int) Math.floor(bx), ez = (int) Math.floor(bz), lastX = Integer.MIN_VALUE, lastZ = 0, last = Terrain.NONE;
+        for (double d = 0; ; d = Math.min(len, d + .5)) {
+            double px = x + (bx - x) * d / len, pz = z + (bz - z) * d / len;
+            int ix = (int) Math.floor(px), iz = (int) Math.floor(pz);
+            if (ix != lastX || iz != lastZ) {
+                lastX = ix;
+                lastZ = iz;
+                if (measure(ix + .5 - x, iz + .5 - z) <= A + BLEND) last = Terrain.NONE;
+                else {
+                    int top;
+                    if (endTop != Terrain.NONE && ix == ex && iz == ez) top = endTop;
+                    else {
+                        Terrain.plan(L, ix, iz, 70, 63, c);
+                        top = c.walkTop();
+                    }
+                    if (last != Terrain.NONE && Math.abs(top - last) > 1) return false;
+                    last = top;
+                }
+            }
+            if (d >= len) return true;
+        }
     }
 
     /** The shortest walkable line to a dry walkway point, or null. Boardwalk points over water do not count. */
@@ -182,7 +210,7 @@ public final class VillageSite {
         targets.sort(Comparator.comparingDouble(t -> t[2]));
         for (double[] t : targets) {
             if (t[2] > 400) break;
-            if (walkable(L, x, z, t[0], t[1])) return line(x, z, t[0], t[1]);
+            if (walkable(L, x, z, t[0], t[1], Terrain.NONE)) return line(x, z, t[0], t[1]);
         }
         return null;
     }
@@ -199,7 +227,7 @@ public final class VillageSite {
                 if (L.waterEdge(px, pz, null) >= 0) continue;
                 int ax = Math.abs(ux) >= Math.abs(uz) ? (ux > 0 ? 1 : -1) : 0, az = ax != 0 ? 0 : uz > 0 ? 1 : -1;
                 Dock d = pier(L, (int) Math.floor(px), (int) Math.floor(pz), ax, az);
-                if (d != null && walkable(L, x, z, d.x() + .5, d.z() + .5)) {
+                if (d != null && walkable(L, x, z, d.x() + .5, d.z() + .5, L.waterY + 1)) {
                     best = d;
                     bestGap = t - edge;
                 }

@@ -16,6 +16,13 @@ final class Terrain {
         int topY;         // vanilla top block before the edit
         Kind kind = Kind.UNTOUCHED;
         boolean path, pool;
+        /** Plan the column as if the village link or dock path crossed it (the site search, before the site exists). */
+        boolean asVillagePath;
+
+        /** Height of what a player stands on: the deck when there is one, else the top block. */
+        int walkTop() {
+            return deck != NONE ? deck : y;
+        }
 
         boolean processed() { return kind != Kind.UNTOUCHED; }
 
@@ -127,9 +134,14 @@ final class Terrain {
                     // Creeks are one block deep and waded; no stones, so nothing ever cuts the water off.
                 } else if (kind == Kind.FLOOR || kind == Kind.BAND) c.path = true;
             }
-            // The village's link and dock path: dirt on dry ground, a plank bridge one block above any creek.
-            if (village != null && village.onPath(cx, cz)) {
-                if (kind == Kind.WATER) c.deck = layout.waterY + 1;
+            // The village's link and dock path: dirt on dry ground. Where the ground dips more than a block below the
+            // floor (creek banks, gorges) a plank bridge carries on at floor height, so the walk never steps more than
+            // one block; a shallow creek gets a deck one block above the water.
+            if (c.asVillagePath || village != null && village.onPath(cx, cz)) {
+                if (c.deck != NONE) {
+                    // the walkway's own bridge or boardwalk
+                } else if (dry - y > 1) c.deck = (int) Math.round(dry);
+                else if (kind == Kind.WATER) c.deck = layout.waterY + 1;
                 else if (kind == Kind.FLOOR || kind == Kind.BAND) c.path = true;
             }
         }
