@@ -8,6 +8,8 @@ Design notes: [DESIGN-HANDOFF.md](DESIGN-HANDOFF.md)
 
 [CurseForge release plan (Thai)](RELEASE-PLAN.md)
 
+[Rootbank village plan for 0.6.x (Thai)](VILLAGE-PLAN.md)
+
 [Browse the 28 illustrated basin variants](concept/new-basin-concepts.html). Version 0.5.1 adds flower patches that follow the wet (ferns, moss and orchids by water, meadow flowers on drier floor) and, in about a third of basins, mossy boulders beside the roots, partly overgrown by them. Version 0.5.0 runs glowing Shroomlight veins from the trunk down every root, fading toward the tips and only where the bark shows, and in about 45% of basins drops a broken Yggdrasil limb across a narrow creek near a walkway. Basin layouts are the same as 0.4.1. Version 0.4.1 keeps open-meadow trees a full 28 blocks off the walkways. Version 0.4.0 raises a walkable ridge to Y 80–90 round the rim on dry land (none where the rim meets sea, beach, river or swamp), opens a sea waterfall in about one in four coast basins, adds fallen logs and an old Yggdrasil limb, and puts the fan tops in low passes. Villages may start on the ridge slope; nothing starts on its crest. Version 0.3.3 keeps one of every four former basin sites, chosen per seed. Existing chunks keep their terrain. Version 0.3.2 adds three crown shapes, daylight-transmitting Yggdrasil leaves and sparse meadows. Use a fresh world for whole trees and uninterrupted terrain. Version 0.3.1 introduced new layouts. The three outline types change layouts at some coordinates used by 0.3.0, so newly generated chunks can meet older terrain abruptly.
 
 ## Build
