@@ -1,0 +1,62 @@
+{
+  "processors": [
+    {
+      "processor_type": "minecraft:rule",
+      "rules": [
+        {
+          "input_predicate": {
+            "block": "minecraft:cobblestone",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.7
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "Name": "minecraft:mossy_cobblestone"
+          }
+        }
+      ]
+    },
+    {
+      "processor_type": "yggdrasil:swap_blocks",
+      "swaps": [
+        {
+          "from": "minecraft:oak_log",
+          "to": "minecraft:dark_oak_log",
+          "chance": 1
+        },
+        {
+          "from": "minecraft:oak_wood",
+          "to": "minecraft:dark_oak_wood",
+          "chance": 1
+        },
+        {
+          "from": "minecraft:stripped_oak_log",
+          "to": "minecraft:stripped_dark_oak_log",
+          "chance": 1
+        },
+        {
+          "from": "minecraft:stripped_oak_wood",
+          "to": "minecraft:stripped_dark_oak_wood",
+          "chance": 1
+        },
+        {
+          "from": "minecraft:oak_leaves",
+          "to": "yggdrasil:yggdrasil_leaves",
+          "chance": 1
+        },
+        {
+          "from": "minecraft:cobblestone_stairs",
+          "to": "minecraft:mossy_cobblestone_stairs",
+          "chance": 0.3
+        },
+        {
+          "from": "minecraft:cobblestone_wall",
+          "to": "minecraft:mossy_cobblestone_wall",
+          "chance": 0.3
+        }
+      ]
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -36,10 +37,16 @@ public final class Yggdrasil {
     static final DeferredHolder<StructurePlacementType<?>, StructurePlacementType<BasinVillagePlacement>> VILLAGE_PLACEMENT =
         PLACEMENTS.register("basin_village", () -> () -> BasinVillagePlacement.CODEC);
 
+    private static final DeferredRegister<StructureProcessorType<?>> PROCESSORS =
+        DeferredRegister.create(Registries.STRUCTURE_PROCESSOR, "yggdrasil");
+    static final DeferredHolder<StructureProcessorType<?>, StructureProcessorType<SwapBlockProcessor>> SWAP_BLOCKS =
+        PROCESSORS.register("swap_blocks", () -> () -> SwapBlockProcessor.CODEC);
+
     public Yggdrasil(IEventBus bus) {
         BLOCKS.register(bus);
         ITEMS.register(bus);
         PLACEMENTS.register(bus);
+        PROCESSORS.register(bus);
         NeoForge.EVENT_BUS.addListener(Yggdrasil::commands);
         NeoForge.EVENT_BUS.addListener(Yggdrasil::levelLoaded);
     }
