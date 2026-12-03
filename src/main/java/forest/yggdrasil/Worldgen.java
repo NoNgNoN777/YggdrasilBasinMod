@@ -353,7 +353,8 @@ public final class Worldgen {
             long h = Noise.hash(layout.seed + 253, x, z);
             if (Noise.unit(h) >= .35 * Math.min(1, (patch - threshold) / .12)) continue;
             double cx = x + .5, cz = z + .5;
-            if (layout.walkDistance(cx, cz) < 2.5) continue;
+            VillageSite village = layout.village();
+            if (layout.walkDistance(cx, cz) < 2.5 || village != null && village.pad(cx, cz) < VillageSite.A) continue;
             layout.shape(cx, cz, shape);
             if (shape.u < layout.band(cx, cz, shape.hw) + 3) continue;
             double wet = layout.waterEdge(cx, cz, null);
@@ -381,6 +382,7 @@ public final class Worldgen {
             if (Math.hypot(cx - layout.treeX, cz - layout.treeZ) < tree.groundReach + 10) continue;
             if (layout.waterEdge(cx, cz, null) < 4 || layout.walkDistance(cx, cz) < (layout.openMeadow ? 28 : 7)) continue;
             if (layout.nearBridge(cx, cz, 5) || layout.nearBoulder(cx, cz, 4)) continue;   // room for the limb and boulders
+            if (layout.nearVillage(cx, cz, 8)) continue;
             layout.shape(cx, cz, shape);
             double density;
             if (shape.u < 0) density = layout.nearSpine(cx, cz, -20) ? .42 : 0;
@@ -416,6 +418,10 @@ public final class Worldgen {
 
     /** Rejects a generated structure start whose bounding box reaches into a basin. Strongholds are always kept. */
     public static boolean allowStructure(RegistryAccess access, ChunkGenerator generator, long seed, Structure structure, StructureStart start) {
+        // The Rootbank village stands only where its basin planned it, whatever the structure placement proposed.
+        if (start.isValid() && isVillage(access, structure))
+            return generator instanceof NoiseBasedChunkGenerator && (overworld == null || generator == overworld)
+                && villageStart(seed, start.getChunkPos().x, start.getChunkPos().z);
         // Basins only exist where the noise terrain hook runs, so flat and other generators keep every structure.
         if (!start.isValid() || generator != overworld || !(generator instanceof NoiseBasedChunkGenerator)
             || keep(access, structure)) return true;
@@ -431,10 +437,30 @@ public final class Worldgen {
 
     /** Same answer for /locate and explorer maps before the chunk exists: no starts inside a basin. */
     public static boolean blockedStart(RegistryAccess access, long seed, Structure structure, ChunkPos pos) {
+        if (isVillage(access, structure)) return !villageStart(seed, pos.x, pos.z);
         int x = pos.getMiddleBlockX(), z = pos.getMiddleBlockZ();
         Basin basin = Basin.at(seed, x, z);
         if (!basin.reaches(x, z, 10) || keep(access, structure)) return false;
         return basin.layout(seed).structureZone(x, z, 8);
+    }
+
+    private static final ResourceLocation VILLAGE = ResourceLocation.fromNamespaceAndPath("yggdrasil", "rootbank_village");
+
+    private static boolean isVillage(RegistryAccess access, Structure structure) {
+        return VILLAGE.equals(access.registryOrThrow(Registries.STRUCTURE).getKey(structure));
+    }
+
+    /** The planned village of the 12,288-block region holding chunk (cx,cz), or null. Cheap when the seed rolled none. */
+    static VillageSite villageIn(long seed, int cx, int cz) {
+        Basin basin = Basin.at(seed, cx * 16, cz * 16);
+        return VillageSite.rolls(seed, basin) ? basin.layout(seed).village() : null;
+    }
+
+    static boolean villageStart(long seed, int cx, int cz) {
+        Basin basin = Basin.at(seed, cx * 16, cz * 16);
+        if (!basin.reaches(cx * 16, cz * 16, 0)) return false;
+        VillageSite v = villageIn(seed, cx, cz);
+        return v != null && v.chunkX == cx && v.chunkZ == cz;
     }
 
     // ------------------------------------------------------------------ base height (structures, /locate)
@@ -450,7 +476,17 @@ public final class Worldgen {
         if (!basin.reaches(x, z, 0)) return height;
         BasinLayout layout = basin.layout(seed);
         double u = layout.inside(x + .5, z + .5);
-        if (u >= 0 || u < -BasinLayout.BERM_REACH - 2) return height;
+        if (u >= 0) {
+            // Inside the basin only the village pad answers differently: the jigsaw start is placed before the floor is
+            // dug. The value is the first free block above the planned ground, the same for every heightmap type since
+            // the pad is dry. Everywhere else inside a basin the answer is unchanged.
+            VillageSite v = layout.village();
+            if (v == null || !v.covers(x + .5, z + .5, 0)) return height;
+            Terrain.Column pad = new Terrain.Column();
+            Terrain.plan(layout, x, z, height - 1, generator.getSeaLevel(), pad);
+            return pad.y + 1;
+        }
+        if (u < -BasinLayout.BERM_REACH - 2) return height;
         Terrain.Column c = new Terrain.Column();
         Terrain.plan(layout, x, z, height - 1, generator.getSeaLevel(), c);
         if (c.kind == Terrain.Kind.BERM || c.kind == Terrain.Kind.OUTER) return Math.max(height, c.y + 1);

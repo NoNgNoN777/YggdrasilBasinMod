@@ -8,6 +8,9 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -28,9 +31,15 @@ public final class Yggdrasil {
         DeferredRegister.createItems("yggdrasil");
     static { ITEMS.registerSimpleBlockItem(LEAVES); }
 
+    private static final DeferredRegister<StructurePlacementType<?>> PLACEMENTS =
+        DeferredRegister.create(Registries.STRUCTURE_PLACEMENT, "yggdrasil");
+    static final DeferredHolder<StructurePlacementType<?>, StructurePlacementType<BasinVillagePlacement>> VILLAGE_PLACEMENT =
+        PLACEMENTS.register("basin_village", () -> () -> BasinVillagePlacement.CODEC);
+
     public Yggdrasil(IEventBus bus) {
         BLOCKS.register(bus);
         ITEMS.register(bus);
+        PLACEMENTS.register(bus);
         NeoForge.EVENT_BUS.addListener(Yggdrasil::commands);
         NeoForge.EVENT_BUS.addListener(Yggdrasil::levelLoaded);
     }
@@ -60,6 +69,10 @@ public final class Yggdrasil {
                 .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Click to put this in chat"))));
             source.sendSuccess(() -> Component.literal("Yggdrasil (" + layout.typeName() + "): X " + Math.round(layout.treeX)
                 + "  Z " + Math.round(layout.treeZ) + "   |   View: ").append(view), false);
+            VillageSite village = layout.village();
+            if (village != null)
+                source.sendSuccess(() -> Component.literal("Rootbank village: X " + (int) village.x + "  Y " + (village.padY + 1)
+                    + "  Z " + (int) village.z), false);
             int[] bridge = layout.bridgeAt();
             if (bridge != null)
                 source.sendSuccess(() -> Component.literal("Fallen limb across the creek: X " + bridge[0] + "  Z " + bridge[1]), false);

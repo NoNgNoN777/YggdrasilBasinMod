@@ -144,6 +144,9 @@ public final class BasinLayout {
     private volatile TreeShape tree;
     private volatile List<Log> logs;
     private volatile List<Boulder> boulders;
+    private final boolean villageRoll;
+    private volatile VillageSite village;
+    private volatile boolean villageSearched;
 
     /** A mossy boulder by a root, centred at (x, y, z) on the floor; the root drawn later grows over part of it. */
     record Boulder(int x, int y, int z, double r) {}
@@ -156,6 +159,7 @@ public final class BasinLayout {
         this.basin = basin;
         openMeadow = Noise.hash(worldSeed ^ 0x4D4541444F57L, basin.gridX(), basin.gridZ()) < 0;
         this.seed = Noise.mix(worldSeed ^ 0x5947474452L);
+        villageRoll = VillageSite.rolls(worldSeed, basin);
         Random r = new Random(Noise.hash(worldSeed ^ 0x4C41594FL, basin.gridX(), basin.gridZ()));
         type = Archetype.values()[(int) (Noise.unit(Noise.hash(worldSeed ^ 0x54595045L, basin.gridX(), basin.gridZ())) * 3)];
         style = Noise.unit(Noise.hash(worldSeed ^ 0x434C4946L, basin.gridX(), basin.gridZ())) < .5 ? CliffStyle.STONE : CliffStyle.TERRACOTTA;
@@ -966,7 +970,7 @@ public final class BasinLayout {
             for (int r = 0; r < 3; r++) {
                 int bx = alongX ? x + a : x + r, bz = alongX ? z + r : z + a;
                 double px = bx + .5, pz = bz + .5;
-                if (walkDistance(px, pz) < 4 || onRamp(px, pz, 6)) return Integer.MIN_VALUE;
+                if (walkDistance(px, pz) < 4 || onRamp(px, pz, 6) || nearVillage(px, pz, 4)) return Integer.MIN_VALUE;
                 shape(px, pz, s);
                 if (s.u < band(px, pz, s.hw) + 6) return Integer.MIN_VALUE;
                 Terrain.plan(this, bx, bz, 70, 63, col);
@@ -998,7 +1002,7 @@ public final class BasinLayout {
             shape(x, z, s);
             if (s.u < band(x, z, s.hw) + 12) return false;
             if (waterEdge(x, z, null) < 6 + clearance || walkDistance(x, z) < clearance + 3) return false;
-            if (waterfallDistance(x, z) < 40 || onRamp(x, z, 8)) return false;
+            if (waterfallDistance(x, z) < 40 || onRamp(x, z, 8) || nearVillage(x, z, 4)) return false;
             if (Math.hypot(x - treeX, z - treeZ) < TreeShape.TRUNK_R + 90) return false;
             double floor = floorY(x, z);
             if (ringWall(x, z, floor) != Double.NEGATIVE_INFINITY) return false;
@@ -1177,7 +1181,7 @@ public final class BasinLayout {
             if (walkDistance(x, z) < 3 || waterEdge(x, z, null) < 3 || onRamp(x, z, 4) || waterfallDistance(x, z) < 20) return Integer.MIN_VALUE;
             double floor = floorY(x, z);
             if (fan(x, z, 63 + 27, floor) > floor + .5 || ringWall(x, z, floor) != Double.NEGATIVE_INFINITY) return Integer.MIN_VALUE;
-            if (nearLog(x, z, 2)) return Integer.MIN_VALUE;
+            if (nearLog(x, z, 2) || nearVillage(x, z, 2)) return Integer.MIN_VALUE;
             Terrain.plan(this, (int) Math.floor(x), (int) Math.floor(z), 70, 63, col);
             if (col.kind != Terrain.Kind.FLOOR || col.water != Terrain.NONE || col.path) return Integer.MIN_VALUE;
             lo = Math.min(lo, col.y);
@@ -1190,6 +1194,24 @@ public final class BasinLayout {
     boolean nearBoulder(double x, double z, double margin) {
         for (Boulder b : boulders()) if (Math.hypot(x - b.x() - .5, z - b.z() - .5) < b.r() + margin) return true;
         return false;
+    }
+
+    /** The basin's village site, or null. Searched once, only in the basins the seed rolled. */
+    public VillageSite village() {
+        if (!villageRoll) return null;
+        if (!villageSearched) synchronized (this) {
+            if (!villageSearched) {
+                village = VillageSite.search(this);
+                villageSearched = true;
+            }
+        }
+        return village;
+    }
+
+    /** Whether (x,z) is on the village pad or blend ring, or within margin blocks of them. */
+    boolean nearVillage(double x, double z, double margin) {
+        VillageSite v = village();
+        return v != null && v.covers(x, z, margin);
     }
 
     private boolean nearLog(double x, double z, double margin) {

@@ -93,6 +93,8 @@ final class Terrain {
             double dt = Math.hypot(cx - layout.treeX, cz - layout.treeZ), flat = TreeShape.TRUNK_R + 45;
             if (kind == Kind.FLOOR && dt < flat + 40)
                 y = layout.treeBaseY + (y - layout.treeBaseY) * Noise.smooth((dt - flat) / 40);
+            VillageSite village = layout.village();
+            if (village != null && kind == Kind.FLOOR) y = village.level(cx, cz, y);
 
             double wall = layout.ringWall(cx, cz, floor);
             if (wall > y + .5) { y = wall; kind = Kind.BAND; }
