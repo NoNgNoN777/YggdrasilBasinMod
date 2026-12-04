@@ -6,17 +6,18 @@ usage: python gen_data.py <path to 1.21.1.jar> <repo root>
 import gzip, io, json, os, shutil, struct, sys, zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import nbt, templates
+import nbt, rewards, templates
 
 JAR, REPO = sys.argv[1], sys.argv[2]
 DATA = os.path.join(REPO, 'src', 'main', 'resources', 'data', 'yggdrasil')
 Z = zipfile.ZipFile(JAR)
 
-# Pool elements: (template, weight). Vanilla houses are named without a namespace.
+# Pool elements: (template, weight). Vanilla houses are named without a namespace. Plains small house 5 is left out:
+# it spawns two villagers for its one bed and asks the decor pool for lamps.
 CIVIC = {'trade_hall': [('own:trade_hall', 1)], 'market': [('own:market', 1)], 'warehouse': [('own:warehouse', 1)],
-         'special': [('own:commons', 1)]}
+         'special': [('own:manor', 1), ('own:archive', 1)]}
 DWELLINGS = [('own:cottage_small', 4), ('own:cottage_family', 4), ('own:cottage_tall', 4)] + \
-            [('plains_small_house_%d' % i, 1) for i in range(1, 9)] + [('plains_big_house_1', 1)]
+            [('plains_small_house_%d' % i, 1) for i in (1, 2, 3, 4, 6, 7, 8)] + [('plains_big_house_1', 1)]
 # The mixed lot: another home, a farm or a vanilla workshop.
 MIXED = [('own:cottage_small', 3), ('own:cottage_family', 3), ('plains_small_farm_1', 6),
          ('plains_cartographer_1', 2), ('plains_temple_3', 2), ('plains_masons_house_1', 2)]
@@ -175,10 +176,18 @@ for name, choices in CIVIC.items():
 pool('dwellings', [{'weight': w, 'element': element(t, 'dwelling')} for t, w in DWELLINGS])
 pool('mixed', [{'weight': w, 'element': element(t, 'mixed')} for t, w in MIXED])
 
-# The one vanilla pool the borrowed houses still ask for besides villagers: their garden lamps become ours.
-structure_file('garden_lamp', templates.OWN['garden_lamp']().tree())
-pool('decor', [{'weight': 1, 'element': {'element_type': 'minecraft:single_pool_element', 'location': 'yggdrasil:rootbank/garden_lamp',
-                                         'processors': {'processors': []}, 'projection': 'rigid'}}])
+# Rewards: loot tables and the text of the banner and books.
+for name, pools in rewards.tables().items():
+    write('loot_table/chests/rootbank/%s.json' % name, {'type': 'minecraft:chest', 'pools': pools,
+                                                       'random_sequence': rewards.NAME + name})
+for index, code in enumerate(('en_us', 'th_th')):
+    path = os.path.join(REPO, 'src', 'main', 'resources', 'assets', 'yggdrasil', 'lang', code + '.json')
+    with io.open(path, encoding='utf-8') as f:
+        entries = json.load(f)
+    entries.update(rewards.lang(index))
+    with io.open(path, 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(entries, f, ensure_ascii=False, indent=2)
+        f.write('\n')
 
 for name, body in sorted(LISTS.items()):
     write('worldgen/processor_list/rootbank/%s.json' % name, body)
@@ -186,8 +195,7 @@ for name, body in sorted(LISTS.items()):
 write('worldgen/structure/rootbank_village.json', {
     'type': 'minecraft:jigsaw', 'biomes': '#yggdrasil:has_structure/rootbank_village',
     'max_distance_from_center': 64, 'project_start_to_heightmap': 'WORLD_SURFACE_WG', 'size': 6,
-    'pool_aliases': [{'type': 'minecraft:direct', 'alias': 'minecraft:village/plains/decor', 'target': 'yggdrasil:rootbank/decor'}],
     'spawn_overrides': {}, 'start_height': {'absolute': 0}, 'start_jigsaw_name': 'yggdrasil:center',
     'start_pool': 'yggdrasil:rootbank/town_centers', 'step': 'surface_structures', 'terrain_adaptation': 'none',
     'use_expansion_hack': False})
-print('templates', len(own) + 6, 'processor lists', sorted(LISTS), 'reach', templates.pad_reach())
+print('loot tables', len(rewards.tables()), 'templates', len(own) + 5, 'processor lists', sorted(LISTS), 'reach', templates.pad_reach())

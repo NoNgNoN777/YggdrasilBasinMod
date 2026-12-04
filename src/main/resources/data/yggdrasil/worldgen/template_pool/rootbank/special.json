@@ -4,7 +4,16 @@
       "weight": 1,
       "element": {
         "element_type": "minecraft:single_pool_element",
-        "location": "yggdrasil:rootbank/commons",
+        "location": "yggdrasil:rootbank/manor",
+        "processors": "yggdrasil:rootbank/mossify_20_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "yggdrasil:rootbank/archive",
         "processors": "yggdrasil:rootbank/mossify_20_percent",
         "projection": "rigid"
       }

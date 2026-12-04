@@ -67,15 +67,6 @@
       "weight": 1,
       "element": {
         "element_type": "minecraft:legacy_single_pool_element",
-        "location": "minecraft:village/plains/houses/plains_small_house_5",
-        "processors": "yggdrasil:rootbank/mossify_10_percent",
-        "projection": "rigid"
-      }
-    },
-    {
-      "weight": 1,
-      "element": {
-        "element_type": "minecraft:legacy_single_pool_element",
         "location": "minecraft:village/plains/houses/plains_small_house_6",
         "processors": "yggdrasil:rootbank/mossify_10_percent",
         "projection": "rigid"
