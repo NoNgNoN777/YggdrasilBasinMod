@@ -125,7 +125,8 @@ final class Terrain {
                 }
             }
             if (layout.walkDistance(cx, cz) < 1.7) {
-                boolean still = pool[0] == BasinLayout.LAKE || pool[0] == BasinLayout.SINK;
+                // A walkway that runs under a giant fall's curtain crosses its plunge pools as a boardwalk too.
+                boolean still = pool[0] == BasinLayout.LAKE || pool[0] == BasinLayout.SINK || pool[0] != null && layout.seaPools.contains(pool[0]);
                 if (layout.center == BasinLayout.Center.GORGE && dry - y > 3) {
                     c.deck = (int) Math.round(dry);   // plank bridge across the gorge at meadow height
                 } else if (kind == Kind.WATER && still) {
@@ -153,6 +154,14 @@ final class Terrain {
             c.deck = NONE;
             c.path = false;
             kind = Kind.WATER;
+        }
+        // Rocks on the lip of a giant sea fall stand a little above the sea and part the curtain.
+        if (u < 2 && layout.seaRock(cx, cz)) {
+            y = sea + (Noise.hash(layout.seed + 218, x, z) & 1);
+            c.water = NONE;
+            c.deck = NONE;
+            c.path = c.pool = false;
+            kind = Kind.BAND;
         }
         c.y = (int) Math.round(y);
         c.kind = kind;
@@ -182,7 +191,9 @@ final class Terrain {
             if (Math.abs(x - f.x()) > f.half() + 5 || Math.abs(z - f.z()) > f.half() + 5) continue;
             if (source(layout, f, x, z)) return 1;
             double fx = f.x() + f.nx() * 1.4, fz = f.z() + f.nz() * 1.4;
-            if (Math.hypot(x + .5 - fx, z + .5 - fz) > f.half() + .6 || layout.inside(x + .5, z + .5) < 2) continue;
+            // A giant fall's curtain reaches one column past its source disc, so its two ends pour too.
+            double reach = f.half() + (f.sea() && f.half() >= 20 ? 1.5 : .6);
+            if (Math.hypot(x + .5 - fx, z + .5 - fz) > reach || layout.inside(x + .5, z + .5) < 2) continue;
             if (source(layout, f, x + 1, z) || source(layout, f, x - 1, z) || source(layout, f, x, z + 1) || source(layout, f, x, z - 1)) return 2;
         }
         return 0;
@@ -190,7 +201,7 @@ final class Terrain {
 
     private static boolean source(BasinLayout layout, BasinLayout.Fall f, int x, int z) {
         double fx = f.x() + f.nx() * 1.4, fz = f.z() + f.nz() * 1.4;
-        if (Math.hypot(x + .5 - fx, z + .5 - fz) > f.half()) return false;
+        if (Math.hypot(x + .5 - fx, z + .5 - fz) > f.half() || f.sea() && layout.seaRock(x + .5, z + .5)) return false;
         double u = layout.inside(x + .5, z + .5);
         if (u < .4 || u >= 2) return false;
         return layout.inside(x + 1.5, z + .5) >= 2 || layout.inside(x - .5, z + .5) >= 2

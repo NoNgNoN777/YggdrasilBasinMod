@@ -153,6 +153,13 @@ public final class BasinLayout {
     /** Sea waterfall, or null: the channel runs from the fall point at the rim outward along (-nx,-nz) for seaLen blocks. */
     Fall seaFall;
     double seaLen;
+    /** Half widths tried for a giant sea fall, widest first, and how far its lip may curve off the fall point. */
+    private static final double[] WIDE_HALVES = {48, 40, 32, 24, 20};
+    static final double LIP_CURVE = 30;
+    /** Rocks standing on the lip of a giant fall as {offset along the lip, half width}; empty for ordinary falls. */
+    final List<double[]> seaRocks = new ArrayList<>();
+    /** Plunge pools along a giant fall's curtain, added once the creeks have taken their start pools. */
+    final List<Pool> seaPools = new ArrayList<>();
     final double regionX0, regionZ0;
 
     private BasinLayout(long worldSeed, Basin basin) {
@@ -195,6 +202,7 @@ public final class BasinLayout {
         // Fans first, so the creeks know where the walkable slopes are and route round them.
         placeRamps(inside, r);
         for (int i = 0; i < falls.size(); i++) creek(gridPath(pools.get(i).center(), pond, 3), r, i == 0, rr(r, 13, 18));
+        pools.addAll(seaPools);
         if (style == CliffStyle.STONE) {
             palette = new String[] {"birch", "super_birch_bees_0002", "oak", "fancy_oak"};
             paletteWeight = new double[] {.28, .14, .32, .26};
@@ -776,14 +784,41 @@ public final class BasinLayout {
         if (f == null) return Double.POSITIVE_INFINITY;
         double dx = x - f.x(), dz = z - f.z();
         double along = -(dx * f.nx() + dz * f.nz());   // positive outward
-        if (along < -3 || along > seaLen) return Double.POSITIVE_INFINITY;
+        boolean wide = wideSeaFall();
+        if (along < (wide ? -LIP_CURVE - 2 : -3) || along > seaLen) return Double.POSITIVE_INFINITY;
         double side = Math.abs(dx * -f.nz() + dz * f.nx());
         double out = Noise.clamp(along / 10, 0, 1);
-        double widen = 1 + .35 * Noise.clamp(along / seaLen, 0, 1) + .12 * out * Noise.fbm(seed + 215, x, z, 40, 1);
+        double widen = 1 + (wide ? .1 : .35) * Noise.clamp(along / seaLen, 0, 1) + (wide ? .04 : .12) * out * Noise.fbm(seed + 215, x, z, 40, 1);
         // At the lip the notch is a little narrower than the falling sheet, so all of it pours over the sheet.
         if (side > f.half() * 1.6 + 4) return side;
         double u = inside(x, z);
+        // A giant fall's lip curves: near the rim only the stretch under the curtain is opened, so no water stands
+        // behind a face nothing pours over.
+        if (wide && u > -3 && Math.hypot(x - f.x() - f.nx() * 1.4, z - f.z() - f.nz() * 1.4) > f.half()) return Double.POSITIVE_INFINITY;
         return side / widen + 1.6 * (1 - Noise.clamp(-u / 6, 0, 1));
+    }
+
+    boolean wideSeaFall() {
+        return seaFall != null && seaFall.half() >= WIDE_HALVES[WIDE_HALVES.length - 1];
+    }
+
+    /** Width of the sea waterfall's lip in blocks, 0 without one. For the QA tools. */
+    public int seaWidth() {
+        return (int) Math.round(2 * seaHalf());
+    }
+
+    /** Whether (x,z), on the rim lip of a giant fall, is one of the rocks that part its curtain. */
+    boolean seaRock(double x, double z) {
+        if (seaRocks.isEmpty()) return false;
+        Fall f = seaFall;
+        double dx = x - f.x(), dz = z - f.z(), lat = dx * -f.nz() + dz * f.nx(), along = -(dx * f.nx() + dz * f.nz());
+        if (Math.abs(along) > LIP_CURVE + 6) return false;
+        for (double[] rock : seaRocks)
+            if (Math.abs(lat - rock[0]) < rock[1]) {
+                double u = inside(x, z);
+                return u > -4 - Noise.fbm(seed + 217, x, z, 6, 1) && u < 2;
+            }
+        return false;
     }
 
     double seaHalf() {
@@ -824,10 +859,8 @@ public final class BasinLayout {
             if (score < bestScore) { bestScore = score; best = q; }
         }
         if (best < 0) return;
-        P c = cellCenter(best), in = inland(c);
-        P out = c.dist(in) > 1 ? c.sub(in).unit() : gradient(c).mul(-1);
-        P w = edge(in, out);
-        P nrm = inward(w.sub(out.mul(4)));
+        P[] site = fallPoint(best);
+        P w = site[0], nrm = site[1];
         // Outward to the first sea column, then on past it so the channel opens into open water.
         double len = -1, first = -1;
         for (double s = 8; s <= 150; s += 4) {
@@ -845,11 +878,107 @@ public final class BasinLayout {
         }
         P end = w.sub(nrm.mul(len));
         if (regionEdge(end.x, end.z) < REGION_PAD + 30 || Math.hypot(end.x - basin.x(), end.z - basin.z()) > MAX_EXTENT - 40) return;
+        if (placeWideFall(inside, bio, best)) return;
         double half = 7 + Noise.unit(Noise.hash(seed + 213, best, 1)) * 4;
         seaFall = new Fall(w.x, w.z, nrm.x, nrm.z, half, true);
         seaLen = len;
         falls.add(seaFall);
         pools.add(new Pool(w.x + nrm.x * (half + 7), w.z + nrm.z * (half + 7), half + 7, 4));
+    }
+
+    /** The point on the outline nearest edge cell q and the unit normal there pointing into the basin. */
+    private P[] fallPoint(int q) {
+        P c = cellCenter(q), in = inland(c);
+        P out = c.dist(in) > 1 ? c.sub(in).unit() : gradient(c).mul(-1);
+        P w = edge(in, out);
+        return new P[] {w, inward(w.sub(out.mul(4)))};
+    }
+
+    /**
+     * A giant sea fall where open sea reaches a long stretch of rim: at the ordinary fall's spot or at up to two other
+     * coast spots, as wide as the coast allows. Only basins that already have an ordinary sea fall are upgraded.
+     */
+    private boolean placeWideFall(boolean[] inside, Biomes bio, int first) {
+        P tree = tree2();
+        List<double[]> ranked = new ArrayList<>();
+        for (int q : edgeCells(inside)) {
+            if (seaD[q] > 64 || cellCenter(q).dist(tree) < 450) continue;
+            ranked.add(new double[] {q == first ? -1 : seaD[q] + Noise.unit(Noise.hash(seed + 211, q, 0)) * 40, q});
+        }
+        ranked.sort(Comparator.comparingDouble(e -> e[0]));
+        List<P[]> spots = new ArrayList<>();
+        for (double[] e : ranked) {
+            P[] spot = fallPoint((int) e[1]);
+            if (spots.stream().anyMatch(o -> o[0].dist(spot[0]) < 120)) continue;
+            spots.add(spot);
+            if (spots.size() == 3) break;
+        }
+        for (double half : WIDE_HALVES)
+            for (P[] spot : spots) {
+                P w = spot[0], n = spot[1], t = new P(-n.z, n.x);
+                double len = wideLength(bio, w, n, half);
+                if (len < 0) continue;
+                seaFall = new Fall(w.x, w.z, n.x, n.z, half, true);
+                seaLen = len;
+                falls.add(seaFall);
+                pools.add(new Pool(w.x + n.x * 12, w.z + n.z * 12, 16, 4));
+                for (double s = -half + 6; s <= half - 6; s += 8) {
+                    double a = lip(w, n, s);
+                    if (!Double.isNaN(a)) seaPools.add(new Pool(w.x + t.x * s - n.x * (a - 9), w.z + t.z * s - n.z * (a - 9), 13, 4));
+                }
+                long h = Noise.hash(seed + 219, (int) w.x, (int) w.z);
+                int rocks = 1 + (int) (h & 1);
+                for (int k = 0; k < rocks; k++) {
+                    double at = (rocks == 1 ? (Noise.unit(h >>> 1) - .5) * .6 : (k == 0 ? -1 : 1) * (.25 + .25 * Noise.unit(Noise.hash(h, k, 0)))) * half;
+                    seaRocks.add(new double[] {at, 2 + 2 * Noise.unit(Noise.hash(h, k, 1))});
+                }
+                return true;
+            }
+        return false;
+    }
+
+    /** How far outward of w (negative: inland) the outline runs at offset s along the lip, or NaN past LIP_CURVE. */
+    private double lip(P w, P n, double s) {
+        P t = new P(-n.z, n.x), base = w.add(t.mul(s));
+        if (inside(base.x + n.x * LIP_CURVE, base.z + n.z * LIP_CURVE) <= 0) return Double.NaN;
+        for (double a = LIP_CURVE; a >= -LIP_CURVE; a -= 2)
+            if (inside(base.x + n.x * a, base.z + n.z * a) > 0) continue;
+            else return -a;
+        return Double.NaN;
+    }
+
+    /**
+     * Channel length for a fall of the given half width at w, or -1: every line across the whole mouth must leave the
+     * rim within LIP_CURVE of the fall point, meet open sea within 150 blocks, never come back into the basin, and stay
+     * in sea from there to the common end of the channel.
+     */
+    private double wideLength(Biomes bio, P w, P n, double half) {
+        P t = new P(-n.z, n.x);
+        double reach = half * 1.12 + 4, len = outerBand + 16;
+        List<double[]> lines = new ArrayList<>();
+        for (double s = -reach; ; s = Math.min(reach, s + 4)) {
+            double a = lip(w, n, s);
+            if (Double.isNaN(a)) return -1;
+            double first = Double.NaN;
+            for (double d = Math.max(8, a + 8); d <= a + 150; d += 4) {
+                P p = w.add(t.mul(s)).sub(n.mul(d));
+                if (inside(p.x, p.z) > -4) return -1;
+                if (bio.water((int) p.x, (int) p.z) == 2) { first = d; break; }
+            }
+            if (Double.isNaN(first)) return -1;
+            lines.add(new double[] {s, first});
+            len = Math.max(len, first + 18);
+            if (s >= reach) break;
+        }
+        for (double[] line : lines) {
+            for (double d = line[1]; d <= len; d += 4) {
+                P p = w.add(t.mul(line[0])).sub(n.mul(d));
+                if (bio.water((int) p.x, (int) p.z) != 2 || inside(p.x, p.z) > -4) return -1;
+            }
+            P end = w.add(t.mul(line[0])).sub(n.mul(len));
+            if (regionEdge(end.x, end.z) < REGION_PAD + 30 || Math.hypot(end.x - basin.x(), end.z - basin.z()) > MAX_EXTENT - 40) return -1;
+        }
+        return len;
     }
 
     // ---------------------------------------------------------------- fallen logs
