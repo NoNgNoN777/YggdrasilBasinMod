@@ -175,7 +175,7 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
  <label style="display:grid;gap:4px;font-size:15px">Seed<input id="finder-seed" value="12345" style="font:16px inherit;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:16em"></label>
  <label style="display:grid;gap:4px;font-size:15px">รัศมีค้นหา<select id="finder-range" style="font:16px inherit;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><option value="1">9 แอ่ง (รอบละ 12,288)</option><option value="2" selected>25 แอ่ง</option><option value="3">49 แอ่ง</option></select></label>
  <button class="btn" type="submit" style="margin:0">คำนวณ</button></form>
-<p id="finder-note" class="cap"></p>
+<p class="cap">หมู่บ้าน Rootbank สำหรับโลกปกติ 0.6.3 ที่เปิด Generate Structures · พิกัดคือจุดยืนบนลานหมู่บ้าน · ถ้าขึ้น “รอตรวจทำเล” ให้ใช้ <code>/yggdrasil locate</code> เมื่ออยู่ในแอ่งนั้น</p><p id="finder-note" class="cap"></p>
 <section id="local-map" class="vs" hidden>
  <h3 id="local-map-title"></h3>
  <p id="local-map-location"></p>
@@ -193,7 +193,7 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
  <div id="local-map-legend" style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.85em"></div>
 </section>
 <div class="scroll" style="background:var(--card)"><table class="stack" style="border-collapse:collapse;width:100%;font-size:15px">
-<thead><tr style="text-align:left;border-bottom:2px solid var(--line)"><th style="padding:8px">ระยะจาก 0, 0</th><th>ศูนย์กลาง X, Z</th><th>ทรงขอบ</th><th>ใจกลาง</th><th>ผา</th><th>ทุ่งและทรงต้นไม้</th><th>ไบโอมรอบข้าง</th></tr></thead>
+<thead><tr style="text-align:left;border-bottom:2px solid var(--line)"><th style="padding:8px">ระยะจาก 0, 0</th><th>ศูนย์กลาง X, Z</th><th>ทรงขอบ</th><th>ใจกลาง</th><th>ผา</th><th>ทุ่งและทรงต้นไม้</th><th>หมู่บ้าน Rootbank</th><th>ไบโอมรอบข้าง</th></tr></thead>
 <tbody id="finder-rows"></tbody></table></div>
 <p class="cap">ทรง ก3 ปะติดตามไบโอม ใช้ไบโอมตรงกลางกับไบโอม 2 แบบที่ติดกันมากที่สุดเป็นขอบ ดูใน Chunkbase จะเห็นว่าขอบจะไปทางไหน ถ้าลิงก์ไม่พาไปพิกัดที่ถูก ให้พิมพ์ X และ Z ในช่องค้นหาของ Chunkbase เอง</p>
 </div></section>
@@ -591,6 +591,14 @@ JRandom.prototype.nextDouble = function () { return (this.next(26) * 134217728 +
 const SITE = 6144, CELL = SITE * 2, MARGIN = 1600;
 const TYPES = ['LOBED', 'WINDING', 'PATCH'];
 const CENTERS = {LOBED: ['MEADOW', 'LAKE', 'TERRACE', 'CENOTE', 'HORSESHOE'], PATCH: ['MEADOW', 'LAKE', 'TERRACE', 'CENOTE', 'HORSESHOE'], WINDING: ['MEADOW', 'LAKE', 'TERRACE', 'GORGE']};
+// Valid structure starts from VillageDataCheck, standard Overworld 0.6.3, region radius 3.
+const rootbankSites = {
+  "12345": {"-1,1":[-7584,6,16480],"1,-1":[15344,6,-9792],"1,-2":[16464,7,-15184],"1,2":[21840,24,33840],"-3,1":[-26992,7,21440],"-2,-3":[-20192,6,-29200],"0,-3":[1920,9,-28320],"2,3":[27504,8,46624],"3,1":[45776,6,16224],"3,2":[40704,7,28352]},
+  "42": {"0,0":[3664,8,8080],"-1,-2":[-9536,8,-22928],"0,-2":[8608,6,-14720],"2,0":[33136,8,9328],"2,1":[33824,7,13648],"-3,2":[-32272,24,28272],"-3,3":[-27056,7,47424],"3,3":[39616,8,46960]},
+  "9876": {"-2,2":[-22896,9,33792],"-3,1":[-33936,24,21296],"2,-3":[27520,7,-29408],"3,-2":[47248,6,-22624],"3,3":[46400,7,47216]},
+  "-5825282336330512579": {"-1,-1":[-3792,7,-2736],"-2,-2":[-22032,7,-14528],"-2,1":[-14176,6,21584],"-1,-2":[-10384,9,-15872],"-3,0":[-32960,8,8400],"-3,1":[-34000,26,17184],"1,-3":[21696,8,-35328],"1,3":[14848,7,45728],"3,-2":[41712,6,-16272],"3,2":[45936,9,34720]},
+  "-1233254303853467882": {"0,0":[9456,8,1536],"-1,1":[-1840,6,20896],"0,-2":[8592,7,-14704],"2,-1":[32928,6,-8320],"-3,-2":[-27824,8,-22784],"-2,-3":[-17072,6,-33968],"-2,3":[-20784,7,38096],"0,3":[2016,8,47360],"3,-3":[40160,7,-29616]}
+};
 function basinCell(seed, regionX, regionZ) {
   const pick = Number(yHash(BigInt(seed) ^ 0x52415245n, regionX, regionZ) & 3n);
   const gx = 2 * regionX + (pick & 1), gz = 2 * regionZ + (pick >> 1);
@@ -606,7 +614,13 @@ function basinCell(seed, regionX, regionZ) {
   const form = Number((s64(yHash(treeSeed, gx, gz)) % 3n + 3n) % 3n);
   // 0.4.0: one basin in four may open a sea waterfall; it only appears when the rim really comes near the sea.
   const seaRoll = yUnit(yHash(seed ^ 0x5345414641n, gx, gz)) < .25;
-  return {gx, gz, x, z, type, center, style, grove:open?'ทุ่งเปิด':'ทุ่งมีแนวไม้', crown:['พุ่มซ้อนชั้น','พุ่มแผ่ข้าง','ยอดแยกสองฝั่ง'][form], sea:seaRoll?'ผ่านการสุ่ม · ต้องตรวจแนวชายฝั่งก่อนเกิดน้ำตก':''};
+  const sites = rootbankSites[String(seed)];
+  const verified = sites && Math.max(Math.abs(regionX), Math.abs(regionZ)) <= 3;
+  const site = verified && sites[[regionX, regionZ]];
+  const rolled = yUnit(yHash(seed ^ 0x56494C4Cn, gx, gz)) < .25;
+  const village = site ? 'มีหมู่บ้าน · X ' + site[0] + ' Y ' + site[1] + ' Z ' + site[2]
+    : verified || !rolled ? 'ไม่มีหมู่บ้าน' : 'ผ่านการสุ่ม · รอตรวจทำเล';
+  return {gx, gz, x, z, type, center, style, village, grove:open?'ทุ่งเปิด':'ทุ่งมีแนวไม้', crown:['พุ่มซ้อนชั้น','พุ่มแผ่ข้าง','ยอดแยกสองฝั่ง'][form], sea:seaRoll?'ผ่านการสุ่ม · ต้องตรวจแนวชายฝั่งก่อนเกิดน้ำตก':''};
 }
 
 const TN={LOBED:'ก1 แฉกยื่น',WINDING:'ก2 ร่องคดเคี้ยว',PATCH:'ก3 ปะติดตามไบโอม'},CN={MEADOW:'ทุ่งธรรมดา',LAKE:'เกาะกลางบึง',TERRACE:'อัฒจันทร์ขั้นนา',CENOTE:'หลุมยุบ',HORSESHOE:'ม่านน้ำตกเกือกม้า',GORGE:'ร่องสะพานราก'},SN={STONE:'ผาหินเทา',TERRACOTTA:'ผาแดง'};
@@ -619,10 +633,10 @@ function find(){const raw=document.getElementById('finder-seed').value,seed=toSe
  if(!raw.trim()){found=[];document.getElementById('finder-note').textContent='กรอก seed ของโลกก่อนค้นหา';document.getElementById('finder-rows').replaceChildren();return}
  for(let gx=-r;gx<=r;gx++)for(let gz=-r;gz<=r;gz++)out.push(basinCell(seed,gx,gz));
  out.forEach(b=>b.d=Math.hypot(b.x,b.z));out.sort((a,b)=>a.d-b.d);
- found=out.map(b=>({...b,seed:String(seed),label:[TN[b.type],CN[b.center],SN[b.style],b.grove,b.crown,b.sea].filter(Boolean).join(' · ')}));
+ found=out.map(b=>({...b,seed:String(seed),label:[TN[b.type],CN[b.center],SN[b.style],b.grove,b.crown,b.sea,b.village].filter(Boolean).join(' · ')}));
  document.getElementById('finder-note').textContent=`Seed ${seed} · ${out.length} แอ่ง เรียงตามระยะจากพิกัด 0, 0`;
  document.getElementById('finder-rows').innerHTML=out.map((b,i)=>{const url=`https://www.chunkbase.com/apps/seed-map#seed=${seed}&platform=java_1_21&dimension=overworld&x=${b.x}&z=${b.z}&zoom=0.25`;
-  return `<tr style="border-bottom:1px solid var(--line)"><td data-l="ระยะจาก 0, 0" style="padding:8px;white-space:nowrap">${Math.round(b.d).toLocaleString()} บล็อก</td><td data-l="ศูนย์กลาง" style="white-space:nowrap">${b.x}, ${b.z}</td><td data-l="ทรงขอบ">${TN[b.type]}</td><td data-l="ใจกลาง">${CN[b.center]}</td><td data-l="ผา">${SN[b.style]}</td><td data-l="ทุ่งและทรงต้นไม้">${b.grove} · ${b.crown}${b.sea?`<br><small>${b.sea}</small>`:''}</td><td data-l="ไบโอม"><button type="button" class="btn" data-map="${i}">ดูแผนที่</button> <a href="${url}" target="_blank" rel="noopener">เปิด Chunkbase</a></td></tr>`}).join('');
+  return `<tr style="border-bottom:1px solid var(--line)"><td data-l="ระยะจาก 0, 0" style="padding:8px;white-space:nowrap">${Math.round(b.d).toLocaleString()} บล็อก</td><td data-l="ศูนย์กลาง" style="white-space:nowrap">${b.x}, ${b.z}</td><td data-l="ทรงขอบ">${TN[b.type]}</td><td data-l="ใจกลาง">${CN[b.center]}</td><td data-l="ผา">${SN[b.style]}</td><td data-l="ทุ่งและทรงต้นไม้">${b.grove} · ${b.crown}${b.sea?`<br><small>${b.sea}</small>`:''}</td><td data-l="หมู่บ้าน Rootbank">${b.village}</td><td data-l="ไบโอม"><button type="button" class="btn" data-map="${i}">ดูแผนที่</button> <a href="${url}" target="_blank" rel="noopener">เปิด Chunkbase</a></td></tr>`}).join('');
  window.basinSeedMap.open(found[0], false);}
 document.getElementById('finder-rows').addEventListener('click',event=>{const button=event.target.closest('button[data-map]');if(button)window.basinSeedMap.open(found[Number(button.dataset.map)])});
 document.getElementById('finder-form').addEventListener('submit',e=>{e.preventDefault();find()});
