@@ -21,6 +21,15 @@ LIMITS = {'civic': (6, 6, 14), 'dwelling': (5, 5, 12), 'mixed': (5, 5, 12)}
 LAMPS = [(1, 'a'), (21, 'b'), (34, 'a')]          # arm columns that carry a root lamp
 
 
+# The guild banner: a green field, a trunk spreading into roots under a pale canopy, and the river across its foot.
+BANNER_COLOUR = 'green'
+BANNER = [{'pattern': 'minecraft:half_horizontal', 'color': 'lime'},
+          {'pattern': 'minecraft:stripe_center', 'color': 'brown'},
+          {'pattern': 'minecraft:triangle_bottom', 'color': 'brown'},
+          {'pattern': 'minecraft:triangles_bottom', 'color': 'blue'}]
+LOOT = 'yggdrasil:chests/rootbank/'
+
+
 class Build:
     """A structure being assembled: positions without a block are left as the world made them."""
 
@@ -78,6 +87,14 @@ class Build:
             self.set(x, y, z, name, facing=facing, open='false', nbt=nbt)
         else:
             self.set(x, y, z, name, facing=facing, type='single', waterlogged='false', nbt=nbt)
+
+    def banner(self, x, y, z, facing=None, rotation=0):
+        """The Rootbank guild banner: on a wall when facing is given, else standing."""
+        nbt = {'id': 'minecraft:banner', 'patterns': [dict(p) for p in BANNER]}
+        if facing:
+            self.set(x, y, z, BANNER_COLOUR + '_wall_banner', facing=facing, nbt=nbt)
+        else:
+            self.set(x, y, z, BANNER_COLOUR + '_banner', rotation=rotation, nbt=nbt)
 
     def lamp_post(self, x, y, z):
         for k in range(3):
@@ -199,6 +216,9 @@ def plaza():
     b.set(mid, 2, mid, 'bell', attachment='floor', facing='north', powered='false', nbt={'id': 'minecraft:bell'})
     for x, z in ((1, 1), (1, PLAZA - 2), (PLAZA - 2, 1), (PLAZA - 2, PLAZA - 2)):
         b.lamp_post(x, 1, z)
+    for x, z, turn in ((4, 1, 0), (8, PLAZA - 2, 8)):         # two guild banners on poles
+        b.fill(x, 1, z, x, 2, z, 'dark_oak_fence')
+        b.banner(x, 3, z, rotation=turn)
     b.jigsaw(3, 0, 3, 'up_north', 'minecraft:bottom', 'minecraft:bottom', 'minecraft:village/common/iron_golem', 'minecraft:cobblestone')
     b.jigsaw(9, 0, 3, 'up_north', 'minecraft:bottom', 'minecraft:bottom', 'minecraft:village/common/cats', 'minecraft:cobblestone')
     b.jigsaw(3, 0, 9, 'up_north', 'minecraft:bottom', 'minecraft:bottom', 'minecraft:village/common/cats', 'minecraft:cobblestone')
@@ -222,17 +242,6 @@ def arm(civic_pool):
         z = 0 if side == 'a' else 2
         b.set(x, 0, z, 'mossy_cobblestone')
         b.lamp_post(x, 1, z)
-    return b
-
-
-def garden_lamp():
-    """The Rootbank lamp vanilla houses put in their gardens instead of the Plains one."""
-    b = Build(1, 5, 1)
-    b.jigsaw(0, 0, 0, 'down_south', 'minecraft:bottom', 'minecraft:bottom', 'minecraft:empty', 'minecraft:mossy_cobblestone')
-    for y in (1, 2):
-        b.set(0, y, 0, 'dark_oak_fence')
-    b.set(0, 3, 0, 'shroomlight')
-    b.slab(0, 4, 0)
     return b
 
 
@@ -329,7 +338,7 @@ def cottage_tall():
 
 def trade_hall():
     """Two storeys: the market floor below, the harbourmaster's room and maps above, a steep roof."""
-    b = Build(13, 17, 13)
+    b = Build(13, 18, 13)
     front_strip(b, 6)
     b.fill(1, 0, 0, 12, 0, 12, 'mossy_cobblestone')
     b.fill(2, 0, 1, 11, 0, 11, 'dark_oak_planks')
@@ -358,16 +367,7 @@ def trade_hall():
         b.window(12, 7, z)
     b.gable(1, 12, 0, 12, 9, 'x')
     b.window(2, 11, 6)
-    # Stairs along the south wall, climbing away from the street.
-    for k in range(5):
-        x = 5 + k
-        b.stairs(x, 1 + k, 11, 'east')
-        for y in range(1, 1 + k):
-            b.set(x, y, 11, 'dark_oak_planks')
-    for x in range(6, 10):
-        b.set(x, 5, 11, 'air')
-    for x in range(5, 10):
-        b.set(x, 6, 10, 'dark_oak_fence')
+    stair_flight(b, 5, 11)
     # Market floor: a counter, goods and two work places.
     for z in (3, 4, 8):
         b.slab(7, 1, z, 'top')
@@ -386,7 +386,12 @@ def trade_hall():
     for z in (1, 2, 3):
         b.set(11, 6, z, 'bookshelf')
         b.set(11, 7, z, 'bookshelf')
-    b.container(11, 6, 6, 'chest', 'west')
+    b.container(11, 6, 6, 'chest', 'west', LOOT + 'trade_hall')
+    b.banner(11, 7, 5, 'west')
+    for z in (4, 8):
+        b.banner(0, 4, z, 'west')
+    b.set(2, 15, 6, 'dark_oak_planks')                       # a banner flies from the front of the ridge
+    b.banner(2, 16, 6, rotation=4)
     b.stairs(9, 6, 6, 'west')
     for x, z in ((4, 6), (9, 6)):
         b.set(x, 8, z, 'lantern', hanging='true', waterlogged='false')
@@ -451,6 +456,8 @@ def warehouse():
             b.container(x, 1, z, 'barrel', 'up')
             if x > 8 and z in (1, 11):
                 b.container(x, 2, z, 'barrel', 'west')
+    for z in (2, 10):
+        b.container(8, 1, z, 'barrel', 'up', LOOT + 'cargo')
     b.set(10, 1, 5, 'hay_block', axis='z')
     b.set(10, 1, 6, 'hay_block', axis='z')
     b.set(10, 2, 5, 'hay_block', axis='x')
@@ -463,48 +470,164 @@ def warehouse():
     return b
 
 
-def commons():
-    """A walled garden with benches round an old root."""
-    b = Build(12, 8, 13)
+def stair_flight(b, x0, z):
+    """Five steps climbing away from the street to the floor at y 5, with the opening and its rail."""
+    for k in range(5):
+        x = x0 + k
+        b.stairs(x, 1 + k, z, 'east')
+        for y in range(1, 1 + k):
+            b.set(x, y, z, 'dark_oak_planks')
+    for x in range(x0 + 1, x0 + 5):
+        b.set(x, 5, z, 'air')
+    for x in range(x0, x0 + 5):
+        b.set(x, 6, z - 1, 'dark_oak_fence')
+
+
+def manor():
+    """A boat merchant's house: a walled front garden, a balcony over it, stores below and bedrooms above."""
+    b = Build(13, 17, 13)
     front_strip(b, 6)
-    b.fill(1, 1, 0, 11, 7, 12, 'air')
-    for x in range(1, 12):
+    for x in range(1, 4):                                   # garden
         for z in range(13):
-            if z == 6 or (x - 6) ** 2 + (z - 6) ** 2 <= 10:
+            if z == 6:
                 b.set(x, 0, z, 'dirt_path')
             else:
                 b.set(x, 0, z, 'grass_block', snowy='false')
-    for x in range(1, 12):
-        for z in range(13):
-            if (x == 11 or z in (0, 12)) and (x + z) % 5:
-                b.set(x, 1, z, LEAVES)
-    for x, z in ((1, 0), (1, 12), (11, 0), (11, 12)):
-        b.lamp_post(x, 1, z)
-    b.fill(6, 1, 6, 6, 3, 6, 'dark_oak_log', axis='y')
-    b.set(6, 4, 6, 'shroomlight')
-    for dx in range(-2, 3):
-        for dz in range(-2, 3):
-            if abs(dx) + abs(dz) <= 3:
-                b.set(6 + dx, 5, 6 + dz, LEAVES)
-            if abs(dx) + abs(dz) <= 1:
-                b.set(6 + dx, 6, 6 + dz, LEAVES)
-    for z in (5, 6, 7):
-        b.stairs(9, 1, z, 'east')
-    for x in (5, 6, 7):
-        b.stairs(x, 1, 3, 'north')
-        b.stairs(x, 1, 9, 'south')
-    for x, z, flower in ((3, 2, 'poppy'), (3, 10, 'cornflower'), (9, 2, 'oxeye_daisy'), (9, 10, 'allium'), (2, 4, 'fern'), (2, 8, 'fern')):
-        b.set(x, 1, z, flower)
+            b.fill(x, 1, z, x, 4, z, 'air')
+    for z in range(13):
+        if z != 6:
+            b.set(1, 1, z, LEAVES)
+    for x in (2, 3):
+        for z in (0, 12):
+            b.set(x, 1, z, LEAVES)
+    for z, flower in ((2, 'poppy'), (4, 'allium'), (8, 'cornflower'), (10, 'oxeye_daisy')):
+        b.set(2, 1, z, flower)
+    b.fill(4, 0, 0, 12, 0, 12, 'mossy_cobblestone')
+    b.fill(5, 0, 1, 11, 0, 11, 'dark_oak_planks')
+    b.frame(4, 12, 0, 12, 1, 4, base='mossy_cobblestone')
+    b.frame(4, 12, 0, 12, 6, 8)
+    b.fill(4, 5, 0, 12, 5, 12, 'stripped_dark_oak_log', axis='x')
+    b.fill(5, 5, 1, 11, 5, 11, 'dark_oak_planks')
+    b.door(4, 1, 6)
+    for z in (2, 3, 9, 10):
+        for y in (2, 3):
+            b.window(4, y, z)
+        b.window(4, 7, z)
+    for x in (7, 9):
+        for z in (0, 12):
+            b.window(x, 2, z)
+            b.window(x, 7, z)
+    for z in (3, 6, 9):
+        b.window(12, 2, z)
+        b.window(12, 7, z)
+    # Balcony over the garden door.
+    b.fill(2, 5, 3, 3, 5, 9, 'dark_oak_planks')
+    for z in (3, 9):
+        b.fill(2, 1, z, 2, 4, z, 'dark_oak_fence')
+    for z in range(3, 10):
+        b.set(2, 6, z, 'dark_oak_fence')
+    for z in (3, 9):
+        b.set(3, 6, z, 'dark_oak_fence')
+    b.fill(3, 6, 4, 3, 8, 8, 'air')
+    b.door(4, 6, 6)
+    b.set(2, 7, 3, 'lantern', hanging='false', waterlogged='false')
+    b.set(2, 7, 9, 'lantern', hanging='false', waterlogged='false')
+    b.gable(4, 12, 0, 12, 9, 'x')
+    b.window(5, 11, 6)
+    stair_flight(b, 6, 11)
+    # Stores and kitchen.
+    for z in (1, 2, 3):
+        b.container(11, 1, z, 'barrel', 'up')
+    b.container(11, 2, 1, 'barrel', 'west')
+    b.set(11, 1, 6, 'smoker', facing='west', lit='false', nbt={'id': 'minecraft:smoker'})
+    b.set(11, 1, 7, 'crafting_table')
+    b.slab(8, 1, 5, 'top')
+    b.slab(8, 1, 6, 'top')
+    b.stairs(7, 1, 5, 'west')
+    for x, z in ((7, 3), (9, 7)):
+        b.set(x, 4, z, 'lantern', hanging='true', waterlogged='false')
+    # Bedrooms and the merchant's chest.
+    b.bed(10, 6, 2, 'east', 'red')
+    b.bed(10, 6, 4, 'east', 'red')
+    b.container(11, 6, 6, 'chest', 'west', LOOT + 'manor')
+    b.set(11, 6, 8, 'bookshelf')
+    b.set(11, 7, 8, 'bookshelf')
+    b.banner(11, 7, 7, 'west')
+    b.fill(5, 8, 6, 11, 8, 6, 'stripped_dark_oak_log', axis='x')
+    for x, z in ((7, 6), (10, 6)):
+        b.set(x, 7, z, 'lantern', hanging='true', waterlogged='false')
+    b.villager(6, 3)
     return b
 
 
-OWN = {'plaza': plaza, 'garden_lamp': garden_lamp,
+def archive():
+    """The archive under the roots: a root arch over the door, two floors of shelves and reading places."""
+    b = Build(12, 16, 13)
+    front_strip(b, 6)
+    b.fill(1, 0, 0, 11, 0, 12, 'mossy_cobblestone')
+    b.fill(3, 0, 1, 10, 0, 11, 'dark_oak_planks')
+    for z in (0, 1, 11, 12):
+        b.set(1, 0, z, 'grass_block', snowy='false')
+    b.fill(1, 1, 0, 1, 7, 12, 'air')
+    # The root arch: two twisting trunks that meet over the doorway.
+    for z, y0, y1 in ((3, 1, 3), (9, 1, 3), (4, 3, 5), (8, 3, 5), (5, 5, 6), (7, 5, 6), (6, 6, 6), (2, 1, 1), (10, 1, 1)):
+        b.fill(1, y0, z, 1, y1, z, 'dark_oak_log', axis='y')
+    for z, y in ((3, 4), (9, 4), (4, 6), (8, 6), (5, 7), (6, 7), (7, 7), (2, 2), (10, 2)):
+        b.set(1, y, z, LEAVES)
+    b.set(1, 5, 6, 'shroomlight')
+    b.frame(2, 11, 0, 12, 1, 4, base='mossy_cobblestone')
+    b.frame(2, 11, 0, 12, 6, 8)
+    b.fill(2, 5, 0, 11, 5, 12, 'stripped_dark_oak_log', axis='x')
+    b.fill(3, 5, 1, 10, 5, 11, 'dark_oak_planks')
+    for z in (5, 7):
+        b.fill(2, 1, z, 2, 3, z, 'stripped_dark_oak_log', axis='y')
+    b.door(2, 1, 6)
+    for z in (2, 10):
+        for y in (2, 3):
+            b.window(2, y, z)
+        b.window(2, 7, z)
+    for x in (5, 8):
+        for z in (0, 12):
+            b.window(x, 7, z)
+    b.window(2, 7, 6)
+    b.gable(2, 11, 0, 12, 9, 'x')
+    b.window(3, 11, 6)
+    stair_flight(b, 4, 11)
+    # Shelves along the back and the north wall, on both floors.
+    for z in range(1, 11):
+        for y in (1, 2, 3):
+            b.set(10, y, z, 'bookshelf')
+        for y in (6, 7):
+            if z != 6:
+                b.set(10, y, z, 'bookshelf')
+    for x in range(3, 10, 2):
+        for y in (1, 2):
+            b.set(x, y, 1, 'bookshelf')
+        b.set(x + 1 if x < 9 else x, 6, 1, 'bookshelf')
+    for z in (3, 8):
+        b.set(5, 1, z, 'lectern', facing='west', has_book='false', powered='false', nbt={'id': 'minecraft:lectern'})
+        b.slab(7, 1, z, 'top')
+        b.stairs(8, 1, z, 'east')
+    b.set(10, 6, 6, 'dark_oak_planks')
+    b.container(9, 6, 6, 'chest', 'west', LOOT + 'archive')
+    b.set(6, 6, 3, 'cartography_table')
+    b.slab(6, 6, 6, 'top')
+    b.stairs(7, 6, 6, 'east')
+    b.fill(3, 8, 6, 10, 8, 6, 'stripped_dark_oak_log', axis='x')
+    for x, z in ((4, 6), (8, 6)):
+        b.set(x, 4, z, 'lantern', hanging='true', waterlogged='false')
+        b.set(x, 7, z, 'lantern', hanging='true', waterlogged='false')
+    b.villager(4, 4)
+    return b
+
+
+OWN = {'plaza': plaza,
        'arm_hall': lambda: arm('yggdrasil:rootbank/trade_hall'),
        'arm_market': lambda: arm('yggdrasil:rootbank/market'),
        'arm_warehouse': lambda: arm('yggdrasil:rootbank/warehouse'),
        'arm_special': lambda: arm('yggdrasil:rootbank/special'),
        'cottage_small': cottage_small, 'cottage_family': cottage_family, 'cottage_tall': cottage_tall,
-       'trade_hall': trade_hall, 'market': market, 'warehouse': warehouse, 'commons': commons}
+       'trade_hall': trade_hall, 'market': market, 'warehouse': warehouse, 'manor': manor, 'archive': archive}
 
 
 def pad_reach():

@@ -1,4 +1,11 @@
 {
   "biome.yggdrasil.basin": "Yggdrasil Basin",
-  "block.yggdrasil.yggdrasil_leaves": "Yggdrasil Leaves"
+  "block.yggdrasil.yggdrasil_leaves": "Yggdrasil Leaves",
+  "item.yggdrasil.rootbank_banner": "Rootbank Boat Guild Banner",
+  "book.yggdrasil.cargo.1": "Sent across the basin this week: nine bundles of dark oak, four sacks of grain, one crate of books wrapped twice against the spray.",
+  "book.yggdrasil.cargo.2": "The far landing paid in emeralds and iron. Keep the hall chest counted: it feeds the boats when the river runs low.",
+  "book.yggdrasil.seafall.1": "East of some basins the sea itself pours over the rim. The first time I heard it I took it for a storm that never moved.",
+  "book.yggdrasil.seafall.2": "Do not row under the curtain. Moor in the plunge pool, walk the boardwalk, and look up. The rocks on the lip have not moved in my lifetime.",
+  "book.yggdrasil.roots.1": "The first families moored here because the great tree keeps the nights warm: its roots shine, and a boat can find home by them.",
+  "book.yggdrasil.roots.2": "We cut no living root. What falls across the creek we leave as a bridge, and what falls on the meadow we build with."
 }

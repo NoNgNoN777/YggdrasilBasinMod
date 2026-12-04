@@ -162,6 +162,7 @@ public class VillageDataCheck {
         int dwellings, beds, villagers, low = 999, high = -999;
         double far;
         Map<String, Integer> kinds = new TreeMap<>();
+        List<String> chests = new ArrayList<>();
 
         void add(Town t) {
             dwellings += t.dwellings;
@@ -177,7 +178,7 @@ public class VillageDataCheck {
     }
 
     static final List<String> CIVIC = List.of("rootbank/trade_hall", "rootbank/market", "rootbank/warehouse");
-    static final List<String> SPECIAL = List.of("rootbank/commons");
+    static final List<String> SPECIAL = List.of("rootbank/manor", "rootbank/archive");
 
     static boolean dwelling(String name) {
         return name.contains("rootbank/cottage_") || name.contains("plains_small_house") || name.contains("plains_big_house");
@@ -198,8 +199,7 @@ public class VillageDataCheck {
             if (name.contains("villagers/")) { t.villagers++; continue; }
             if (name.contains("iron_golem")) { golems++; continue; }
             // Cats, animals, farm crops and flowers the vanilla houses add from their own pools.
-            if (!name.contains("Single[") || name.contains("/cats") || name.contains("common/") || name.contains("garden_lamp")) continue;
-            check(!name.contains("plains_lamp"), "plains lamp replaced");
+            if (!name.contains("Single[") || name.contains("/cats") || name.contains("common/")) continue;
             if (name.contains("rootbank/plaza")) { plazas++; check(box.minY() == v.padY, "plaza floor " + (box.minY() - v.padY)); }
             else if (name.contains("rootbank/arm_")) { arms++; check(box.minY() == v.padY, "arm floor " + (box.minY() - v.padY)); }
             else {
@@ -214,6 +214,7 @@ public class VillageDataCheck {
                 t.kinds.merge(kind, 1, Integer::sum);
                 var element = (PoolElementStructurePiece) piece;
                 t.beds += beds(element);
+                for (String table : rewards(element)) t.chests.add(table);
             }
         }
         check(plazas == 1 && arms == 4, "plaza " + plazas + " arms " + arms);
@@ -223,8 +224,12 @@ public class VillageDataCheck {
         check(names.stream().filter(n -> SPECIAL.stream().anyMatch(n::contains)).count() == 1, "one special building");
         check(t.dwellings >= 15 && t.dwellings <= 22, "dwellings " + t.dwellings);
         check(t.villagers >= t.dwellings, "villagers " + t.villagers + " for " + t.dwellings + " dwellings");
-        // Like vanilla, a few more villagers may spawn than there are beds; a handful, not a crowd.
-        check(t.villagers <= t.beds + 8, "villagers " + t.villagers + " against " + t.beds + " beds");
+        // Only the civic staff come on top of the homes' own villagers.
+        check(t.villagers <= t.beds + 4, "villagers " + t.villagers + " against " + t.beds + " beds");
+        // The village's whole reward budget: the hall chest, the special building's chest and two cargo barrels.
+        String special = names.stream().anyMatch(n -> n.contains("rootbank/manor")) ? "manor" : "archive";
+        check(t.chests.stream().sorted().toList().equals(List.of("cargo", "cargo", special, "trade_hall").stream().sorted().toList()),
+            "reward containers " + t.chests);
         check(t.far <= VillageSite.A + 1e-6, "pieces on the pad, farthest " + t.far);
         for (int i = 0; i < lots.size(); i++) for (int j = i + 1; j < lots.size(); j++)
             check(!lots.get(i).intersects(lots.get(j)), "buildings overlap " + names.get(i) + " " + names.get(j));
@@ -243,9 +248,70 @@ public class VillageDataCheck {
         return n;
     }
 
+    /** The mod loot tables named by the containers of a piece. */
+    static List<String> rewards(PoolElementStructurePiece piece) {
+        String id = piece.getElement().toString().replaceAll(".*Left\\[([a-z0-9_.:/-]+)\\].*", "$1");
+        var template = manager.getOrCreate(ResourceLocation.parse(id));
+        List<String> out = new ArrayList<>();
+        for (var block : List.of(Blocks.CHEST, Blocks.BARREL))
+            for (var b : template.filterBlocks(BlockPos.ZERO, new StructurePlaceSettings(), block)) {
+                String table = b.nbt() == null ? "" : b.nbt().getString("LootTable");
+                if (table.startsWith("yggdrasil:chests/rootbank/")) out.add(table.substring("yggdrasil:chests/rootbank/".length()));
+            }
+        return out;
+    }
+
+    /** The reward tables and the banner blocks decode with the game's codecs, and every translated line has both texts. */
+    static void rewardData(RegistryAccess access, Path repo) throws Exception {
+        var ops = net.minecraft.resources.RegistryOps.create(com.mojang.serialization.JsonOps.INSTANCE, access);
+        var keys = new java.util.TreeSet<String>();
+        int tables = 0, items = 0;
+        for (String name : List.of("trade_hall", "manor", "archive", "cargo")) {
+            String json = Files.readString(repo.resolve("src/main/resources/data/yggdrasil/loot_table/chests/rootbank/" + name + ".json"));
+            var parsed = net.minecraft.world.level.storage.loot.LootTable.DIRECT_CODEC.parse(ops, com.google.gson.JsonParser.parseString(json));
+            check(parsed.error().isEmpty(), "loot table " + name + " " + parsed.error().map(Object::toString).orElse(""));
+            // A misspelt field is skipped by a codec: what was read must write back with every entry and function.
+            if (parsed.result().isPresent()) {
+                var back = net.minecraft.world.level.storage.loot.LootTable.DIRECT_CODEC.encodeStart(ops, parsed.result().get()).getOrThrow().toString();
+                for (String part : List.of("\"name\":", "\"function\":", "\"rolls\":", "minecraft:banner_patterns", "minecraft:written_book_content"))
+                    check(count(back, part) >= count(json.replace("\": ", "\":"), part) || part.equals("\"rolls\":"), name + " lost " + part);
+            }
+            var m = java.util.regex.Pattern.compile("(?:item|book)\\.yggdrasil\\.[a-z0-9_.]+").matcher(json);
+            while (m.find()) keys.add(m.group());
+            items += count(json, "\"minecraft:item\"");
+            tables++;
+        }
+        for (String code : List.of("en_us", "th_th")) {
+            var lang = com.google.gson.JsonParser.parseString(Files.readString(repo.resolve("src/main/resources/assets/yggdrasil/lang/" + code + ".json"))).getAsJsonObject();
+            for (String key : keys) check(lang.has(key), code + " lacks " + key);
+        }
+        int banners = 0;
+        var dir = repo.resolve("src/main/resources/data/yggdrasil/structure/rootbank");
+        List<Path> files;
+        try (var list = Files.list(dir)) { files = list.toList(); }
+        var nbtOps = net.minecraft.resources.RegistryOps.create(net.minecraft.nbt.NbtOps.INSTANCE, access);
+        for (Path file : files) {
+            var blocks = net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.unlimitedHeap()).getList("blocks", 10);
+            for (int i = 0; i < blocks.size(); i++) {
+                var tag = blocks.getCompound(i).getCompound("nbt");
+                if (!tag.getString("id").equals("minecraft:banner")) continue;
+                var layers = net.minecraft.world.level.block.entity.BannerPatternLayers.CODEC.parse(nbtOps, tag.get("patterns"));
+                check(layers.error().isEmpty() && layers.result().get().layers().size() == 4, "banner patterns in " + file.getFileName());
+                banners++;
+            }
+        }
+        System.out.println("loot tables " + tables + " item entries " + items + " translation keys " + keys.size() + " banner blocks " + banners);
+    }
+
+    static int count(String text, String part) {
+        int n = 0;
+        for (int i = text.indexOf(part); i >= 0; i = text.indexOf(part, i + 1)) n++;
+        return n;
+    }
+
     static void rate(int radius, long seed, RegistryAccess access, Structure village, ChunkGenerator generator, NoiseBasedChunkGenerator noise,
                      BiomeSource source, RandomState random, StructureTemplateManager templates, LevelHeightAccessor heights) {
-        int basins = 0, rolled = 0, sites = 0, built = 0, links = 0;
+        int basins = 0, rolled = 0, sites = 0, built = 0, links = 0, manors = 0;
         long worst = 0, total = 0;
         StringBuilder table = new StringBuilder();
         for (int gx = -radius; gx <= radius; gx++) for (int gz = -radius; gz <= radius; gz++) {
@@ -266,16 +332,17 @@ public class VillageDataCheck {
             Worldgen.overworld = generator;
             if (!allowed) continue;
             int before = failures;
-            town(v, start);
+            Town t = town(v, start);
             if (failures != before) continue;
             built++;
+            if (t.kinds.containsKey("rootbank/manor")) manors++;
             if (v.link != null) links++;
             if (Math.max(Math.abs(gx), Math.abs(gz)) <= 3)
                 table.append(table.isEmpty() ? "" : ",").append('"').append(gx).append(',').append(gz).append("\":[")
                     .append(v.chunkX * 16).append(',').append(v.padY + 1).append(',').append(v.chunkZ * 16).append(']');
         }
-        System.out.printf(Locale.ROOT, "RATE seed %d basins %d rolled %d sites %d built %d = %.1f%% of basins (links %d), search per basin avg %.0f ms worst %.0f ms%n",
-            seed, basins, rolled, sites, built, 100.0 * built / basins, links, total / 1e6 / basins, worst / 1e6);
+        System.out.printf(Locale.ROOT, "RATE seed %d basins %d rolled %d sites %d built %d = %.1f%% of basins (links %d, manors %d, archives %d), search per basin avg %.0f ms worst %.0f ms%n",
+            seed, basins, rolled, sites, built, 100.0 * built / basins, links, manors, built - manors, total / 1e6 / basins, worst / 1e6);
         System.out.println("DETAIL \"" + seed + "\": {" + table + "}");
     }
 
@@ -314,6 +381,14 @@ public class VillageDataCheck {
             id -> biomeReg.getHolder(ResourceKey.create(Registries.BIOME, id)), "tags/worldgen/biome").loadAndBuild(resources)
             .forEach((id, list) -> biomeTags.put(net.minecraft.tags.TagKey.create(Registries.BIOME, id), List.copyOf(list)));
         biomeReg.bindTags(biomeTags);
+        // Enchantment tags, for the loot tables that pick from #on_random_loot.
+        var enchantReg = access.registryOrThrow(Registries.ENCHANTMENT);
+        var enchantTags = new java.util.HashMap<net.minecraft.tags.TagKey<net.minecraft.world.item.enchantment.Enchantment>,
+            List<net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment>>>();
+        new net.minecraft.tags.TagLoader<net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment>>(
+            id -> enchantReg.getHolder(ResourceKey.create(Registries.ENCHANTMENT, id)), "tags/enchantment").loadAndBuild(resources)
+            .forEach((id, list) -> enchantTags.put(net.minecraft.tags.TagKey.create(Registries.ENCHANTMENT, id), List.copyOf(list)));
+        enchantReg.bindTags(enchantTags);
         var structures = access.registryOrThrow(Registries.STRUCTURE);
         Structure village = structures.get(ResourceLocation.fromNamespaceAndPath("yggdrasil", "rootbank_village"));
         check(village != null, "structure loaded");
@@ -342,6 +417,7 @@ public class VillageDataCheck {
         check(Math.abs(mossy / 20000.0 - .3) < .02, "30% mossy, got " + mossy / 20000.0);
 
         templates(repo);
+        rewardData(access, repo);
 
         // Real jigsaw assembly on village basins.
         var presets = access.registryOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST);
