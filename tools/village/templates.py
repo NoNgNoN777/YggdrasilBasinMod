@@ -393,9 +393,9 @@ def trade_hall():
     b.set(2, 15, 6, 'dark_oak_planks')                       # a banner flies from the front of the ridge
     b.banner(2, 16, 6, rotation=4)
     b.stairs(9, 6, 6, 'west')
-    for x, z in ((4, 6), (9, 6)):
-        b.set(x, 8, z, 'lantern', hanging='true', waterlogged='false')
     b.fill(2, 8, 6, 11, 8, 6, 'stripped_dark_oak_log', axis='x')
+    for x in (4, 9):                                        # set in the tie beam: light for the room and the loft
+        b.set(x, 8, 6, 'shroomlight')
     for z in (2, 10):
         b.set(0, 4, z, 'dark_oak_fence')
         b.set(0, 3, z, 'lantern', hanging='true', waterlogged='false')
