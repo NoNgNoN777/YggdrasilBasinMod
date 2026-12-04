@@ -174,11 +174,16 @@ public final class Preview {
                 }
                 // The port: pier columns over water two deep past the first block, open water beyond the head, walkways dry,
                 // no decoration in it.
-                for (int i = 2; i <= v.dock.length() + VillageSite.TURN; i++) for (int w = -1; w <= 1; w++) {
+                for (int i = 2; i <= v.dock.length() + VillageSite.TURN; i++)
+                    for (int w = i <= v.dock.length() ? -1 : -VillageSite.TURN / 2;
+                         w <= (i <= v.dock.length() ? 1 : VillageSite.TURN / 2 - 1); w++) {
                     int px = v.dock.x() + v.dock.ax() * i - v.dock.az() * w, pz = v.dock.z() + v.dock.az() * i + v.dock.ax() * w;
                     Terrain.plan(l, px, pz, fakeTop(l.seed, px, pz, false), 63, c);
                     if (c.water == Terrain.NONE) portDry++;
                     else if (i > v.dock.length() && c.water - c.y < 2) portShallow++;
+                    if (i > v.dock.length() && c.deck != Terrain.NONE)
+                        throw new IllegalStateException("Bridge blocks boat turning area at " + px + "," + pz
+                            + " seed " + seed + " dock " + v.dock.x() + "," + v.dock.z());
                 }
                 for (BasinLayout.Polyline path : l.walkways) for (int i = 0; i < path.n; i++) {
                     if (BasinLayout.edge(v.harbour, path.x[i], path.z[i]) >= 0) continue;

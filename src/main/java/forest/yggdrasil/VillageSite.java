@@ -309,11 +309,17 @@ public final class VillageSite {
         while (width < 40 && wet(L, harbour, x + ax * (width + 1), z + az * (width + 1))) width++;
         if (width < 12) return null;
         int length = Math.min(DOCK_LENGTH, width - 7);
+        Terrain.Column turning = new Terrain.Column();
+        turning.trialHarbour = harbour;
         // The pier itself over water, and TURN x TURN of open water beyond its head.
         for (int i = 0; i <= length + TURN; i++) for (int w = i <= length ? -1 : -TURN / 2; w <= (i <= length ? 1 : TURN / 2 - 1); w++) {
             int px = x + ax * i - az * w, pz = z + az * i + ax * w;
             if (i > 0 && !wet(L, harbour, px, pz)) return null;
             if (i <= length && L.walkDistance(px + .5, pz + .5) < 4) return null;
+            if (i > length) {
+                Terrain.plan(L, px, pz, 70, 63, turning);
+                if (turning.deck != Terrain.NONE || turning.water == Terrain.NONE || turning.water - turning.y < 2) return null;
+            }
         }
         return new Dock(x, z, ax, az, length);
     }
