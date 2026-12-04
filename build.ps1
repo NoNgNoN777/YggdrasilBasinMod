@@ -23,13 +23,13 @@ $argsFile = @('--release','21','-encoding','UTF-8','-proc:none','-classpath',('"
 $argsFile.Replace('\','/') | Set-Content build/javac.args -Encoding utf8NoBOM
 & "$JdkBin/javac.exe" '@build/javac.args'
 if ($LASTEXITCODE) { throw 'Compilation failed' }
-& "$JdkBin/jar.exe" --create --file build/yggdrasil-basin-0.6.3.jar -C build/classes . -C src/main/resources .
+& "$JdkBin/jar.exe" --create --file build/yggdrasil-basin-0.7.0.jar -C build/classes . -C src/main/resources .
 if ($LASTEXITCODE) { throw 'Packaging failed' }
 
 if ($WithProbe) {
     $qaClasses = New-Item -ItemType Directory -Force build/qa/classes
     $mods = New-Item -ItemType Directory -Force build/qa/game/mods
-    $modJar = (Resolve-Path build/yggdrasil-basin-0.6.3.jar).Path
+    $modJar = (Resolve-Path build/yggdrasil-basin-0.7.0.jar).Path
     $probeArgs = @('--release','21','-encoding','UTF-8','-proc:none','-classpath',
         ('"' + (($classpath + $modJar) -join ';') + '"'),'-d','build/qa/classes','build/qa/Probe.java')
     $probeArgs.Replace('\','/') | Set-Content build/qa/javac.args -Encoding utf8NoBOM
