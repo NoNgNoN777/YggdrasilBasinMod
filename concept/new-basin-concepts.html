@@ -184,11 +184,11 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
  <label style="display:grid;gap:4px;font-size:15px">Seed<input id="finder-seed" value="12345" style="font:16px inherit;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:16em"></label>
  <label style="display:grid;gap:4px;font-size:15px">รัศมีค้นหา<select id="finder-range" style="font:16px inherit;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><option value="1">9 แอ่ง (รอบละ 12,288)</option><option value="2" selected>25 แอ่ง</option><option value="3">49 แอ่ง</option></select></label>
  <button class="btn" type="submit" style="margin:0">คำนวณ</button></form>
-<p class="cap">หมู่บ้าน Rootbank สำหรับ Overworld ปกติของมอด 0.8.2 ที่เปิด Generate Structures · พิกัดคือจุดยืนบนลานหมู่บ้าน · <strong>ยังไม่ยืนยัน</strong> หมายถึงผ่านการสุ่ม แต่หน้าเว็บยังไม่มีผลตรวจภูมิประเทศและการต่อหมู่บ้าน</p>
+<p class="cap">หมู่บ้าน Rootbank สำหรับ Overworld ปกติของมอด 0.8.2 ที่เปิด Generate Structures · พิกัดคือจุดยืนบนลานหมู่บ้าน · <strong>ผลจากผัง</strong> ใช้ตัวคำนวณผังมอดกับตัวอ่านไบโอมของหน้าเว็บ ยังไม่ได้ตรวจว่าต่อโครงสร้างสำเร็จ · <strong>ยังไม่ยืนยัน</strong> หมายถึงไม่มีผลตรวจทำเล</p>
 <details style="margin:12px 0">
  <summary>ตรวจ seed เพิ่มให้ขึ้นว่ามีหรือไม่มีหมู่บ้าน</summary>
  <p>รันจากโฟลเดอร์มอดบน Windows ด้วย PowerShell 7 และชุดติดตั้ง NeoForge ที่ใช้บิลด์ แล้วนำผลตรวจที่มี <code>RATE</code>, <code>DETAIL</code> และ <code>CHECK OK</code> มาวางด้านล่าง ไม่ต้องเปิดเกม</p>
- <p><code id="finder-scan-command">pwsh -File tools/village/check-offline.ps1 -Seeds 12345 -Radius 2</code></p>
+ <p><code id="finder-scan-command">&amp; ./tools/village/check-offline.ps1 -Seeds @(12345L) -Radius 2</code></p>
  <label for="finder-scan-log">ผลตรวจหมู่บ้านจากมอดรุ่นนี้</label><br>
  <textarea id="finder-scan-log" rows="4" style="width:min(100%,720px);max-width:100%;font:inherit" spellcheck="false"></textarea><br>
  <button class="btn" type="button" id="finder-scan-load">ใช้ผลตรวจ</button>
@@ -620,6 +620,11 @@ const rootbankSites = {
   "-5825282336330512579": {"-3,-1":[-26240,7,-3456],"-3,0":[-33184,7,7952],"-3,3":[-27120,8,39664],"-2,-2":[-21104,6,-15040],"-2,-1":[-14704,8,-4320],"-2,2":[-17296,7,34192],"-2,3":[-16304,7,45376],"-1,-2":[-10096,9,-15360],"-1,-1":[-3792,8,-2672],"-1,0":[-4304,6,2992],"0,-2":[4016,8,-15552],"0,0":[10448,7,2240],"1,-3":[21568,9,-34496],"1,-2":[14320,7,-20928],"1,0":[20464,9,9360],"1,1":[22192,9,23040],"1,3":[15520,7,46368],"2,-3":[32368,7,-33296],"2,2":[28032,8,32576],"3,-3":[47792,8,-35312],"3,-2":[41520,7,-16272],"3,1":[45472,7,22128],"3,2":[45424,8,35008]},
   "-1233254303853467882": {"-3,-2":[-27824,8,-22752],"-3,0":[-35136,6,10304],"-3,1":[-28112,6,22368],"-2,-3":[-16272,6,-34000],"-2,3":[-20784,7,38096],"-1,-1":[-1536,8,-8784],"-1,0":[-1392,6,1744],"-1,1":[-1488,6,20704],"0,-2":[9392,7,-15376],"0,-1":[3184,9,-9744],"0,0":[9776,8,1440],"0,3":[1952,9,46816],"1,-3":[20576,7,-27008],"1,-2":[21936,7,-22512],"1,-1":[20896,8,-3616],"1,1":[21696,7,16336],"1,2":[21984,8,28560],"2,-3":[34240,7,-35440],"2,-1":[32992,7,-9376],"2,0":[28896,8,2992],"3,-3":[39680,7,-28912],"3,0":[40064,6,10432]}
 };
+// Preview-only data below: Java 0.8.2 VillageSite planner, with the bundled
+// Deepslate 1.21.1 Overworld biome sampler. Not structure starts.
+const rootbankPlanned = {
+  "-7593730142651231313": {radius:3, locations:{"0,0":[10752,8,2144],"-1,-1":[-9936,6,-8784],"1,1":[14640,7,15632],"-2,1":[-20096,7,16448],"1,-2":[22400,6,-17232],"0,2":[4592,8,27888],"2,-2":[28096,7,-13744],"-3,1":[-26768,8,20592],"-1,-3":[-3136,9,-34176],"-3,-2":[-27312,6,-22544],"0,-3":[9920,8,-34064],"2,0":[35024,8,8864],"2,-3":[28928,9,-28208],"-2,2":[-22272,7,34032],"0,3":[9728,6,44960],"1,3":[21232,8,41104],"-3,3":[-27920,8,39728],"3,1":[45760,7,16720],"-2,3":[-21424,9,46512],"3,3":[45680,7,46176]}}
+};
 // A checked rate scan covers a complete square of region cells; outside it stays unknown.
 const importedRootbankScans = new Map();
 function parseRootbankScan(log, seed) {
@@ -672,10 +677,16 @@ function basinCell(seed, regionX, regionZ) {
   const verified = inImport || (sites && distance <= 3);
   const site = inImport ? imported.locations.get(key) : verified && sites[key];
   const rolled = yUnit(yHash(seed ^ 0x56494C4Cn, gx, gz)) < .65;
-  const village = site ? 'มีหมู่บ้าน · X ' + site[0] + ' Y ' + site[1] + ' Z ' + site[2]
+  const plan = rootbankPlanned[String(seed)];
+  const inPlan = !verified && rolled && plan && distance <= plan.radius;
+  const plannedSite = inPlan && plan.locations[key];
+  const xyz = p => 'X ' + p[0] + ' Y ' + p[1] + ' Z ' + p[2];
+  const village = site ? 'มีหมู่บ้าน · ' + xyz(site)
     : verified ? 'ไม่มีหมู่บ้าน · ตรวจแล้ว'
-    : !rolled ? 'ไม่มีหมู่บ้าน · ไม่ผ่านการสุ่ม' : 'ยังไม่ยืนยัน · ต้องตรวจทำเล';
-  return {gx, gz, x, z, type, center, style, village, site, villageUnknown:!verified && rolled, grove:open?'ทุ่งเปิด':'ทุ่งมีแนวไม้', crown:['พุ่มซ้อนชั้น','พุ่มแผ่ข้าง','ยอดแยกสองฝั่ง'][form], sea:seaRoll?'ผ่านการสุ่ม · ต้องตรวจแนวชายฝั่งก่อนเกิดน้ำตก':''};
+    : !rolled ? 'ไม่มีหมู่บ้าน · ไม่ผ่านการสุ่ม'
+    : plannedSite ? 'ผลจากผัง: พบทำเล · ' + xyz(plannedSite)
+    : inPlan ? 'ผลจากผัง: ไม่พบทำเล' : 'ยังไม่ยืนยัน · ต้องตรวจทำเล';
+  return {gx, gz, x, z, type, center, style, village, site, plannedSite, villageUnknown:!verified && rolled, grove:open?'ทุ่งเปิด':'ทุ่งมีแนวไม้', crown:['พุ่มซ้อนชั้น','พุ่มแผ่ข้าง','ยอดแยกสองฝั่ง'][form], sea:seaRoll?'ผ่านการสุ่ม · ต้องตรวจแนวชายฝั่งก่อนเกิดน้ำตก':''};
 }
 
 const TN={LOBED:'ก1 แฉกยื่น',WINDING:'ก2 ร่องคดเคี้ยว',PATCH:'ก3 ปะติดตามไบโอม'},CN={MEADOW:'ทุ่งธรรมดา',LAKE:'เกาะกลางบึง',TERRACE:'อัฒจันทร์ขั้นนา',CENOTE:'หลุมยุบ',HORSESHOE:'ม่านน้ำตกเกือกม้า',GORGE:'ร่องสะพานราก'},SN={STONE:'ผาหินเทา',TERRACOTTA:'ผาแดง'};
@@ -686,11 +697,12 @@ let found=[];
 function find(){const raw=document.getElementById('finder-seed').value,seed=toSeed(raw),r=+document.getElementById('finder-range').value,out=[];
  window.basinSeedMap.reset();
  if(!raw.trim()){found=[];document.getElementById('finder-note').textContent='กรอก seed ของโลกก่อนค้นหา';document.getElementById('finder-scan-command').textContent='กรอก seed ก่อน';document.getElementById('finder-rows').replaceChildren();return}
- document.getElementById('finder-scan-command').textContent='pwsh -File tools/village/check-offline.ps1 -Seeds '+seed+' -Radius '+r;
+ document.getElementById('finder-scan-command').textContent='& ./tools/village/check-offline.ps1 -Seeds @('+seed+'L) -Radius '+r;
  for(let gx=-r;gx<=r;gx++)for(let gz=-r;gz<=r;gz++)out.push(basinCell(seed,gx,gz));
  out.forEach(b=>b.d=Math.hypot(b.x,b.z));out.sort((a,b)=>a.d-b.d);
  found=out.map(b=>({...b,seed:String(seed),label:[TN[b.type],CN[b.center],SN[b.style],b.grove,b.crown,b.sea,b.village].filter(Boolean).join(' · ')}));
- const totals = `มีหมู่บ้าน ${out.filter(b=>b.site).length} · ไม่มีหมู่บ้าน ${out.filter(b=>!b.site && !b.villageUnknown).length} · ยังไม่ยืนยัน ${out.filter(b=>b.villageUnknown).length}`;
+ const planned = out.filter(b=>b.plannedSite).length;
+ const totals = `มีหมู่บ้าน ${out.filter(b=>b.site).length} · ไม่มีหมู่บ้าน ${out.filter(b=>!b.site && !b.villageUnknown).length} · ยังไม่ยืนยัน ${out.filter(b=>b.villageUnknown).length}` + (planned ? ` (ผังพบทำเล ${planned})` : '');
  document.getElementById('finder-note').textContent=`Seed ${seed} · ${out.length} แอ่ง เรียงตามระยะจากพิกัด 0, 0 · ${totals}`;
  document.getElementById('finder-rows').innerHTML=out.map((b,i)=>{const url=`https://www.chunkbase.com/apps/seed-map#seed=${seed}&platform=java_1_21&dimension=overworld&x=${b.x}&z=${b.z}&zoom=0.25`;
   return `<tr style="border-bottom:1px solid var(--line)"><td data-l="ระยะจาก 0, 0" style="padding:8px;white-space:nowrap">${Math.round(b.d).toLocaleString()} บล็อก</td><td data-l="ศูนย์กลาง" style="white-space:nowrap">${b.x}, ${b.z}</td><td data-l="ทรงขอบ">${TN[b.type]}</td><td data-l="ใจกลาง">${CN[b.center]}</td><td data-l="ผา">${SN[b.style]}</td><td data-l="ทุ่งและทรงต้นไม้">${b.grove} · ${b.crown}${b.sea?`<br><small>${b.sea}</small>`:''}</td><td data-l="หมู่บ้าน Rootbank">${b.village}${b.villageUnknown ? `<details><summary>เช็กแอ่งนี้ในเกม</summary><code>/execute positioned ${b.x} 64 ${b.z} run yggdrasil locate</code><br><small>ถ้าขึ้น “Rootbank village” จะมีพิกัดลานให้ · ยืนยันโครงสร้างด้วย /locate structure</small></details>` : ''}</td><td data-l="ไบโอม"><button type="button" class="btn" data-map="${i}">ดูแผนที่</button> <a href="${url}" target="_blank" rel="noopener">เปิด Chunkbase</a></td></tr>`}).join('');
