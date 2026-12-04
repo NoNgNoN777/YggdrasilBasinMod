@@ -38,11 +38,15 @@ def _read(buf, pos, tag):
     raise ValueError('tag %d' % tag)
 
 
-def load(path):
-    buf = gzip.open(path).read()
+def parse(buf):
+    """The root compound of uncompressed NBT bytes."""
     t = buf[0]; n = struct.unpack_from('>H', buf, 1)[0]
     root, _ = _read(buf, 3 + n, t)
     return root
+
+
+def load(path):
+    return parse(gzip.open(path).read())
 
 
 def blocks(path):

@@ -1,0 +1,113 @@
+{
+  "elements": [
+    {
+      "weight": 4,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "yggdrasil:rootbank/cottage_small",
+        "processors": "yggdrasil:rootbank/mossify_20_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 4,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "yggdrasil:rootbank/cottage_family",
+        "processors": "yggdrasil:rootbank/mossify_20_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 4,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "yggdrasil:rootbank/cottage_tall",
+        "processors": "yggdrasil:rootbank/mossify_20_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:legacy_single_pool_element",
+        "location": "minecraft:village/plains/houses/plains_small_house_1",
+        "processors": "yggdrasil:rootbank/mossify_10_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:legacy_single_pool_element",
+        "location": "minecraft:village/plains/houses/plains_small_house_2",
+        "processors": "yggdrasil:rootbank/mossify_10_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:legacy_single_pool_element",
+        "location": "minecraft:village/plains/houses/plains_small_house_3",
+        "processors": "yggdrasil:rootbank/mossify_10_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:legacy_single_pool_element",
+        "location": "minecraft:village/plains/houses/plains_small_house_4",
+        "processors": "yggdrasil:rootbank/mossify_10_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:legacy_single_pool_element",
+        "location": "minecraft:village/plains/houses/plains_small_house_5",
+        "processors": "yggdrasil:rootbank/mossify_10_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:legacy_single_pool_element",
+        "location": "minecraft:village/plains/houses/plains_small_house_6",
+        "processors": "yggdrasil:rootbank/mossify_10_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:legacy_single_pool_element",
+        "location": "minecraft:village/plains/houses/plains_small_house_7",
+        "processors": "yggdrasil:rootbank/mossify_10_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:legacy_single_pool_element",
+        "location": "minecraft:village/plains/houses/plains_small_house_8",
+        "processors": "yggdrasil:rootbank/mossify_10_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:legacy_single_pool_element",
+        "location": "minecraft:village/plains/houses/plains_big_house_1",
+        "processors": "yggdrasil:rootbank/mossify_10_percent",
+        "projection": "rigid"
+      }
+    }
+  ],
+  "fallback": "minecraft:empty"
+}

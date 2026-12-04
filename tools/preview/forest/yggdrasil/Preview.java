@@ -155,9 +155,12 @@ public final class Preview {
                     // Heights along the centre line, pad to end, column by column: no step over one block either way.
                     // The dock path ends on the dock deck.
                     int lastX = Integer.MIN_VALUE, lastZ = 0, last = Terrain.NONE;
-                    double ex = path.x[path.n - 1], ez = path.z[path.n - 1], len = Math.hypot(ex - v.x, ez - v.z);
-                    for (double d = 0; ; d = Math.min(len, d + .5)) {
-                        int px = (int) Math.floor(v.x + (ex - v.x) * d / len), pz = (int) Math.floor(v.z + (ez - v.z) * d / len);
+                    double ex = path.x[path.n - 1], ez = path.z[path.n - 1];
+                    double[] gate = VillageSite.gate(v.x, v.z, ex, ez);
+                    // Bell to gate along the arm street, then gate to the end.
+                    double[][] legs = {{v.x + .5, v.z + .5, gate[0], gate[1]}, {gate[0], gate[1], ex, ez}};
+                    for (double[] leg : legs) for (double d = 0, len = Math.hypot(leg[2] - leg[0], leg[3] - leg[1]); ; d = Math.min(len, d + .25)) {
+                        int px = (int) Math.floor(leg[0] + (leg[2] - leg[0]) * d / len), pz = (int) Math.floor(leg[1] + (leg[3] - leg[1]) * d / len);
                         if (px != lastX || pz != lastZ) {
                             lastX = px;
                             lastZ = pz;
@@ -203,7 +206,7 @@ public final class Preview {
                 }
                 // The jigsaw box round a first piece up to 6 blocks off the corner must stay on the pad.
                 for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2)
-                    if (VillageSite.measure(sx * (VillageSite.MAX_DIST + 6), sz * (VillageSite.MAX_DIST + 6)) > VillageSite.A + 1e-6) boxOutside++;
+                    if (VillageSite.measure(sx * (VillageSite.REACH_ALONG + 1), sz * (VillageSite.REACH_ACROSS + 1)) > VillageSite.A) boxOutside++;
             }
             boulders += l.boulders().size();
             if (!l.boulders().isEmpty()) boulderBasins++;
@@ -228,7 +231,7 @@ public final class Preview {
                 + "  waterLeaks=%d  fallsWithoutSpring=%d  basinsUnder2Falls=%d  basinsUnder2Ramps=%d  badViewpoints=%d  build %.1f ms/basin%n"
                 + "  creeks=%d  brokenCreeks=%d (a centre point with no water)  creeksOverFans=%d  worstCreekOutside=%.1f blocks%n"
                 + "  fallsNotReachingPond=%d (water-only side-by-side walk from each plunge pool)%n"
-                + "  seaFalls=%d (channel ends in sea %d)  creekLogs=%d  limbs=%d  bridges=%d  boulders=%d in %d basins%n  villages=%d padColumnsBad=%d decorInPad=%d jigsawCornersOffPad=%d meanRelief=%.1f%n  villageLinks=%d pathGaps=%d pathSteps=%d docks=%d dockColumnsWithoutWater=%d%n"
+                + "  seaFalls=%d (channel ends in sea %d)  creekLogs=%d  limbs=%d  bridges=%d  boulders=%d in %d basins%n  villages=%d padColumnsBad=%d decorInPad=%d layoutCornersOffPad=%d meanRelief=%.1f%n  villageLinks=%d pathGaps=%d pathSteps=%d docks=%d dockColumnsWithoutWater=%d%n"
                 + "  portDryColumns=" + portDry + " portShallowTurning=" + portShallow + " walkwaysDrownedByPort=" + portDrowned + "%n"
                 + "  seaFallWidths=" + seaWidths + "  walkwayPointsDrownedByCurtainPools=" + walkInSeaPool + "%n"
                 + "  rim points=%d: full ridge %.1f%%, faded by water %.1f%%, cut by region edge %.2f%%, ground already high %.1f%%, highest crest Y=%.0f%n",

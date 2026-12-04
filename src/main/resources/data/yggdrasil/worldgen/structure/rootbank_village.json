@@ -2,56 +2,22 @@
   "type": "minecraft:jigsaw",
   "biomes": "#yggdrasil:has_structure/rootbank_village",
   "max_distance_from_center": 64,
+  "project_start_to_heightmap": "WORLD_SURFACE_WG",
+  "size": 6,
   "pool_aliases": [
-    {
-      "type": "minecraft:direct",
-      "alias": "minecraft:village/plains/streets",
-      "target": "yggdrasil:rootbank/streets"
-    },
-    {
-      "type": "minecraft:direct",
-      "alias": "minecraft:village/plains/houses",
-      "target": "yggdrasil:rootbank/houses"
-    },
     {
       "type": "minecraft:direct",
       "alias": "minecraft:village/plains/decor",
       "target": "yggdrasil:rootbank/decor"
-    },
-    {
-      "type": "minecraft:direct",
-      "alias": "minecraft:village/plains/terminators",
-      "target": "yggdrasil:rootbank/terminators"
-    },
-    {
-      "type": "minecraft:direct",
-      "alias": "minecraft:village/plains/trees",
-      "target": "yggdrasil:rootbank/trees"
-    },
-    {
-      "type": "minecraft:direct",
-      "alias": "minecraft:village/plains/zombie/streets",
-      "target": "yggdrasil:rootbank/zombie/streets"
-    },
-    {
-      "type": "minecraft:direct",
-      "alias": "minecraft:village/plains/zombie/houses",
-      "target": "yggdrasil:rootbank/zombie/houses"
-    },
-    {
-      "type": "minecraft:direct",
-      "alias": "minecraft:village/plains/zombie/decor",
-      "target": "yggdrasil:rootbank/zombie/decor"
     }
   ],
-  "project_start_to_heightmap": "WORLD_SURFACE_WG",
-  "size": 5,
   "spawn_overrides": {},
   "start_height": {
     "absolute": 0
   },
+  "start_jigsaw_name": "yggdrasil:center",
   "start_pool": "yggdrasil:rootbank/town_centers",
   "step": "surface_structures",
   "terrain_adaptation": "none",
-  "use_expansion_hack": true
+  "use_expansion_hack": false
 }

@@ -78,8 +78,8 @@ public class SiteMap {
         g.draw(blend);
         g.setStroke(new BasicStroke(1.5f));
         g.setColor(new Color(255, 255, 255, 170));
-        g.draw(new Rectangle2D.Double(X.applyAsDouble(v.x - VillageSite.MAX_DIST), Z.applyAsDouble(v.z - VillageSite.MAX_DIST),
-            2 * VillageSite.MAX_DIST / k, 2 * VillageSite.MAX_DIST / k));
+        g.draw(new Rectangle2D.Double(X.applyAsDouble(v.x - VillageSite.REACH_ALONG), Z.applyAsDouble(v.z - VillageSite.REACH_ALONG),
+            2 * VillageSite.REACH_ALONG / k, 2 * VillageSite.REACH_ALONG / k));
         g.setColor(new Color(240, 200, 60));
         g.fill(new Rectangle2D.Double(X.applyAsDouble(v.x), Z.applyAsDouble(v.z), 16 / k, 16 / k));
         if (v.dock != null) {
