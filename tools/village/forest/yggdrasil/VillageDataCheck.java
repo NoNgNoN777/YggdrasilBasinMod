@@ -222,7 +222,7 @@ public class VillageDataCheck {
         check(lots.size() == 24, "lots filled " + lots.size() + " of 24");
         for (String civic : CIVIC) check(names.stream().filter(n -> n.contains(civic)).count() == 1, "one " + civic);
         check(names.stream().filter(n -> SPECIAL.stream().anyMatch(n::contains)).count() == 1, "one special building");
-        check(t.dwellings >= 15 && t.dwellings <= 22, "dwellings " + t.dwellings);
+        check(t.dwellings >= 16 && t.dwellings <= 20, "dwellings " + t.dwellings);
         check(t.villagers >= t.dwellings, "villagers " + t.villagers + " for " + t.dwellings + " dwellings");
         // Only the civic staff come on top of the homes' own villagers.
         check(t.villagers <= t.beds + 4, "villagers " + t.villagers + " against " + t.beds + " beds");

@@ -26,7 +26,18 @@ Output: `build/yggdrasil-basin-0.8.1.jar`
 
 A ready-to-install copy of the current version is kept in [release/](release/).
 
-## In-game check
+## Offline review
+
+Run with PowerShell 7 and JDK 21. This compiles the mod and checks templates, loot codecs, real-biome village assembly, structures-off behaviour and strongholds without launching Minecraft:
+
+```powershell
+.\tools\village\check-offline.ps1 -JdkBin 'path/to/jdk-21/bin'
+python tools/village/test_templates.py
+```
+
+Logs are written to `build/offline-review/`. The Python checks cover every staircase step and its headroom, and compare all 13 generated templates with the checked-in NBT. Gameplay testing is deferred to the user; offline checks do not establish villager AI, fluid updates, raids or FPS.
+
+## In-game check (user-run later)
 
 ```powershell
 .\build.ps1 -WithProbe
@@ -41,7 +52,7 @@ Look for `BASIN_QA` lines in `build/qa/game/client-test.log`. The old 0.1.0 run 
 `tools/preview/forest/yggdrasil/Preview.java` renders top-down maps and checks water containment:
 
 ```bash
-javac --release 21 -d out src/main/java/forest/yggdrasil/{Noise,Basin,BasinLayout,TreeShape,Terrain}.java tools/preview/forest/yggdrasil/Preview.java
+javac --release 21 -d out src/main/java/forest/yggdrasil/{Noise,Basin,BasinLayout,TreeShape,Terrain,RootLightPaths,VillageSite}.java tools/preview/forest/yggdrasil/Preview.java
 java -cp out forest.yggdrasil.Preview 12345 render sheet     # four example variants on land and sea
 java -cp out forest.yggdrasil.Preview 12345 render 8 ocean   # eight basins over open sea
 ```

@@ -472,13 +472,14 @@ def warehouse():
 
 def stair_flight(b, x0, z):
     """Five steps climbing away from the street to the floor at y 5, with the opening and its rail."""
+    # Cut the upper floor before placing the flight: its final step also occupies y=5.
+    for x in range(x0 + 1, x0 + 5):
+        b.set(x, 5, z, 'air')
     for k in range(5):
         x = x0 + k
         b.stairs(x, 1 + k, z, 'east')
         for y in range(1, 1 + k):
             b.set(x, y, z, 'dark_oak_planks')
-    for x in range(x0 + 1, x0 + 5):
-        b.set(x, 5, z, 'air')
     for x in range(x0, x0 + 5):
         b.set(x, 6, z - 1, 'dark_oak_fence')
 
