@@ -9,7 +9,7 @@ import javax.imageio.ImageIO;
 /**
  * Top-down map of one village basin, drawn from the mod's real VillageSite and terrain plan (fake biomes from Preview):
  * pad squircle, blend ring, jigsaw box, start chunk, the link and dock paths (painted by the terrain plan) and the pier.
- * usage: SiteMap seed CENTER[:dock] out.png halfWidth
+ * usage: SiteMap seed CENTER[:port] out.png halfWidth
  */
 public class SiteMap {
     public static void main(String[] a) throws Exception {
@@ -23,17 +23,18 @@ public class SiteMap {
             BasinLayout L = BasinLayout.of(seed, Basin.cell(seed, gx, gz));
             if (!L.center.name().equals(want.split(":")[0])) continue;
             VillageSite v = L.village();
-            if (v == null || want.endsWith(":dock") && v.dock == null) continue;
-            draw(L, v, out, half);
+            if (v == null) continue;
+            draw(L, v, out, half, want.endsWith(":port"));
             System.out.println(gx + "," + gz + " " + L.typeName() + " start chunk " + v.chunkX + "," + v.chunkZ + " padY " + v.padY
-                + " relief " + v.relief + " link " + (v.link != null) + " dock " + (v.dock == null ? "none" : v.dock.toString()));
+                + " relief " + v.relief + " link " + (v.link != null) + " dock " + v.dock.toString());
             return;
         }
         System.out.println("none");
     }
 
-    static void draw(BasinLayout L, VillageSite v, File out, int half) throws Exception {
-        double cx = (v.x + L.treeX) / 2, cz = (v.z + L.treeZ) / 2;
+    static void draw(BasinLayout L, VillageSite v, File out, int half, boolean port) throws Exception {
+        // :port centres between the pad and the pier, otherwise between the pad and the tree.
+        double cx = (v.x + (port ? v.dock.x() : L.treeX)) / 2, cz = (v.z + (port ? v.dock.z() : L.treeZ)) / 2;
         int n = 900;
         double k = 2.0 * half / n;
         BufferedImage img = new BufferedImage(n, n, BufferedImage.TYPE_INT_RGB);
