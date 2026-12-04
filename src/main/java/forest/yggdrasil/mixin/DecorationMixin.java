@@ -32,6 +32,6 @@ abstract class DecorationMixin {
 
     @Inject(method = "applyBiomeDecoration", at = @At("RETURN"))
     private void yggdrasil$tree(WorldGenLevel region, ChunkAccess chunk, StructureManager structures, CallbackInfo ci) {
-        Worldgen.decorate(region, chunk);
+        Worldgen.decorate(region, chunk, structures);
     }
 }

@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-/** Drops a structure start whose pieces would reach into a basin, including ones that start outside it. */
+/** Drops a structure start whose pieces would reach into a basin, including ones that start outside it; sinks strongholds. */
 @Mixin(ChunkGenerator.class)
 abstract class StructureMixin {
     @Redirect(method = "tryGenerateStructure", at = @At(value = "INVOKE",
@@ -26,6 +26,7 @@ abstract class StructureMixin {
                                              RandomState random, StructureTemplateManager templates, long seed, ChunkPos pos,
                                              int references, LevelHeightAccessor height, Predicate<Holder<Biome>> validBiome) {
         StructureStart start = structure.generate(access, generator, biomes, random, templates, seed, pos, references, height, validBiome);
+        Worldgen.sinkStronghold(generator, seed, structure, start);
         return Worldgen.allowStructure(access, generator, seed, structure, start) ? start : StructureStart.INVALID_START;
     }
 }

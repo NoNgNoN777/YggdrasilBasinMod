@@ -1,5 +1,7 @@
 package forest.yggdrasil;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -13,6 +15,10 @@ import net.minecraft.tags.StructureTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.structures.StrongholdPieces;
+import net.minecraft.world.level.levelgen.structure.structures.StrongholdStructure;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -229,7 +235,7 @@ public final class Worldgen {
 
     // ------------------------------------------------------------------ decoration (end of the feature step)
 
-    public static void decorate(WorldGenLevel region, ChunkAccess chunk) {
+    public static void decorate(WorldGenLevel region, ChunkAccess chunk, StructureManager structures) {
         if (region.getLevel().dimension() != Level.OVERWORLD) return;
         ChunkGenerator generator = region.getLevel().getChunkSource().getGenerator();
         if (!(generator instanceof NoiseBasedChunkGenerator)) return;
@@ -249,7 +255,7 @@ public final class Worldgen {
             flowers(region, chunk, layout, x0, z0);
             dock(region, layout, x0, z0);
         }
-        WorldTree.draw(region, chunk, tree);
+        WorldTree.draw(region, chunk, tree, portalRooms(structures, chunk.getPos()));
     }
 
     /** Wood of a creek-bank log: the basin's own small-tree mix, with now and then a spruce. */
@@ -523,6 +529,56 @@ public final class Worldgen {
         Terrain.plan(layout, x, z, height - 1, generator.getSeaLevel(), c);
         if (c.kind == Terrain.Kind.BERM || c.kind == Terrain.Kind.OUTER) return Math.max(height, c.y + 1);
         return height;
+    }
+
+    // ------------------------------------------------------------------ strongholds under the basin floor
+
+    /** Rock kept between a stronghold roof and the dug floor above it, and the lowest a piece may sink to. */
+    static final int STRONGHOLD_COVER = 6, STRONGHOLD_FLOOR = -59;
+
+    /**
+     * Strongholds are kept so eyes of ender still work, but the basin floor lies far below the ground they were built
+     * under. Moves a whole stronghold straight down, once, before the game stores its start, until every piece under
+     * basin-dug ground has cover again (or the lowest piece reaches STRONGHOLD_FLOOR). X and Z stay, so eyes and
+     * /locate point at the same place. Must run before anything reads the start's cached bounding box.
+     */
+    public static void sinkStronghold(ChunkGenerator generator, long seed, Structure structure, StructureStart start) {
+        if (!(structure instanceof StrongholdStructure) || !start.isValid()
+            || generator != overworld || !(generator instanceof NoiseBasedChunkGenerator)) return;
+        int excess = 0, lowest = Integer.MAX_VALUE;
+        var column = new Terrain.Column();
+        for (StructurePiece piece : start.getPieces()) {
+            BoundingBox box = piece.getBoundingBox();
+            lowest = Math.min(lowest, box.minY());
+            excess = Math.max(excess, exposure(seed, box, generator.getSeaLevel(), column));
+        }
+        int drop = Math.min(excess, Math.max(0, lowest - STRONGHOLD_FLOOR));
+        if (drop > 0) for (StructurePiece piece : start.getPieces()) piece.move(0, -drop, 0);
+    }
+
+    /** How many blocks the box must sink to lie STRONGHOLD_COVER under every basin-dug column above it. */
+    static int exposure(long seed, BoundingBox box, int sea, Terrain.Column column) {
+        Basin basin = Basin.at(seed, box.getCenter().getX(), box.getCenter().getZ());
+        if (!basin.reaches(box.getCenter().getX(), box.getCenter().getZ(), 160)) return 0;
+        BasinLayout layout = basin.layout(seed);
+        if (!layout.touchesStructureZone(box.minX(), box.minZ(), box.maxX(), box.maxZ(), 8)) return 0;
+        int excess = 0;
+        for (int x = box.minX(); x <= box.maxX(); x++) for (int z = box.minZ(); z <= box.maxZ(); z++) {
+            // The lowest rim the game can hand the terrain plan gives the deepest cliff band.
+            Terrain.plan(layout, x, z, sea + 4, sea, column);
+            if (column.kind == Terrain.Kind.FLOOR || column.kind == Terrain.Kind.BAND || column.kind == Terrain.Kind.WATER)
+                excess = Math.max(excess, box.maxY() - (column.y - STRONGHOLD_COVER));
+        }
+        return excess;
+    }
+
+    /** Boxes of stronghold portal rooms reaching this chunk; the world tree's roots keep out of them. */
+    static List<BoundingBox> portalRooms(StructureManager structures, ChunkPos pos) {
+        List<BoundingBox> rooms = new ArrayList<>();
+        for (StructureStart start : structures.startsForStructure(pos, s -> s instanceof StrongholdStructure))
+            for (StructurePiece piece : start.getPieces())
+                if (piece instanceof StrongholdPieces.PortalRoom) rooms.add(piece.getBoundingBox());
+        return rooms;
     }
 
     /**

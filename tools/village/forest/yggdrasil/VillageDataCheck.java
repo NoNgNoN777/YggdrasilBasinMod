@@ -70,6 +70,59 @@ public class VillageDataCheck {
         @Override public void addDebugScreenInfo(List<String> out, RandomState random, BlockPos pos) {}
     }
 
+    /** Generates every stronghold of the seed's rings that comes near a basin, sinks it, and checks the result. */
+    static void strongholds(RegistryAccess access, NoiseBasedChunkGenerator noise, BiomeSource source, RandomState random,
+                            StructureTemplateManager templates, LevelHeightAccessor heights, long seed) {
+        var structure = access.registryOrThrow(Registries.STRUCTURE).get(ResourceLocation.withDefaultNamespace("stronghold"));
+        var set = access.registryOrThrow(Registries.STRUCTURE_SET).get(ResourceLocation.withDefaultNamespace("strongholds"));
+        var state = noise.createState(access.lookupOrThrow(Registries.STRUCTURE_SET), random, seed);
+        var ring = state.getRingPositionsFor((net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement) set.placement());
+        Worldgen.overworld = noise;
+        var column = new Terrain.Column();
+        int total = 0, touched = 0, capped = 0, roots = 0, maxDrop = 0, worstLeft = 0, lowest = 999;
+        for (ChunkPos pos : ring) {
+            Basin basin = Basin.at(seed, pos.getMiddleBlockX(), pos.getMiddleBlockZ());
+            if (!basin.reaches(pos.getMiddleBlockX(), pos.getMiddleBlockZ(), 200)) continue;
+            StructureStart start = structure.generate(access, noise, source, random, templates, seed, pos, 0, heights, h -> true);
+            if (!start.isValid()) continue;
+            total++;
+            int before = 0, top = -999;
+            for (var p : start.getPieces()) before = Math.max(before, Worldgen.exposure(seed, p.getBoundingBox(), 63, column));
+            if (before == 0) continue;
+            touched++;
+            int y0 = start.getPieces().get(0).getBoundingBox().minY();
+            Worldgen.sinkStronghold(noise, seed, structure, start);
+            int drop = y0 - start.getPieces().get(0).getBoundingBox().minY();
+            int left = 0, min = 999, portal = 0;
+            net.minecraft.world.level.levelgen.structure.BoundingBox room = null;
+            for (var p : start.getPieces()) {
+                left = Math.max(left, Worldgen.exposure(seed, p.getBoundingBox(), 63, column));
+                min = Math.min(min, p.getBoundingBox().minY());
+                if (p instanceof net.minecraft.world.level.levelgen.structure.structures.StrongholdPieces.PortalRoom) { room = p.getBoundingBox(); portal++; }
+            }
+            check(start.getBoundingBox().minY() <= min && start.getBoundingBox().minY() >= min - 12, "cached box follows the move");
+            check(portal == 1, "portal room present");
+            check(min >= Worldgen.STRONGHOLD_FLOOR, "lowest piece " + min);
+            check(left == 0 || min == Worldgen.STRONGHOLD_FLOOR, "still exposed by " + left + " with room to sink, at " + pos);
+            if (left > 0) capped++;
+            maxDrop = Math.max(maxDrop, drop);
+            worstLeft = Math.max(worstLeft, left);
+            lowest = Math.min(lowest, min);
+            TreeShape tree = basin.layout(seed).tree();
+            if (room != null) {
+                boolean hit = false;
+                for (var l : tree.limbs)
+                    if (l.maxX() >= room.minX() && l.minX() <= room.maxX() && l.maxZ() >= room.minZ() && l.minZ() <= room.maxZ()
+                        && l.maxY() >= room.minY() && l.minY() <= room.maxY()) hit = true;
+                if (hit) roots++;
+            }
+            System.out.printf(Locale.ROOT, "stronghold chunk %d,%d (block %d,%d): sank %d, left exposed %d, lowest %d, portal room y %d..%d%n",
+                pos.x, pos.z, pos.getMinBlockX(), pos.getMinBlockZ(), drop, left, min, room == null ? 0 : room.minY(), room == null ? 0 : room.maxY());
+        }
+        System.out.println("strongholds near basins " + total + ", under dug ground " + touched + ", max sink " + maxDrop
+            + ", still exposed " + capped + " (worst " + worstLeft + "), lowest piece " + (touched == 0 ? "-" : lowest) + ", portal rooms in root boxes " + roots);
+    }
+
     @SuppressWarnings("unchecked")
     public static void main(String[] a) throws Exception {
         long seed = Long.parseLong(a[0]);
@@ -217,6 +270,7 @@ public class VillageDataCheck {
             && !Worldgen.villageStart(seed, first.chunkX, first.chunkZ), "no village when structures are off");
         BasinLayout.useVillages(true);
         System.out.println("villages " + found + " avg houses " + (found == 0 ? 0 : totalHouses / (double) found) + " zombie " + zombies + " pieces " + pieceKinds);
+        strongholds(access, noise, source, random, templates, heights, seed);
         System.out.println(failures == 0 ? "CHECK OK" : "CHECK FAILED " + failures);
         storage.close();
         System.exit(failures == 0 ? 0 : 1);

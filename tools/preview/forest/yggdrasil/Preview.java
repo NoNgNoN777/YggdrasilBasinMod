@@ -72,7 +72,8 @@ public final class Preview {
         double maxExtent = 0, maxTree = 0, minArea = 1e9, maxArea = 0, ms = 0;
         int n = 0, leaks = 0, badFalls = 0, fewFalls = 0, fewRamps = 0, badView = 0, brokenCreeks = 0, creekCount = 0, creekOnRamp = 0;
         double worstOut = 0;
-        int cutOff = 0, seaFalls = 0, seaFallsOpen = 0, logs = 0, limbs = 0, bridges = 0, boulders = 0, boulderBasins = 0, villages = 0, padBad = 0, decorInPad = 0, boxOutside = 0, villageRelief = 0, links = 0, pathGaps = 0, pathSteps = 0, docks = 0, dockDry = 0, rimPts = 0, rimFull = 0, rimWet = 0, rimCapped = 0, rimHigh = 0;
+        Map<Integer, Integer> seaWidths = new TreeMap<>();
+        int portDry = 0, portShallow = 0, portDrowned = 0, walkInSeaPool = 0, cutOff = 0, seaFalls = 0, seaFallsOpen = 0, logs = 0, limbs = 0, bridges = 0, boulders = 0, boulderBasins = 0, villages = 0, padBad = 0, decorInPad = 0, boxOutside = 0, villageRelief = 0, links = 0, pathGaps = 0, pathSteps = 0, docks = 0, dockDry = 0, rimPts = 0, rimFull = 0, rimWet = 0, rimCapped = 0, rimHigh = 0;
         double crestMax = 0;
         for (int gx = -10; gx <= 10; gx++) for (int gz = -10; gz <= 10; gz++) {
             long t0 = System.nanoTime();
@@ -114,6 +115,14 @@ public final class Preview {
             cutOff += disconnectedFalls(l, false);
             if (l.seaFall != null) {
                 seaFalls++;
+                seaWidths.merge(l.seaWidth(), 1, Integer::sum);
+                for (BasinLayout.Polyline w : l.walkways) for (int i = 0; i < w.n; i++) {
+                    BasinLayout.Pool[] pool = new BasinLayout.Pool[1];
+                    if (l.waterEdge(w.x[i], w.z[i], pool) >= 0 || pool[0] == null || !l.seaPools.contains(pool[0])) continue;
+                    var at = new Terrain.Column();
+                    Terrain.plan(l, (int) Math.floor(w.x[i]), (int) Math.floor(w.z[i]), 70, 63, at);
+                    if (at.water != Terrain.NONE && at.deck == Terrain.NONE) walkInSeaPool++;
+                }
                 BasinLayout.Fall f = l.seaFall;
                 if (FAKE.water((int) (f.x() - f.nx() * l.seaLen), (int) (f.z() - f.nz() * l.seaLen)) == 2) seaFallsOpen++;
             }
@@ -163,6 +172,27 @@ public final class Preview {
                         if (d >= len) break;
                     }
                 }
+                // The port: pier columns over water two deep past the first block, open water beyond the head, walkways dry,
+                // no decoration in it.
+                for (int i = 2; i <= v.dock.length() + VillageSite.TURN; i++)
+                    for (int w = i <= v.dock.length() ? -1 : -VillageSite.TURN / 2;
+                         w <= (i <= v.dock.length() ? 1 : VillageSite.TURN / 2 - 1); w++) {
+                    int px = v.dock.x() + v.dock.ax() * i - v.dock.az() * w, pz = v.dock.z() + v.dock.az() * i + v.dock.ax() * w;
+                    Terrain.plan(l, px, pz, fakeTop(l.seed, px, pz, false), 63, c);
+                    if (c.water == Terrain.NONE) portDry++;
+                    else if (i > v.dock.length() && c.water - c.y < 2) portShallow++;
+                    if (i > v.dock.length() && c.deck != Terrain.NONE)
+                        throw new IllegalStateException("Bridge blocks boat turning area at " + px + "," + pz
+                            + " seed " + seed + " dock " + v.dock.x() + "," + v.dock.z());
+                }
+                for (BasinLayout.Polyline path : l.walkways) for (int i = 0; i < path.n; i++) {
+                    if (BasinLayout.edge(v.harbour, path.x[i], path.z[i]) >= 0) continue;
+                    Terrain.plan(l, (int) Math.floor(path.x[i]), (int) Math.floor(path.z[i]), 70, 63, c);
+                    if (c.water != Terrain.NONE && c.water - c.y >= 2 && c.deck == Terrain.NONE) portDrowned++;
+                }
+                for (BasinLayout.Log g : l.logs()) for (int i = 0; i < g.len(); i++)
+                    if (v.nearHarbour(g.alongX() ? g.x() + i : g.x(), g.alongX() ? g.z() : g.z() + i, -5)) decorInPad++;
+                for (BasinLayout.Boulder bd : l.boulders()) if (v.nearHarbour(bd.x(), bd.z(), -5)) decorInPad++;
                 if (v.dock != null) {
                     docks++;
                     for (int i = 1; i <= v.dock.length(); i++) {
@@ -199,6 +229,8 @@ public final class Preview {
                 + "  creeks=%d  brokenCreeks=%d (a centre point with no water)  creeksOverFans=%d  worstCreekOutside=%.1f blocks%n"
                 + "  fallsNotReachingPond=%d (water-only side-by-side walk from each plunge pool)%n"
                 + "  seaFalls=%d (channel ends in sea %d)  creekLogs=%d  limbs=%d  bridges=%d  boulders=%d in %d basins%n  villages=%d padColumnsBad=%d decorInPad=%d jigsawCornersOffPad=%d meanRelief=%.1f%n  villageLinks=%d pathGaps=%d pathSteps=%d docks=%d dockColumnsWithoutWater=%d%n"
+                + "  portDryColumns=" + portDry + " portShallowTurning=" + portShallow + " walkwaysDrownedByPort=" + portDrowned + "%n"
+                + "  seaFallWidths=" + seaWidths + "  walkwayPointsDrownedByCurtainPools=" + walkInSeaPool + "%n"
                 + "  rim points=%d: full ridge %.1f%%, faded by water %.1f%%, cut by region edge %.2f%%, ground already high %.1f%%, highest crest Y=%.0f%n",
             seed, n, kinds, minArea, maxArea, maxExtent, BasinLayout.MAX_EXTENT, maxTree, Basin.MARGIN, leaks, badFalls, fewFalls, fewRamps, badView, ms / n,
             creekCount, brokenCreeks, creekOnRamp, worstOut, cutOff, seaFalls, seaFallsOpen, logs, limbs, bridges, boulders, boulderBasins, villages, padBad, decorInPad, boxOutside, villages == 0 ? 0 : (double) villageRelief / villages, links, pathGaps, pathSteps, docks, dockDry,
@@ -272,6 +304,16 @@ public final class Preview {
             for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) cols.add(key((int) Math.floor(p.x[i]) + dx, (int) Math.floor(p.z[i]) + dz));
         for (BasinLayout.Pool p : l.pools)
             for (int dx = (int) -p.r() - 3; dx <= p.r() + 3; dx++) for (int dz = (int) -p.r() - 3; dz <= p.r() + 3; dz++) cols.add(key((int) Math.floor(p.x()) + dx, (int) Math.floor(p.z()) + dz));
+        VillageSite port = l.village();
+        if (port != null) for (int i = 0; i < port.harbour.n; i++)
+            for (int dx = -13; dx <= 13; dx++) for (int dz = -13; dz <= 13; dz++) cols.add(key((int) Math.floor(port.harbour.x[i]) + dx, (int) Math.floor(port.harbour.z[i]) + dz));
+        // The whole sea channel, out to its mouth, with a margin on both sides.
+        if (l.seaFall != null) {
+            BasinLayout.Fall f = l.seaFall;
+            double reach = f.half() * 1.5 + 8;
+            for (double along = -34; along <= l.seaLen + 6; along += .7) for (double side = -reach; side <= reach; side += .7)
+                cols.add(key((int) Math.floor(f.x() - f.nx() * along - f.nz() * side), (int) Math.floor(f.z() - f.nz() * along + f.nx() * side)));
+        }
         if (l.lakeR > 0 && lakeChecks.getAndDecrement() > 0) {
             int rad = (int) (l.lakeR + l.lakeNoise + 20);
             for (int dx = -rad; dx <= rad; dx++) for (int dz = -rad; dz <= rad; dz++)
