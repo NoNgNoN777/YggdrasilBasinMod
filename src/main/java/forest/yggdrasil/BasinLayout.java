@@ -1215,7 +1215,9 @@ public final class BasinLayout {
         int fall = Terrain.waterfall(this, x, z), spring = Terrain.springY(this, x, z, sea);
         if (fall == 1 && y == spring || fall == 2 && y <= spring) return true;
         if (y <= sea - 1 && y >= sea - 4 && inside(x + .5, z + .5) < 2 && seaChannel(x + .5, z + .5) < seaHalf()) return true;
-        return y <= waterY && y >= waterY - 4 && waterEdge(x + .5, z + .5, null) < .5;
+        VillageSite v = village();
+        return y <= waterY && y >= waterY - 4
+            && (waterEdge(x + .5, z + .5, null) < .5 || v != null && edge(v.harbour, x + .5, z + .5) < .5);
     }
 
     /** Evenly spaced creek centre points over all creeks as {x, z}. */
@@ -1355,10 +1357,10 @@ public final class BasinLayout {
         return village;
     }
 
-    /** Whether (x,z) is on the village pad, blend ring or paths, or within margin blocks of them. */
+    /** Whether (x,z) is on the village pad, blend ring, paths or harbour, or within margin blocks of them. */
     boolean nearVillage(double x, double z, double margin) {
         VillageSite v = village();
-        return v != null && (v.covers(x, z, margin) || v.pathDistance(x, z) < margin + 1.5);
+        return v != null && (v.covers(x, z, margin) || v.pathDistance(x, z) < margin + 1.5 || v.nearHarbour(x, z, margin));
     }
 
     private boolean nearLog(double x, double z, double margin) {
@@ -1653,6 +1655,13 @@ public final class BasinLayout {
     }
 
     // ---------------------------------------------------------------- polyline with a coarse spatial index
+
+    /** Distance outside a widened polyline (negative inside), or +infinity beyond its reach. */
+    static double edge(Polyline line, double x, double z) {
+        double[] w = new double[1];
+        double d = line.distance(x, z, w);
+        return d == Double.POSITIVE_INFINITY ? d : d - w[0];
+    }
 
     static final class Polyline {
         final double[] x, z, w;
