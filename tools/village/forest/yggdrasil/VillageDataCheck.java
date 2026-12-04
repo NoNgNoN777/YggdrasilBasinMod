@@ -32,6 +32,7 @@ import net.minecraft.world.level.levelgen.*;
 import net.minecraft.world.level.levelgen.structure.*;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.*;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.storage.LevelStorageSource;
 
 /**
@@ -40,6 +41,9 @@ import net.minecraft.world.level.storage.LevelStorageSource;
  * the real biome source, answering base height through the mod's own Worldgen.baseHeight.
  *
  * Needs the NeoForge 21.1.268 server libraries on the classpath. args: seed villages repoRoot
+ *
+ * With villages written as rate:R it instead measures how many of the (2R+1)^2 basins round the origin end up with an
+ * assembled village, and prints the site table of the concept page's basin finder.
  */
 public class VillageDataCheck {
     static int failures;
@@ -123,10 +127,162 @@ public class VillageDataCheck {
             + ", still exposed " + capped + " (worst " + worstLeft + "), lowest piece " + (touched == 0 ? "-" : lowest) + ", portal rooms in root boxes " + roots);
     }
 
+    /** Every template of the mod loads, and every block state in it names real blocks, properties and values. */
+    static void templates(Path repo) throws Exception {
+        Path dir = repo.resolve("src/main/resources/data/yggdrasil/structure/rootbank");
+        List<Path> files;
+        try (var list = Files.list(dir)) { files = list.sorted().toList(); }
+        int states = 0;
+        for (Path file : files) {
+            var tag = net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+            var palette = tag.getList("palette", 10);
+            for (int i = 0; i < palette.size(); i++) {
+                var entry = palette.getCompound(i);
+                var id = ResourceLocation.parse(entry.getString("Name"));
+                check(BuiltInRegistries.BLOCK.containsKey(id), file.getFileName() + " block " + id);
+                Block block = BuiltInRegistries.BLOCK.get(id);
+                var props = entry.getCompound("Properties");
+                for (var property : block.getStateDefinition().getProperties())
+                    check(props.contains(property.getName()) || block.getStateDefinition().getPossibleStates().size() == 1,
+                        file.getFileName() + " " + id + " leaves " + property.getName() + " unset");
+                for (String key : props.getAllKeys()) {
+                    var property = block.getStateDefinition().getProperty(key);
+                    check(property != null && property.getValue(props.getString(key)).isPresent(), file.getFileName() + " " + id + " " + key + "=" + props.getString(key));
+                }
+                states++;
+            }
+            var loaded = new StructureTemplate();
+            loaded.load(BuiltInRegistries.BLOCK.asLookup(), tag);
+            check(loaded.getSize().getX() > 0, file.getFileName() + " loads");
+        }
+        System.out.println("templates " + files.size() + " palette entries " + states);
+    }
+
+    static final class Town {
+        int dwellings, beds, villagers, low = 999, high = -999;
+        double far;
+        Map<String, Integer> kinds = new TreeMap<>();
+
+        void add(Town t) {
+            dwellings += t.dwellings;
+            beds += t.beds;
+            villagers += t.villagers;
+            t.kinds.forEach((k, n) -> kinds.merge(k, n, Integer::sum));
+        }
+    }
+
+    static String layoutOf(StructureStart start) {
+        return start.getPieces().stream().map(p -> ((PoolElementStructurePiece) p).getElement() + "@" + p.getBoundingBox() + p.getRotation())
+            .collect(Collectors.joining(";"));
+    }
+
+    static final List<String> CIVIC = List.of("rootbank/trade_hall", "rootbank/market", "rootbank/warehouse");
+    static final List<String> SPECIAL = List.of("rootbank/commons");
+
+    static boolean dwelling(String name) {
+        return name.contains("rootbank/cottage_") || name.contains("plains_small_house") || name.contains("plains_big_house");
+    }
+
+    /** Counts a town and checks it: the plaza, the four arms, every lot filled, one of each civic building, floors on
+     *  the pad, nothing past it and no two buildings in each other. */
+    static Town town(VillageSite v, StructureStart start) {
+        Town t = new Town();
+        List<net.minecraft.world.level.levelgen.structure.BoundingBox> lots = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        int arms = 0, plazas = 0, golems = 0;
+        for (var piece : start.getPieces()) {
+            var box = piece.getBoundingBox();
+            String name = ((PoolElementStructurePiece) piece).getElement().toString();
+            for (int px : new int[] {box.minX(), box.maxX() + 1}) for (int pz : new int[] {box.minZ(), box.maxZ() + 1})
+                t.far = Math.max(t.far, v.pad(px, pz));
+            if (name.contains("villagers/")) { t.villagers++; continue; }
+            if (name.contains("iron_golem")) { golems++; continue; }
+            // Cats, animals, farm crops and flowers the vanilla houses add from their own pools.
+            if (!name.contains("Single[") || name.contains("/cats") || name.contains("common/") || name.contains("garden_lamp")) continue;
+            check(!name.contains("plains_lamp"), "plains lamp replaced");
+            if (name.contains("rootbank/plaza")) { plazas++; check(box.minY() == v.padY, "plaza floor " + (box.minY() - v.padY)); }
+            else if (name.contains("rootbank/arm_")) { arms++; check(box.minY() == v.padY, "arm floor " + (box.minY() - v.padY)); }
+            else {
+                int rel = box.minY() - v.padY;
+                t.low = Math.min(t.low, rel);
+                t.high = Math.max(t.high, rel);
+                check(name.contains("rootbank/") ? rel == 0 : Math.abs(rel) <= 1, "building floor " + rel + " " + name);
+                lots.add(box);
+                names.add(name);
+                if (dwelling(name)) t.dwellings++;
+                String kind = name.replaceAll(".*(rootbank/[a-z_]+|village/plains/houses/[a-z_0-9]+).*", "$1");
+                t.kinds.merge(kind, 1, Integer::sum);
+                var element = (PoolElementStructurePiece) piece;
+                t.beds += beds(element);
+            }
+        }
+        check(plazas == 1 && arms == 4, "plaza " + plazas + " arms " + arms);
+        check(golems >= 1, "iron golem");
+        check(lots.size() == 24, "lots filled " + lots.size() + " of 24");
+        for (String civic : CIVIC) check(names.stream().filter(n -> n.contains(civic)).count() == 1, "one " + civic);
+        check(names.stream().filter(n -> SPECIAL.stream().anyMatch(n::contains)).count() == 1, "one special building");
+        check(t.dwellings >= 15 && t.dwellings <= 22, "dwellings " + t.dwellings);
+        check(t.villagers >= t.dwellings, "villagers " + t.villagers + " for " + t.dwellings + " dwellings");
+        // Like vanilla, a few more villagers may spawn than there are beds; a handful, not a crowd.
+        check(t.villagers <= t.beds + 8, "villagers " + t.villagers + " against " + t.beds + " beds");
+        check(t.far <= VillageSite.A + 1e-6, "pieces on the pad, farthest " + t.far);
+        for (int i = 0; i < lots.size(); i++) for (int j = i + 1; j < lots.size(); j++)
+            check(!lots.get(i).intersects(lots.get(j)), "buildings overlap " + names.get(i) + " " + names.get(j));
+        return t;
+    }
+
+    static StructureTemplateManager manager;
+
+    static int beds(PoolElementStructurePiece piece) {
+        String id = piece.getElement().toString().replaceAll(".*Left\\[([a-z0-9_.:/-]+)\\].*", "$1");
+        var template = manager.getOrCreate(ResourceLocation.parse(id));
+        int n = 0;
+        for (var block : List.of(Blocks.WHITE_BED, Blocks.YELLOW_BED, Blocks.RED_BED, Blocks.GREEN_BED, Blocks.BROWN_BED))
+            n += (int) template.filterBlocks(BlockPos.ZERO, new StructurePlaceSettings(), block).stream()
+                .filter(b -> b.state().getValue(net.minecraft.world.level.block.BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.HEAD).count();
+        return n;
+    }
+
+    static void rate(int radius, long seed, RegistryAccess access, Structure village, ChunkGenerator generator, NoiseBasedChunkGenerator noise,
+                     BiomeSource source, RandomState random, StructureTemplateManager templates, LevelHeightAccessor heights) {
+        int basins = 0, rolled = 0, sites = 0, built = 0, links = 0;
+        long worst = 0, total = 0;
+        StringBuilder table = new StringBuilder();
+        for (int gx = -radius; gx <= radius; gx++) for (int gz = -radius; gz <= radius; gz++) {
+            basins++;
+            if (VillageSite.rolls(seed, Basin.cell(seed, gx, gz))) rolled++;
+            long t0 = System.nanoTime();
+            VillageSite v = Worldgen.villageIn(seed, gx * 768 + 1, gz * 768 + 1);
+            long spent = System.nanoTime() - t0;
+            total += spent;
+            worst = Math.max(worst, spent);
+            if (v == null) continue;
+            sites++;
+            Worldgen.overworld = generator;
+            StructureStart start = village.generate(access, generator, source, random, templates, seed, new ChunkPos(v.chunkX, v.chunkZ), 0, heights, village.biomes()::contains);
+            if (!start.isValid()) continue;
+            Worldgen.overworld = noise;
+            boolean allowed = Worldgen.allowStructure(access, noise, seed, village, start);
+            Worldgen.overworld = generator;
+            if (!allowed) continue;
+            int before = failures;
+            town(v, start);
+            if (failures != before) continue;
+            built++;
+            if (v.link != null) links++;
+            if (Math.max(Math.abs(gx), Math.abs(gz)) <= 3)
+                table.append(table.isEmpty() ? "" : ",").append('"').append(gx).append(',').append(gz).append("\":[")
+                    .append(v.chunkX * 16).append(',').append(v.padY + 1).append(',').append(v.chunkZ * 16).append(']');
+        }
+        System.out.printf(Locale.ROOT, "RATE seed %d basins %d rolled %d sites %d built %d = %.1f%% of basins (links %d), search per basin avg %.0f ms worst %.0f ms%n",
+            seed, basins, rolled, sites, built, 100.0 * built / basins, links, total / 1e6 / basins, worst / 1e6);
+        System.out.println("DETAIL \"" + seed + "\": {" + table + "}");
+    }
+
     @SuppressWarnings("unchecked")
     public static void main(String[] a) throws Exception {
         long seed = Long.parseLong(a[0]);
-        int wanted = Integer.parseInt(a[1]);
+        int wanted = a[1].startsWith("rate:") ? 0 : Integer.parseInt(a[1]);
         Path repo = Path.of(a[2]);
         net.neoforged.fml.loading.LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
         net.minecraft.SharedConstants.tryDetectVersion();
@@ -185,12 +341,7 @@ public class VillageDataCheck {
         }
         check(Math.abs(mossy / 20000.0 - .3) < .02, "30% mossy, got " + mossy / 20000.0);
 
-        // The root lamp parses as a structure template.
-        var lampTag = net.minecraft.nbt.NbtIo.readCompressed(repo.resolve("src/main/resources/data/yggdrasil/structure/rootbank/root_lamp.nbt"),
-            net.minecraft.nbt.NbtAccounter.unlimitedHeap());
-        var lamp = new StructureTemplate();
-        lamp.load(BuiltInRegistries.BLOCK.asLookup(), lampTag);
-        check(lamp.getSize().getY() == 6, "lamp size");
+        templates(repo);
 
         // Real jigsaw assembly on village basins.
         var presets = access.registryOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST);
@@ -205,11 +356,19 @@ public class VillageDataCheck {
         BasinLayout.useBiomes(seed, Worldgen.biomes(source, random));
         var storage = LevelStorageSource.createDefault(Files.createTempDirectory("yggcheck")).createAccess("w");
         var templates = new StructureTemplateManager(resources, storage, DataFixers.getDataFixer(), BuiltInRegistries.BLOCK.asLookup());
+        manager = templates;
         var heights = LevelHeightAccessor.create(-64, 384);
 
+        if (a[1].startsWith("rate:")) {
+            rate(Integer.parseInt(a[1].substring(5)), seed, access, village, generator, noise, source, random, templates, heights);
+            System.out.println(failures == 0 ? "CHECK OK" : "CHECK FAILED " + failures);
+            storage.close();
+            System.exit(failures == 0 ? 0 : 1);
+        }
         VillageSite first = null;
-        int found = 0, totalHouses = 0, zombies = 0;
-        Map<String, Integer> pieceKinds = new TreeMap<>();
+        int found = 0;
+        Town sum = new Town();
+        int minDwellings = 999, maxDwellings = 0;
         for (int ring = 0; ring < 12 && found < wanted; ring++)
             for (int gx = -ring; gx <= ring && found < wanted; gx++)
                 for (int gz = -ring; gz <= ring && found < wanted; gz++) {
@@ -231,36 +390,15 @@ public class VillageDataCheck {
                     Worldgen.overworld = noise;
                     check(Worldgen.allowStructure(access, noise, seed, village, start), "mod allows its village");
                     Worldgen.overworld = generator;
-                    double far = 0;
-                    int houses = 0, offGround = 0, rigid = 0, low = 999, high = -999;
-                    boolean zombie = false;
-                    for (var piece : start.getPieces()) {
-                        var box = piece.getBoundingBox();
-                        for (int px : new int[] {box.minX(), box.maxX() + 1}) for (int pz : new int[] {box.minZ(), box.maxZ() + 1})
-                            far = Math.max(far, v.pad(px, pz));
-                        String name = ((PoolElementStructurePiece) piece).getElement().toString();
-                        if (name.contains("zombie")) zombie = true;
-                        if (name.contains("village/plains/houses/") || name.contains("zombie/houses/")) houses++;
-                        if (name.contains("root_lamp")) pieceKinds.merge("root lamp", 1, Integer::sum);
-                        if (name.contains("plains_lamp_1")) pieceKinds.merge("plains lamp", 1, Integer::sum);
-                        if (name.contains("streets/")) pieceKinds.merge("street", 1, Integer::sum);
-                        if (name.contains("town_centers/")) pieceKinds.merge("town centre", 1, Integer::sum);
-                        if (name.contains("villagers")) pieceKinds.merge("villager", 1, Integer::sum);
-                        if (name.contains("iron_golem")) pieceKinds.merge("golem", 1, Integer::sum);
-                        // A vanilla house keeps its floor one block below the surface the start was projected to.
-                        if (name.contains("houses/")) {
-                            rigid++;
-                            low = Math.min(low, box.minY() - v.padY);
-                            high = Math.max(high, box.minY() - v.padY);
-                            if (box.minY() < v.padY - 2 || box.minY() > v.padY + 2) offGround++;
-                        }
-                    }
-                    if (zombie) zombies++;
-                    totalHouses += houses;
-                    check(far <= VillageSite.A + 1e-6, "pieces on the pad, farthest " + far);
-                    check(offGround == 0, offGround + "/" + rigid + " house floors off the pad height");
-                    System.out.printf(Locale.ROOT, "village %d,%d at %d,%d padY %d: pieces %d houses %d, house floor rel pad %d..%d, farthest corner %.1f of %.1f%s%n",
-                        gx, gz, v.chunkX * 16, v.chunkZ * 16, v.padY, start.getPieces().size(), houses, low, high, far, VillageSite.A, zombie ? " (zombie)" : "");
+                    Town t = town(v, start);
+                    // The same start twice is the same town: nothing depends on the order chunks load.
+                    StructureStart again = village.generate(access, generator, source, random, templates, seed, new ChunkPos(v.chunkX, v.chunkZ), 0, heights, village.biomes()::contains);
+                    check(layoutOf(start).equals(layoutOf(again)), "same layout on a second generation");
+                    sum.add(t);
+                    minDwellings = Math.min(minDwellings, t.dwellings);
+                    maxDwellings = Math.max(maxDwellings, t.dwellings);
+                    System.out.printf(Locale.ROOT, "village %d,%d at %d,%d padY %d: pieces %d dwellings %d beds %d villagers %d, floors rel pad %d..%d, farthest corner %.1f of %.1f%n",
+                        gx, gz, v.chunkX * 16, v.chunkZ * 16, v.padY, start.getPieces().size(), t.dwellings, t.beds, t.villagers, t.low, t.high, t.far, VillageSite.A);
                 }
         check(found == wanted, "found " + found + " of " + wanted + " villages");
         // A world with Generate Structures off: no site, so no pad, paths, dock or locate line either.
@@ -269,7 +407,8 @@ public class VillageDataCheck {
         check(first != null && Worldgen.villageIn(seed, first.chunkX, first.chunkZ) == null
             && !Worldgen.villageStart(seed, first.chunkX, first.chunkZ), "no village when structures are off");
         BasinLayout.useVillages(true);
-        System.out.println("villages " + found + " avg houses " + (found == 0 ? 0 : totalHouses / (double) found) + " zombie " + zombies + " pieces " + pieceKinds);
+        System.out.println("villages " + found + " dwellings " + minDwellings + ".." + maxDwellings + " avg " + (found == 0 ? 0 : sum.dwellings / (double) found)
+            + " beds avg " + (found == 0 ? 0 : sum.beds / (double) found) + " villagers avg " + (found == 0 ? 0 : sum.villagers / (double) found) + " pieces " + sum.kinds);
         strongholds(access, noise, source, random, templates, heights, seed);
         System.out.println(failures == 0 ? "CHECK OK" : "CHECK FAILED " + failures);
         storage.close();

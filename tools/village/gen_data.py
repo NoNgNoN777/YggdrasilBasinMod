@@ -1,18 +1,25 @@
-"""Generates the Rootbank village data from the vanilla 1.21.1 client jar:
-template pools (copies of the Plains pools), processor lists and the root-lamp piece.
+"""Generates the Rootbank village data: the town's own templates (templates.py), the jigsaw pools that fill its lots,
+processor lists built from the vanilla 1.21.1 client jar, and the structure.
 
 usage: python gen_data.py <path to 1.21.1.jar> <repo root>
 """
-import gzip, io, json, os, struct, sys, zipfile
+import gzip, io, json, os, shutil, struct, sys, zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import nbt, templates
 
 JAR, REPO = sys.argv[1], sys.argv[2]
 DATA = os.path.join(REPO, 'src', 'main', 'resources', 'data', 'yggdrasil')
 Z = zipfile.ZipFile(JAR)
 
-POOLS = ['town_centers', 'houses', 'streets', 'decor', 'terminators', 'trees',
-         'zombie/houses', 'zombie/streets', 'zombie/decor']
-# Vanilla pool ids the village pieces ask for, redirected to our copies in this structure only.
-ALIASES = ['streets', 'houses', 'decor', 'terminators', 'trees', 'zombie/streets', 'zombie/houses', 'zombie/decor']
+# Pool elements: (template, weight). Vanilla houses are named without a namespace.
+CIVIC = {'trade_hall': [('own:trade_hall', 1)], 'market': [('own:market', 1)], 'warehouse': [('own:warehouse', 1)],
+         'special': [('own:commons', 1)]}
+DWELLINGS = [('own:cottage_small', 4), ('own:cottage_family', 4), ('own:cottage_tall', 4)] + \
+            [('plains_small_house_%d' % i, 1) for i in range(1, 9)] + [('plains_big_house_1', 1)]
+# The mixed lot: another home, a farm or a vanilla workshop.
+MIXED = [('own:cottage_small', 3), ('own:cottage_family', 3), ('plains_small_farm_1', 6),
+         ('plains_cartographer_1', 2), ('plains_temple_3', 2), ('plains_masons_house_1', 2)]
 
 
 def read(path):
@@ -73,46 +80,7 @@ def processor_list(vanilla):
     return 'yggdrasil:rootbank/' + name
 
 
-def convert(element):
-    kind = element['element_type']
-    if kind in ('minecraft:legacy_single_pool_element', 'minecraft:single_pool_element'):
-        element['processors'] = processor_list(element['processors'])
-    elif kind == 'minecraft:list_pool_element':
-        for e in element['elements']:
-            convert(e)
-    elif kind not in ('minecraft:feature_pool_element', 'minecraft:empty_pool_element'):
-        raise SystemExit('unknown element type ' + kind)
-
-
-for pool in POOLS:
-    j = read('data/minecraft/worldgen/template_pool/village/plains/%s.json' % pool)
-    for e in j['elements']:
-        convert(e['element'])
-    if j['fallback'].startswith('minecraft:village/plains/'):
-        j['fallback'] = 'yggdrasil:rootbank/' + j['fallback'].split('village/plains/')[1]
-    if pool == 'decor':
-        lamps = [e for e in j['elements'] if e['element'].get('location') == 'minecraft:village/plains/plains_lamp_1']
-        assert len(lamps) == 1 and lamps[0]['weight'] == 2
-        lamps[0]['weight'] = 1
-        j['elements'].insert(1, {'element': {'element_type': 'minecraft:legacy_single_pool_element',
-                                             'location': 'yggdrasil:rootbank/root_lamp',
-                                             'processors': {'processors': []}, 'projection': 'rigid'}, 'weight': 1})
-    write('worldgen/template_pool/rootbank/%s.json' % pool, j)
-
-for name, body in sorted(LISTS.items()):
-    write('worldgen/processor_list/rootbank/%s.json' % name, body)
-
-write('worldgen/structure/rootbank_village.json', {
-    'type': 'minecraft:jigsaw', 'biomes': '#yggdrasil:has_structure/rootbank_village',
-    'max_distance_from_center': 64, 'pool_aliases': [
-        {'type': 'minecraft:direct', 'alias': 'minecraft:village/plains/' + a, 'target': 'yggdrasil:rootbank/' + a}
-        for a in ALIASES],
-    'project_start_to_heightmap': 'WORLD_SURFACE_WG', 'size': 5, 'spawn_overrides': {},
-    'start_height': {'absolute': 0}, 'start_pool': 'yggdrasil:rootbank/town_centers',
-    'step': 'surface_structures', 'terrain_adaptation': 'none', 'use_expansion_hack': True})
-
-
-# ---------------------------------------------------------------- the root lamp piece
+# ---------------------------------------------------------------- structure files
 
 def utf(s):
     b = s.encode('utf-8')
@@ -138,28 +106,88 @@ def payload(v):
     raise TypeError(v)
 
 
-def root_lamp():
-    """Mossy cobblestone foot (the jigsaw), three dark oak fences, a Shroomlight head and a dark oak slab cap."""
-    palette = [
-        {'Name': 'minecraft:jigsaw', 'Properties': {'orientation': 'down_south'}},
-        {'Name': 'minecraft:dark_oak_fence', 'Properties': {'east': 'false', 'north': 'false', 'south': 'false', 'waterlogged': 'false', 'west': 'false'}},
-        {'Name': 'minecraft:shroomlight'},
-        {'Name': 'minecraft:dark_oak_slab', 'Properties': {'type': 'bottom', 'waterlogged': 'false'}},
-        {'Name': 'minecraft:moss_carpet'},
-    ]
-    blocks = [{'pos': [1, 0, 1], 'state': 0, 'nbt': {
-        'name': 'minecraft:bottom', 'target': 'minecraft:bottom', 'pool': 'minecraft:empty',
-        'final_state': 'minecraft:mossy_cobblestone', 'joint': 'rollable', 'id': 'minecraft:jigsaw'}}]
-    blocks += [{'pos': [1, y, 1], 'state': 1} for y in (1, 2, 3)]
-    blocks += [{'pos': [1, 4, 1], 'state': 2}, {'pos': [1, 5, 1], 'state': 3},
-               {'pos': [0, 0, 1], 'state': 4}, {'pos': [2, 0, 0], 'state': 4}]
-    root = {'DataVersion': 3955, 'size': [3, 6, 3], 'palette': palette, 'blocks': blocks, 'entities': []}
+def structure_file(name, root):
     _, body = payload(root)
-    p = os.path.join(DATA, 'structure', 'rootbank', 'root_lamp.nbt')
+    p = os.path.join(DATA, 'structure', 'rootbank', name + '.nbt')
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, 'wb') as f:
         f.write(gzip.compress(b'\x0a' + utf('') + body, mtime=0))
 
 
-root_lamp()
-print('pools', len(POOLS), 'processor lists', sorted(LISTS), 'aliases', len(ALIASES))
+def vanilla_extent(name):
+    """(blocks before the entrance, blocks after it, depth) of a vanilla house entered from its west side."""
+    buf = gzip.decompress(Z.read('data/minecraft/structure/village/plains/houses/%s.nbt' % name))
+    root = nbt.parse(buf)
+    pal = root.get('palette') or root['palettes'][0]
+    doors = [(b['pos'], pal[b['state']]['Properties']['orientation']) for b in root['blocks']
+             if pal[b['state']]['Name'] == 'minecraft:jigsaw' and b['nbt']['name'] == 'minecraft:building_entrance']
+    assert len(doors) == 1 and doors[0][1] == 'west_up' and doors[0][0][0] == 0, (name, doors)
+    z = doors[0][0][2]
+    return z, root['size'][2] - 1 - z, root['size'][0]
+
+
+def own_extent(name):
+    b = templates.OWN[name]()
+    doors = [pos for pos, c in b.cells.items() if c[0] == 'minecraft:jigsaw' and c[2]['name'] == 'minecraft:building_entrance']
+    assert len(doors) == 1 and doors[0][0] == 0, (name, doors)
+    return doors[0][2], b.size[2] - 1 - doors[0][2], b.size[0]
+
+
+VANILLA_LISTS = None
+
+
+def element(template, kind):
+    """A pool element for template, after checking that it fits a lot of this kind."""
+    own = template.startswith('own:')
+    name = template[4:] if own else template
+    extent = own_extent(name) if own else vanilla_extent(name)
+    assert all(e <= m for e, m in zip(extent, templates.LIMITS[kind])), (template, extent, 'does not fit', kind)
+    if own:
+        return {'element_type': 'minecraft:single_pool_element', 'location': 'yggdrasil:rootbank/' + name,
+                'processors': processor_list('minecraft:mossify_20_percent'), 'projection': 'rigid'}
+    location = 'minecraft:village/plains/houses/' + name
+    pool = read('data/minecraft/worldgen/template_pool/village/plains/houses.json')
+    source = next(e['element'] for e in pool['elements'] if e['element'].get('location') == location)
+    return {'element_type': source['element_type'], 'location': location,
+            'processors': processor_list(source['processors']), 'projection': 'rigid'}
+
+
+def pool(name, elements):
+    write('worldgen/template_pool/rootbank/%s.json' % name, {'elements': elements, 'fallback': 'minecraft:empty'})
+
+
+templates.check_lots()
+for sub in ('worldgen/template_pool/rootbank', 'worldgen/processor_list/rootbank', 'structure/rootbank'):
+    shutil.rmtree(os.path.join(DATA, sub), ignore_errors=True)
+
+# Streets: the plaza and its four arms, written as they are (no processors: the bell and lamps stay put).
+for name in ('plaza', 'arm_hall', 'arm_market', 'arm_warehouse', 'arm_special'):
+    structure_file(name, templates.OWN[name]().tree())
+    pool('town_centers' if name == 'plaza' else name, [{'weight': 1, 'element': {
+        'element_type': 'minecraft:single_pool_element', 'location': 'yggdrasil:rootbank/' + name,
+        'processors': {'processors': []}, 'projection': 'rigid'}}])
+
+own = {t[4:] for choices in list(CIVIC.values()) + [DWELLINGS, MIXED] for t, _ in choices if t.startswith('own:')}
+for name in sorted(own):
+    structure_file(name, templates.OWN[name]().tree())
+for name, choices in CIVIC.items():
+    pool(name, [{'weight': w, 'element': element(t, 'civic')} for t, w in choices])
+pool('dwellings', [{'weight': w, 'element': element(t, 'dwelling')} for t, w in DWELLINGS])
+pool('mixed', [{'weight': w, 'element': element(t, 'mixed')} for t, w in MIXED])
+
+# The one vanilla pool the borrowed houses still ask for besides villagers: their garden lamps become ours.
+structure_file('garden_lamp', templates.OWN['garden_lamp']().tree())
+pool('decor', [{'weight': 1, 'element': {'element_type': 'minecraft:single_pool_element', 'location': 'yggdrasil:rootbank/garden_lamp',
+                                         'processors': {'processors': []}, 'projection': 'rigid'}}])
+
+for name, body in sorted(LISTS.items()):
+    write('worldgen/processor_list/rootbank/%s.json' % name, body)
+
+write('worldgen/structure/rootbank_village.json', {
+    'type': 'minecraft:jigsaw', 'biomes': '#yggdrasil:has_structure/rootbank_village',
+    'max_distance_from_center': 64, 'project_start_to_heightmap': 'WORLD_SURFACE_WG', 'size': 6,
+    'pool_aliases': [{'type': 'minecraft:direct', 'alias': 'minecraft:village/plains/decor', 'target': 'yggdrasil:rootbank/decor'}],
+    'spawn_overrides': {}, 'start_height': {'absolute': 0}, 'start_jigsaw_name': 'yggdrasil:center',
+    'start_pool': 'yggdrasil:rootbank/town_centers', 'step': 'surface_structures', 'terrain_adaptation': 'none',
+    'use_expansion_hack': False})
+print('templates', len(own) + 6, 'processor lists', sorted(LISTS), 'reach', templates.pad_reach())
