@@ -12,7 +12,8 @@ import java.util.*;
  * outside. The 25% roll comes from the seed before any search.
  *
  * When no walkway crosses the pad, a straight dirt link runs from the bell to the nearest walkway over dry floor,
- * bridging creeks; a site without such a link is not used. A dock is added when wide water lies close enough.
+ * bridging creeks. Rootbank is a river-port village: a site is used only when it has both that link (if needed) and a
+ * dock on water close enough to walk to; otherwise the next candidate is tried, and a basin without one has no village.
  * Both paths are checked block by block on the planned terrain (BasinLayout.village answers null while the search runs,
  * so Terrain.plan does not recurse): no step along them is higher than one block, the way back up included.
  */
@@ -32,7 +33,7 @@ public final class VillageSite {
 
     /** Link to the walkway, or null when a walkway already crosses the pad. */
     final BasinLayout.Polyline link;
-    /** Dock and the path leading to it, both null without wide water nearby. */
+    /** Every village has its dock and the path leading to it. */
     final Dock dock;
     final BasinLayout.Polyline dockPath;
 
@@ -134,7 +135,8 @@ public final class VillageSite {
                 if (link == null) continue;
             }
             Dock dock = dock(L, x, z);
-            BasinLayout.Polyline dockPath = dock == null ? null : line(x, z, dock.x() + .5, dock.z() + .5);
+            if (dock == null) continue;
+            BasinLayout.Polyline dockPath = line(x, z, dock.x() + .5, dock.z() + .5);
             return new VillageSite(c.chunkX, c.chunkZ, f.padY, f.relief, f.riverside, link, dock, dockPath);
         }
         return null;
