@@ -50,7 +50,7 @@ jobs:
           report = Path(sys.argv[1]).read_text(encoding="utf-8")
           expected_zero = (
               "waterLeaks", "brokenCreeks", "padColumnsBad", "decorInPad",
-              "jigsawCornersOffPad", "pathGaps", "dockColumnsWithoutWater",
+              "layoutCornersOffPad", "pathGaps", "pathSteps", "dockColumnsWithoutWater",
           )
           failures = []
           for metric in ("villages", "docks", *expected_zero):

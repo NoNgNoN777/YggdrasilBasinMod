@@ -3,7 +3,7 @@ loaderVersion="[4,5)"
 license="All Rights Reserved"
 [[mods]]
 modId="yggdrasil"
-version="0.6.3"
+version="0.8.2"
 displayName="Yggdrasil Basin"
 description="A sunken Overworld biome beneath a world tree."
 [[dependencies.yggdrasil]]

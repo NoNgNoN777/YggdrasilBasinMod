@@ -8,6 +8,9 @@ build/qa/javac.args
 *.jar
 *.class
 logs/
+build/offline-review/
+build/review-*.log
+tools/village/__pycache__/
 
 # Ready-to-install builds are kept on purpose
 !release/*.jar

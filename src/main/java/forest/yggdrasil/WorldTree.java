@@ -1,5 +1,6 @@
 package forest.yggdrasil;
 
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -7,6 +8,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /** Places the basin's tree skeleton into one chunk. Every chunk clips the same skeleton to its own bounds. */
@@ -18,7 +20,7 @@ final class WorldTree {
 
     private WorldTree() {}
 
-    static void draw(WorldGenLevel region, ChunkAccess chunk, TreeShape tree) {
+    static void draw(WorldGenLevel region, ChunkAccess chunk, TreeShape tree, List<BoundingBox> keepOut) {
         int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ(), x1 = x0 + 15, z1 = z0 + 15;
         if (x1 < tree.minX || x0 > tree.maxX || z1 < tree.minZ || z0 > tree.maxZ) return;
         int minY = chunk.getMinBuildHeight(), maxY = chunk.getMaxBuildHeight() - 1;
@@ -54,7 +56,7 @@ final class WorldTree {
                 double t = l.len2() == 0 ? 0 : Math.clamp((px * l.vx() + py * l.vy() + pz * l.vz()) / l.len2(), 0, 1);
                 double ox = px - t * l.vx(), oy = py - t * l.vy(), oz = pz - t * l.vz();
                 double d2 = ox * ox + oy * oy + oz * oz, r = l.ra() + (l.rb() - l.ra()) * t;
-                if (d2 > r * r) continue;
+                if (d2 > r * r || inside(keepOut, x, y, z)) continue;
                 boolean shell = d2 >= sq(Math.max(0, r - 1.1));
                 int light = shell ? tree.light(l, x, y, z, oy / Math.sqrt(Math.max(d2, 1e-6)), ox, oz) : TreeShape.NO_GLOW;
                 BlockState state = light == TreeShape.SHROOM ? GLOW : light == TreeShape.GLOWSTONE ? BEAD : BARK;
@@ -68,6 +70,12 @@ final class WorldTree {
             if (!open(region, pos, voxel.x(), voxel.y(), voxel.z())) continue;
             chunk.setBlockState(pos.set(voxel.x(), voxel.y(), voxel.z()), GLOW, false);
         }
+    }
+
+    private static boolean inside(List<BoundingBox> boxes, int x, int y, int z) {
+        for (BoundingBox b : boxes)
+            if (x >= b.minX() && x <= b.maxX() && y >= b.minY() && y <= b.maxY() && z >= b.minZ() && z <= b.maxZ()) return true;
+        return false;
     }
 
     private static final int[][] FACES = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
