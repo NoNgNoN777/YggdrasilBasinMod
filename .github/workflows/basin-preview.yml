@@ -1,0 +1,67 @@
+name: Basin preview CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: basin-preview-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  basin-preview:
+    name: Basin preview checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile dependency-free world generation preview
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/basin-classes"
+          javac --release 21 -encoding UTF-8 -d "$RUNNER_TEMP/basin-classes" \
+            src/main/java/forest/yggdrasil/{Noise,Basin,BasinLayout,TreeShape,Terrain,RootLightPaths,VillageSite}.java \
+            tools/preview/forest/yggdrasil/Preview.java
+      - name: Check terrain and village planning across three seeds
+        shell: bash
+        run: |
+          # This does not compile NeoForge integration or launch Minecraft.
+          for seed in 12345 42 9876; do
+            log="$RUNNER_TEMP/basin-preview-$seed.log"
+            java -Xmx2g -Djava.awt.headless=true -cp "$RUNNER_TEMP/basin-classes" \
+              forest.yggdrasil.Preview "$seed" "$RUNNER_TEMP/basin-preview" stats | tee "$log"
+            python3 - "$log" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          report = Path(sys.argv[1]).read_text(encoding="utf-8")
+          expected_zero = (
+              "waterLeaks", "brokenCreeks", "padColumnsBad", "decorInPad",
+              "layoutCornersOffPad", "pathGaps", "pathSteps", "dockColumnsWithoutWater",
+          )
+          failures = []
+          for metric in ("villages", "docks", *expected_zero):
+              values = re.findall(rf"\b{re.escape(metric)}=(\d+)\b", report)
+              if len(values) != 1:
+                  failures.append(f"{metric}: expected exactly one metric")
+              elif metric in expected_zero and int(values[0]) != 0:
+                  failures.append(f"{metric}: expected 0, got {values[0]}")
+              elif metric not in expected_zero and int(values[0]) == 0:
+                  failures.append(f"{metric}: seed exercised no cases")
+          if failures:
+              sys.exit("\n".join(failures))
+          PY
+          done
