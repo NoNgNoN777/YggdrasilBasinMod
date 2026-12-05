@@ -26,6 +26,8 @@ Output: `build/yggdrasil-basin-0.8.2.jar`
 
 A ready-to-install copy of the current version is kept in [release/](release/).
 
+`/yggdrasil locate` requires permission level 2 (OP on a server, or cheats enabled in singleplayer).
+
 ## Offline review
 
 Run with PowerShell 7 and JDK 21. This compiles the mod and checks templates, loot codecs, real-biome village assembly, structures-off behaviour and strongholds without launching Minecraft:
