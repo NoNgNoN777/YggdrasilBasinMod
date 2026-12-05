@@ -15,7 +15,7 @@
 ## ต้องทำก่อนลง Beta
 
 - [ ] **1. License:** ตอนนี้ `neoforge.mods.toml` เป็น `All Rights Reserved` และไม่มีไฟล์ `LICENSE` ต้องเลือกว่าจะเปิดโค้ด (เช่น MIT หรือ LGPL) หรือสงวนสิทธิ์ แล้วเพิ่มไฟล์ `LICENSE`
-- [ ] **2. จำกัดคำสั่ง `/yggdrasil locate`:** ตอนนี้ทุกคนบน server ใช้หาแอ่งได้ ให้เพิ่ม `.requires(s -> s.hasPermission(2))` ใน `Yggdrasil.java` ให้ OP ใช้ได้เท่านั้น
+- [x] **2. จำกัดคำสั่ง `/yggdrasil locate`:** คำสั่งหลักตรวจ `hasPermission(2)` แล้ว ผู้เล่นทั่วไปใช้ไม่ได้ ต้องเป็น OP ระดับ 2 ขึ้นไป หรือเปิด cheats ใน singleplayer
 - [ ] **3. ข้อมูลมอด:** ใส่ `authors`, `logoFile`, `displayURL`, `issueTrackerURL` และคำอธิบายยาวใน `neoforge.mods.toml` พร้อมเพิ่มไฟล์โลโก้
 - [ ] **4. ทดสอบ 0.4.0 ในเกม:** ทำตามรายการใน [HOME-TEST-HANDOFF.md](HOME-TEST-HANDOFF.md) ให้ครบ
   - เนินไม่กลวง

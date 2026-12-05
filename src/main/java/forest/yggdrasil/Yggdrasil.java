@@ -61,7 +61,9 @@ public final class Yggdrasil {
     }
 
     private static void commands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("yggdrasil").then(Commands.literal("locate").executes(ctx -> {
+        event.getDispatcher().register(Commands.literal("yggdrasil")
+            .requires(source -> source.hasPermission(2))
+            .then(Commands.literal("locate").executes(ctx -> {
             var source = ctx.getSource();
             if (source.getLevel().dimension() != Level.OVERWORLD) {
                 source.sendFailure(Component.literal("Yggdrasil grows in the Overworld."));
