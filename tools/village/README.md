@@ -1,6 +1,6 @@
 # Village planning tools
 
-Prototypes behind [VILLAGE-PLAN.md](../../VILLAGE-PLAN.md). Nothing here ships in the mod.
+Prototypes behind [VILLAGE-PLAN.md](../../docs/archive/VILLAGE-PLAN.md). Nothing here ships in the mod.
 
 - `nbt.py`, `render_nbt.py`: read vanilla structure `.nbt` files and draw them isometric, as vanilla or with the planned Rootbank block swaps (`rb:` prefix). `custom:rootlamp` and `custom:dock` draw the two new pieces.
   Extract `data/minecraft/structure/village/plains/` from the 1.21.1 client jar first, then:

@@ -1,6 +1,6 @@
 param([string]$Install = 'D:/minecraft/Install', [string]$JavaBin = "$Install/java/Jre_21/bin/java.exe")
 $ErrorActionPreference='Stop'
-Set-Location "$PSScriptRoot/game"
+Set-Location (Join-Path $PSScriptRoot "../../build/qa/game")
 $libs="$install/libraries"
 $nf=Get-Content "$install/versions/neoforge-21.1.268/neoforge-21.1.268.json" -Raw | ConvertFrom-Json
 $mc=Get-Content "$install/versions/1.21.1/1.21.1.json" -Raw | ConvertFrom-Json

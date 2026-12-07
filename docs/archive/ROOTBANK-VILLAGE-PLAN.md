@@ -1,3 +1,5 @@
+> Historical design notes; version-specific claims below are not the current release status. See [publishing checklist](../PUBLISHING.md).
+
 # Rootbank · จุดสำรวจและหมู่บ้านท่าน้ำ (ฉบับปรับให้เป็นธรรมชาติ · 3 ธันวาคม 2569)
 
 ฉบับแรกของ Codex วางจุดสำรวจ 5 จุดกับหมู่บ้านท่าน้ำ ฉบับนี้ปรับให้ทุกอย่างดูเหมือนเกิดเองจากต้นไม้ น้ำ และพื้นแอ่ง ไม่มีของที่ดูคนสร้างนอกจากหมู่บ้าน และตัดส่วนที่ระบบน้ำของมอดทำไม่ได้
