@@ -8,7 +8,10 @@ public class RouteSurvey {
     public static void main(String[] args) throws Exception {
         Locale.setDefault(Locale.ROOT);
         long[] seeds = {12345, 42, 9876, 2715643205197661502L};
-        try (PrintWriter sample = new PrintWriter(args[0], "UTF-8")) {
+        try (PrintWriter sample = new PrintWriter(args[0], "UTF-8");
+             PrintWriter rows = args.length > 1 ? new PrintWriter(args[1], "UTF-8")
+                 : new PrintWriter(java.io.Writer.nullWriter())) {
+            rows.print("seed,cell_x,cell_z,basin_x,basin_z,tree_x,tree_y,tree_z,town_x,pad_y,town_z,dock_x,deck_y,dock_z,dock_ax,dock_az,dock_length,creek_near_arch\n");
             boolean saved = false;
             for (long seed : seeds) {
                 BasinLayout.useBiomes(seed, Preview.fakeBiomes(seed));
@@ -19,7 +22,11 @@ public class RouteSurvey {
                     BasinLayout l = basin.layout(seed);
                     maxOffset = Math.max(maxOffset, Math.hypot(l.treeX-basin.x(), l.treeZ-basin.z()));
                     VillageSite v = l.village();
-                    if (v == null) continue;
+                    rows.printf("%d,%d,%d,%d,%d,%.1f,%d,%.1f,", seed,x,z,basin.x(),basin.z(),l.treeX,l.treeBaseY,l.treeZ);
+                    if (v == null) {
+                        rows.print(",,,,,,,,,na\n");
+                        continue;
+                    }
                     towns++;
                     // The exact widened segment is a slice of the original creek.
                     var creek = l.creeks.stream().min(java.util.Comparator.comparingDouble(c ->
@@ -27,6 +34,9 @@ public class RouteSurvey {
                     double gap = Double.POSITIVE_INFINITY;
                     for (var r : l.tree().roots)
                         gap = Math.min(gap, creek.distance(r.archX(), r.archZ(), null));
+                    var dock = v.dock;
+                    rows.printf("%.0f,%d,%.0f,%d,%d,%d,%d,%d,%d,%b\n", v.x,v.padY,v.z,dock.x(),
+                        l.waterY+1,dock.z(),dock.ax(),dock.az(),dock.length(),gap<=16);
                     if (gap > 16) continue;
                     close++;
                     if (saved) continue;
@@ -43,6 +53,7 @@ public class RouteSurvey {
                 }
                 System.out.printf("%d 25 %d %d %.1f%n",seed,towns,close,maxOffset);
             }
+            if (rows.checkError() || sample.checkError()) throw new java.io.IOException("Could not write survey");
             if (!saved) throw new IllegalStateException("no example within survey bound");
         }
     }
