@@ -1,5 +1,7 @@
 # Build and verification
 
+Branch 0.9.x: [implementation plan, current status and next task](HANDOFF-0.9.md).
+
 Run commands from the repository root with PowerShell 7 and JDK 21. The build currently uses a local Minecraft installation containing NeoForge 21.1.268; it is not a standalone Gradle build.
 
 ```powershell
