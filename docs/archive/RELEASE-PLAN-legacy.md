@@ -1,8 +1,10 @@
+> Historical design notes; version-specific claims below are not the current release status. See [publishing checklist](../PUBLISHING.md).
+
 # แผนเตรียมลง CurseForge · 2 ธันวาคม 2569
 
 เป้าหมายแรกคือปล่อยรุ่น **0.4.x Beta** บน CurseForge ให้คนอื่นโหลดไปเล่น หลังจากนั้นค่อยออก 1.0 เป็นรุ่น Release
 
-รุ่นสำหรับทดสอบที่บ้าน ณ 3 ธันวาคม 2569 คือ **0.6.3** รอผลในเกมก่อนตัดสินใจเผยแพร่บน CurseForge ดู [ผลตรวจล่าสุดและรายการทดสอบ](HOME-TEST-HANDOFF.md)
+รุ่นสำหรับทดสอบที่บ้าน ณ 3 ธันวาคม 2569 คือ **0.6.3** รอผลในเกมก่อนตัดสินใจเผยแพร่บน CurseForge ดู [ผลตรวจล่าสุดและรายการทดสอบ](../TESTING.md)
 
 ## สถานะเมื่อเขียนแผนเผยแพร่ (0.4.0)
 
@@ -17,7 +19,7 @@
 - [ ] **1. License:** ตอนนี้ `neoforge.mods.toml` เป็น `All Rights Reserved` และไม่มีไฟล์ `LICENSE` ต้องเลือกว่าจะเปิดโค้ด (เช่น MIT หรือ LGPL) หรือสงวนสิทธิ์ แล้วเพิ่มไฟล์ `LICENSE`
 - [x] **2. จำกัดคำสั่ง `/yggdrasil locate`:** คำสั่งหลักตรวจ `hasPermission(2)` แล้ว ผู้เล่นทั่วไปใช้ไม่ได้ ต้องเป็น OP ระดับ 2 ขึ้นไป หรือเปิด cheats ใน singleplayer
 - [ ] **3. ข้อมูลมอด:** ใส่ `authors`, `logoFile`, `displayURL`, `issueTrackerURL` และคำอธิบายยาวใน `neoforge.mods.toml` พร้อมเพิ่มไฟล์โลโก้
-- [ ] **4. ทดสอบ 0.4.0 ในเกม:** ทำตามรายการใน [HOME-TEST-HANDOFF.md](HOME-TEST-HANDOFF.md) ให้ครบ
+- [ ] **4. ทดสอบ 0.4.0 ในเกม:** ทำตามรายการใน [HOME-TEST-HANDOFF.md](../TESTING.md) ให้ครบ
   - เนินไม่กลวง
   - น้ำตกจากทะเลไหลถูกที่
   - บ้านในหมู่บ้านบนเนินไม่จมดินหรือลอย

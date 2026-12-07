@@ -1,3 +1,5 @@
+> Historical design notes; version-specific claims below are not the current release status. See [publishing checklist](../PUBLISHING.md).
+
 # แผน 0.7.x · stronghold น้ำตกยักษ์จากทะเล และหมู่บ้านท่าเรือ (ฉบับปรับก่อนลงมือ 4 ธันวาคม 2569)
 
 > **สถานะ 4 ธันวาคม 2569:** ทำครบ 0.7.0–0.7.3 แล้ว ตรวจนอกเกมผ่าน ยังไม่ได้ทดสอบในเกม ผลวัดอยู่ใต้หัวข้อของแต่ละรุ่น

@@ -1,3 +1,5 @@
+> Historical design notes; version-specific claims below are not the current release status. See [publishing checklist](../PUBLISHING.md).
+
 # Rootbank · ชุมชนการค้าแห่งแอ่งอิกดราซิล
 
 แผนออกแบบหลัง 0.7.3 จากคำขอวันที่ 4 ธันวาคม 2569 ตัวเลขเป็นเป้าหมายทดลองก่อนลงม็อด

@@ -31,11 +31,11 @@ if ($WithProbe) {
     $mods = New-Item -ItemType Directory -Force build/qa/game/mods
     $modJar = (Resolve-Path build/yggdrasil-basin-0.8.2.jar).Path
     $probeArgs = @('--release','21','-encoding','UTF-8','-proc:none','-classpath',
-        ('"' + (($classpath + $modJar) -join ';') + '"'),'-d','build/qa/classes','build/qa/Probe.java')
+        ('"' + (($classpath + $modJar) -join ';') + '"'),'-d','build/qa/classes','tools/qa/Probe.java')
     $probeArgs.Replace('\','/') | Set-Content build/qa/javac.args -Encoding utf8NoBOM
     & "$JdkBin/javac.exe" '@build/qa/javac.args'
     if ($LASTEXITCODE) { throw 'Probe compilation failed' }
-    & "$JdkBin/jar.exe" --create --file "$($mods.FullName)/probe.jar" -C $qaClasses.FullName . -C build/qa/res .
+    & "$JdkBin/jar.exe" --create --file "$($mods.FullName)/probe.jar" -C $qaClasses.FullName . -C tools/qa/res .
     if ($LASTEXITCODE) { throw 'Probe packaging failed' }
     Copy-Item -LiteralPath $modJar -Destination $mods.FullName
 }
