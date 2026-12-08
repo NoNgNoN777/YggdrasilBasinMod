@@ -27,7 +27,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
- * In-game check for Yggdrasil Basin 0.8.2. Creates a fresh world, generates the chunks that matter around two basins
+ * In-game check for Yggdrasil Basin 0.9.0. Creates a fresh world, generates the chunks that matter around two basins
  * (the one nearest spawn and the most sea-facing one nearby), prints BASIN_QA lines, waits ten seconds of ticks so
  * water can move, checks again and quits. Seed: -Dbasin.seed (default 12345).
  */

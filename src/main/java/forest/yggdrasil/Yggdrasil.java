@@ -47,6 +47,8 @@ public final class Yggdrasil {
         ITEMS.register(bus);
         PLACEMENTS.register(bus);
         PROCESSORS.register(bus);
+        NeoForge.EVENT_BUS.addListener(ExpeditionMap::trades);
+        NeoForge.EVENT_BUS.addListener(ExpeditionWorldOrigin::initialSpawn);
         NeoForge.EVENT_BUS.addListener(Yggdrasil::commands);
         NeoForge.EVENT_BUS.addListener(Yggdrasil::levelLoaded);
     }

@@ -10,7 +10,7 @@ Run commands from the repository root with PowerShell 7 and JDK 21. The build cu
 python tools/village/test_templates.py
 ```
 
-Build output: `build/yggdrasil-basin-0.8.2.jar`. Offline logs: `build/offline-review/`. Python 3 template checks need no third-party packages.
+Build output: `build/yggdrasil-basin-0.9.0.jar`. Offline logs: `build/offline-review/`. Python 3 template checks need no third-party packages.
 
 ## Preview without Minecraft
 

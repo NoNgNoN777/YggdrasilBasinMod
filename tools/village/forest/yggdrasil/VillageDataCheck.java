@@ -430,6 +430,28 @@ public class VillageDataCheck {
         Worldgen.overworld = generator;
         Worldgen.overworldSeed = seed;
         BasinLayout.useBiomes(seed, Worldgen.biomes(source, random));
+        // Exercise positive and negative cell boundaries and persist the offer using the game's codec.
+        var ops = access.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+        for (int x : new int[]{-Basin.CELL - 1, -Basin.CELL, -1, 0, Basin.CELL - 1, Basin.CELL}) {
+            for (int run = 0; run < 2; run++) {
+                long begin = System.nanoTime();
+                BasinLayout layout = Basin.nearest(seed, x, -x).layout(seed);
+                long planned = System.nanoTime();
+                var chart = ExpeditionMap.chart(layout, access);
+                var id = new net.minecraft.world.level.saveddata.maps.MapId(81);
+                var offer = ExpeditionMap.offer(layout, id);
+                long micros = (System.nanoTime() - begin) / 1000;
+                var codec = net.minecraft.world.item.trading.MerchantOffer.CODEC;
+                var restored = codec.parse(ops, codec.encodeStart(ops, offer).getOrThrow()).getOrThrow();
+                var stack = restored.assemble();
+                var marker = stack.get(net.minecraft.core.component.DataComponents.MAP_DECORATIONS).decorations().get("yggdrasil_tree");
+                check(id.equals(stack.get(net.minecraft.core.component.DataComponents.MAP_ID)), "map ID after reload");
+                check(marker.x() == Math.round(layout.treeX) && marker.z() == Math.round(layout.treeZ), "tree marker after reload");
+                check(Math.abs(marker.x() - chart.centerX) <= 504 && Math.abs(marker.z() - chart.centerZ) <= 504, "visible marker");
+                check(net.minecraft.world.item.ItemStack.matches(stack, offer.assemble()), "repeat purchase");
+                System.out.println("MAP x=" + x + " run=" + run + " us=" + micros + " mapUs=" + (micros - (planned - begin) / 1000));
+            }
+        }
         var storage = LevelStorageSource.createDefault(Files.createTempDirectory("yggcheck")).createAccess("w");
         var templates = new StructureTemplateManager(resources, storage, DataFixers.getDataFixer(), BuiltInRegistries.BLOCK.asLookup());
         manager = templates;
