@@ -257,6 +257,8 @@ public final class Worldgen {
         }
         var rooms = portalRooms(structures, chunk.getPos());
         WorldTree.draw(region, chunk, tree, rooms);
+        if (ExpeditionWorldOrigin.eligible(region.getLevel()) && region.getLevel().getServer().getWorldData().worldGenOptions().generateStructures())
+            CanopyWalk.draw(layout, chunk, rooms);
         if (ExpeditionWorldOrigin.eligible(region.getLevel()) && layout.touchesChunk(x0,z0)) {
             var village = layout.village();
             if (village != null) {

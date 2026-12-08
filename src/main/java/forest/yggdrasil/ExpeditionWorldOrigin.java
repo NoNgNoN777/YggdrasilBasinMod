@@ -11,7 +11,7 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 final class ExpeditionWorldOrigin extends SavedData {
     private static final String KEY = "yggdrasil_world_origin";
     private static final Factory<ExpeditionWorldOrigin> FACTORY = new Factory<>(
-        () -> new ExpeditionWorldOrigin("0.9.2"), (tag, registries) -> new ExpeditionWorldOrigin(tag.getString("version")));
+        () -> new ExpeditionWorldOrigin("0.9.3"), (tag, registries) -> new ExpeditionWorldOrigin(tag.getString("version")));
     private static volatile ServerLevel eligibleLevel;
     private static volatile ServerLevel journalLevel;
     private final String version;
@@ -20,7 +20,7 @@ final class ExpeditionWorldOrigin extends SavedData {
 
     static void loaded(ServerLevel level) {
         var origin = level.getDataStorage().get(FACTORY, KEY);
-        journalLevel = origin != null && origin.version.equals("0.9.2") ? level : null;
+        journalLevel = origin != null && (origin.version.equals("0.9.2") || origin.version.equals("0.9.3")) ? level : null;
         eligibleLevel = origin != null && origin.version.startsWith("0.9.") ? level : null;
     }
 
@@ -29,7 +29,7 @@ final class ExpeditionWorldOrigin extends SavedData {
 
     static void initialSpawn(LevelEvent.CreateSpawnPosition event) {
         if (event.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD) {
-            var origin = new ExpeditionWorldOrigin("0.9.2");
+            var origin = new ExpeditionWorldOrigin("0.9.3");
             origin.setDirty();
             level.getDataStorage().set(KEY, origin);
             journalLevel = level;
