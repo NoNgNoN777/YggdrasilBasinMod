@@ -55,6 +55,7 @@ public final class Yggdrasil {
 
     private static void levelLoaded(LevelEvent.Load event) {
         if (event.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD) {
+            ExpeditionWorldOrigin.loaded(level);
             Worldgen.overworldSeed = level.getSeed();
             Worldgen.overworld = level.getChunkSource().getGenerator();
             BasinLayout.useVillages(level.getServer().getWorldData().worldGenOptions().generateStructures());

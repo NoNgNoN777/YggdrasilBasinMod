@@ -18,7 +18,7 @@ try {
     $extra = Join-Path $Install 'libraries/net/minecraft/client/1.21.1-20240808.144430/client-1.21.1-20240808.144430-extra.jar'
     if (-not (Test-Path -LiteralPath $extra)) { throw "Missing vanilla data: $extra" }
     New-Item -ItemType Directory -Force build/offline-review | Out-Null
-    & "$JdkBin/javac.exe" --release 21 -proc:none -encoding UTF-8 -cp "$cp;build/classes" -d build/offline-review tools/village/forest/yggdrasil/VillageDataCheck.java
+    & "$JdkBin/javac.exe" --release 21 -proc:none -encoding UTF-8 -cp "$cp;build/classes" -d build/offline-review tools/village/forest/yggdrasil/VillageDataCheck.java tools/expeditions/LandingSurvey.java
     if ($LASTEXITCODE) { throw 'Offline checker compilation failed' }
     $count = if ($Radius -gt 0) { "rate:$Radius" } else { "$Villages" }
     foreach ($seed in $Seeds) {

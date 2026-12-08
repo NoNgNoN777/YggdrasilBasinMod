@@ -266,7 +266,7 @@ public class VillageDataCheck {
         var ops = net.minecraft.resources.RegistryOps.create(com.mojang.serialization.JsonOps.INSTANCE, access);
         var keys = new java.util.TreeSet<String>();
         int tables = 0, items = 0;
-        for (String name : List.of("trade_hall", "manor", "archive", "cargo")) {
+        for (String name : List.of("trade_hall", "manor", "archive", "cargo", "old_landing")) {
             String json = Files.readString(repo.resolve("src/main/resources/data/yggdrasil/loot_table/chests/rootbank/" + name + ".json"));
             var parsed = net.minecraft.world.level.storage.loot.LootTable.DIRECT_CODEC.parse(ops, com.google.gson.JsonParser.parseString(json));
             check(parsed.error().isEmpty(), "loot table " + name + " " + parsed.error().map(Object::toString).orElse(""));
@@ -335,6 +335,7 @@ public class VillageDataCheck {
             Town t = town(v, start);
             if (failures != before) continue;
             built++;
+            LandingSurvey.measure(seed, gx, gz, Basin.cell(seed, gx, gz).layout(seed), v);
             if (t.kinds.containsKey("rootbank/manor")) manors++;
             if (v.link != null) links++;
             if (Math.max(Math.abs(gx), Math.abs(gz)) <= 3)

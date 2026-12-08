@@ -37,6 +37,12 @@ public final class VillageSite {
     final Dock dock;
     final BasinLayout.Polyline dockPath;
     final BasinLayout.Polyline harbour;
+    final int portCreek, portSegment;
+    private OldLandingPlan.Result landing;
+    synchronized OldLandingPlan.Result landing(BasinLayout layout) {
+        if (landing == null) landing = OldLandingPlan.survey(layout, this);
+        return landing;
+    }
 
     public final int chunkX, chunkZ;
     /** Pad centre (the start chunk corner) and the height of the pad's top block. */
@@ -58,6 +64,8 @@ public final class VillageSite {
         this.link = link;
         this.dock = port.dock();
         this.harbour = port.harbour();
+        this.portCreek = port.creek();
+        this.portSegment = port.segment();
         this.dockPath = dockPath;
     }
 
@@ -255,7 +263,7 @@ public final class VillageSite {
     private static final int PORT_FLAT = 6, PORT_EASE = 10;
 
     /** A river port: the widened stretch of creek, the pier on the village side of it and the path from the pad. */
-    private record Port(BasinLayout.Polyline harbour, Dock dock) {}
+    private record Port(BasinLayout.Polyline harbour, Dock dock, int creek, int segment) {}
 
     /** The nearest creek stretch within DOCK_REACH of the blend ring that can open into a port, or null. */
     private static Port port(BasinLayout L, double x, double z, BasinLayout.Polyline link,
@@ -285,7 +293,7 @@ public final class VillageSite {
             Dock d = piers.computeIfAbsent(key * 9 + (ax + 1) * 3 + az + 1,
                 k -> Optional.ofNullable(pier(L, harbour, (int) Math.floor(c.x[i]), (int) Math.floor(c.z[i]), ax, az))).orElse(null);
             if (d != null && walkable(L, x, z, d.x() + .5, d.z() + .5, L.waterY + 1, harbour)
-                    && clearOfTurning(d, link) && clearOfTurning(d, route(x, z, d.x() + .5, d.z() + .5))) return new Port(harbour, d);
+                    && clearOfTurning(d, link) && clearOfTurning(d, route(x, z, d.x() + .5, d.z() + .5))) return new Port(harbour, d, spot.number, i);
         }
         return null;
     }

@@ -1,0 +1,153 @@
+package forest.yggdrasil;
+
+import java.util.*;
+
+/** Derived once, after village search has finished. Grid cells represent the lower corner of a two-block boat footprint. */
+final class OldLandingPlan {
+    private static final int[][] DIRECTIONS={{1,0},{-1,0},{0,1},{0,-1}};
+    record Landing(int x,int z,int ax,int az,int y){
+        boolean contains(int px,int pz){
+            int dx=px-x,dz=pz-z,a=dx*ax+dz*az;
+            return a>=0 && a<=7 && Math.abs(dx*az-dz*ax)<=2;
+        }
+    }
+    record Result(String reason,Landing landing){}
+    static Result survey(BasinLayout layout,VillageSite site){
+        var channel=new Channel(layout,site);
+        var goals=new HashSet<Cell>();
+        boolean near=false;
+        var creek=layout.creeks.get(site.portCreek);
+        for(var root:layout.tree().roots){
+            if(creek.distance(root.archX(),root.archZ(),null)>16) continue;
+            near=true;
+            channel.addLandings(root,goals);
+        }
+        if(!near) return new Result("creek_outside_arch",null);
+        if(goals.isEmpty()) return new Result("no_clear_turn",null);
+        Landing landing=channel.connect(goals);
+        return new Result(landing!=null?"landing":channel.reached?"no_warehouse_space":"channel_disconnected",landing);
+    }
+    private record Cell(int x, int z) {}
+
+    /** Survey on the existing creek, admitting a 16-block bank margin at harbours and lakes. */
+    private static final class Channel {
+        final BasinLayout layout;
+        final VillageSite site;
+        final Map<Cell,Integer> depth = new HashMap<>();
+        final Terrain.Column column = new Terrain.Column();
+
+        Channel(BasinLayout layout, VillageSite site) {
+            this.layout = layout;
+            this.site = site;
+        }
+
+        int clearance(int x, int z) {
+            return depth.computeIfAbsent(new Cell(x,z), p -> {
+                var creek = layout.creeks.get(site.portCreek);
+                if (BasinLayout.edge(creek, x+.5,z+.5) > 16) return 0;
+                Terrain.plan(layout,x,z,70,63,column);
+                int y = layout.waterY;
+                if (column.water != y || column.y >= y) return 0;
+                if (column.deck >= y && column.deck <= y+2) return 0;
+                if (column.deck == y+3 && Math.floorMod(x+z,7)==0) return 0;
+                var dock = site.dock;
+                int dx = x-dock.x(), dz = z-dock.z();
+                int along = dx*dock.ax()+dz*dock.az();
+                if (along >= 0 && along <= dock.length() && Math.abs(dx*dock.az()-dz*dock.ax()) <= 1) return 0;
+                if(obstructed(x,z,y,y+2)) return 0;
+                return y-column.y;
+            });
+        }
+
+        boolean obstructed(int x,int z,int low,int high){
+                for (var log : layout.logs()) {
+                    int a = log.alongX() ? x-log.x() : z-log.z(), r = log.alongX() ? z-log.z() : x-log.x();
+                    if (a<0 || a>=log.len() || r<0 || r>=log.rows()) continue;
+                    boolean bridge = log.wood()==BasinLayout.Log.BRIDGE;
+                    int bottom = bridge ? log.deck() : layout.floorY(x+.5,z+.5)+1;
+                    if (bridge && (a<3 || a>=log.len()-3)) bottom=Math.min(bottom,column.y+1);
+                    if (bottom<=high && bottom+log.layers()>low) return true;
+                }
+                for (var crown : layout.tree().crowns) {
+                    double dx=x+.5-crown.x(), dz=z+.5-crown.z();
+                    double norm=(dx*dx+dz*dz)/(crown.w()*crown.w());
+                    double remaining=1+.08*Math.sin(x*.47)*Math.cos(z*.37)-norm;
+                    if(remaining<0) continue;
+                    double h=crown.h()*Math.sqrt(remaining);
+                    if(low<=crown.y()+h && high>=crown.y()-h) return true;
+                }
+                for (var limb : layout.tree().limbs) {
+                    if(x<limb.minX() || x>limb.maxX() || z<limb.minZ() || z>limb.maxZ() || low>limb.maxY() || high<limb.minY()) continue;
+                    for(int h=low;h<=high;h++){
+                        double px=x+.5-limb.ax(), py=h+.5-limb.ay(), pz=z+.5-limb.az();
+                        double t=limb.len2()==0?0:Noise.clamp((px*limb.vx()+py*limb.vy()+pz*limb.vz())/limb.len2(),0,1);
+                        px-=t*limb.vx(); py-=t*limb.vy(); pz-=t*limb.vz();
+                        double radius=limb.ra()+t*(limb.rb()-limb.ra());
+                        if(px*px+py*py+pz*pz<=radius*radius) return true;
+                    }
+                }
+            return false;
+        }
+        boolean reached;
+        boolean fits(Landing d) {
+            for(int a=0;a<=7;a++) for(int w=-2;w<=2;w++){
+                int x=d.x+a*d.ax-w*d.az,z=d.z+a*d.az+w*d.ax;
+                Terrain.plan(layout,x,z,70,63,column);
+                if(column.y>d.y || column.y<d.y-7 || column.deck!=Terrain.NONE || column.path) return false;
+                if(a<2 && (column.water!=layout.waterY || column.water<=column.y)) return false;
+                if(obstructed(x,z,column.y+1,d.y+4)) return false;
+            }
+            return true;
+        }
+
+        boolean square(int x,int z,int width,int requiredDepth){
+            for(int i=0;i<width;i++) for(int j=0;j<width;j++)
+                if(clearance(x+i,z+j)<requiredDepth) return false;
+            return true;
+        }
+
+        void addLandings(TreeShape.Root root, Set<Cell> goals){
+            int cx=(int)Math.floor(root.archX()),cz=(int)Math.floor(root.archZ());
+            for(int x=cx-19;x<=cx+16;x++) for(int z=cz-19;z<=cz+16;z++)
+                if(Math.hypot(x+3-root.archX(),z+3-root.archZ())<=16 && square(x,z,6,2))
+                    goals.add(new Cell(x+2,z+2));
+        }
+
+        Landing connect(Set<Cell> goals){
+            var d=site.dock;
+            int mid=d.length()+3;
+            int x=d.x()+mid*d.ax(),z=d.z()+mid*d.az();
+            // Match the asymmetric [-3,+2] cross section of VillageSite.pier exactly.
+            int x0=Integer.MAX_VALUE,z0=Integer.MAX_VALUE;
+            for(int i=1;i<=6;i++) for(int w=-3;w<=2;w++){
+                x0=Math.min(x0,d.x()+(d.length()+i)*d.ax()-w*d.az());
+                z0=Math.min(z0,d.z()+(d.length()+i)*d.az()+w*d.ax());
+            }
+            if(!square(x0,z0,6,2)) return null;
+            ArrayDeque<Cell> queue=new ArrayDeque<>();
+            Map<Cell,Cell> parent=new HashMap<>();
+            Cell start=new Cell(x,z); queue.add(start); parent.put(start,null);
+            while(!queue.isEmpty()){
+                var p=queue.remove();
+                if(!square(p.x,p.z,2,1)) continue;
+                if (goals.contains(p)) {
+                    reached = true;
+                    for(int[] dir : DIRECTIONS) {
+                        Landing landing = new Landing(p.x+4*dir[0],p.z+4*dir[1],dir[0],dir[1],layout.waterY+1);
+                        if(!fits(landing)) continue;
+                        boolean free=true;
+                        for(Cell q=p;q!=null && free;q=parent.get(q))
+                            for(int i=0;i<2;i++) for(int j=0;j<2;j++)
+                                if(landing.contains(q.x+i,q.z+j)) free=false;
+                        if(free) return landing;
+                    }
+                }
+                for(int[] dir : DIRECTIONS) {
+                    var next=new Cell(p.x+dir[0],p.z+dir[1]);
+                    if(!parent.containsKey(next)){parent.put(next,p);queue.add(next);}
+                }
+            }
+            return null;
+        }
+    }
+}

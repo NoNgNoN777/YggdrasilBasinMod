@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '../..')
 try {
     $out = New-Item -ItemType Directory -Force build/expeditions-baseline
-    $sources = 'Noise','Basin','BasinLayout','TreeShape','Terrain','VillageSite','RootLightPaths' |
+    $sources = 'Noise','Basin','BasinLayout','TreeShape','Terrain','VillageSite','OldLandingPlan','RootLightPaths' |
         ForEach-Object { "src/main/java/forest/yggdrasil/$_.java" }
     & "$JdkBin/javac.exe" --release 21 -d $out @sources tools/preview/forest/yggdrasil/Preview.java tools/expeditions/RouteSurvey.java
     if ($LASTEXITCODE) { throw 'Compilation failed' }

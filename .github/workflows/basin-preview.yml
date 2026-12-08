@@ -32,7 +32,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/basin-classes"
           javac --release 21 -encoding UTF-8 -d "$RUNNER_TEMP/basin-classes" \
-            src/main/java/forest/yggdrasil/{Noise,Basin,BasinLayout,TreeShape,Terrain,RootLightPaths,VillageSite}.java \
+            src/main/java/forest/yggdrasil/{Noise,Basin,BasinLayout,TreeShape,Terrain,RootLightPaths,VillageSite,OldLandingPlan}.java \
             tools/preview/forest/yggdrasil/Preview.java
       - name: Check terrain and village planning across three seeds
         shell: bash

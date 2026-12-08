@@ -255,7 +255,12 @@ public final class Worldgen {
             flowers(region, chunk, layout, x0, z0);
             dock(region, layout, x0, z0);
         }
-        WorldTree.draw(region, chunk, tree, portalRooms(structures, chunk.getPos()));
+        var rooms = portalRooms(structures, chunk.getPos());
+        WorldTree.draw(region, chunk, tree, rooms);
+        if (ExpeditionWorldOrigin.eligible(region.getLevel()) && layout.touchesChunk(x0,z0)) {
+            var village = layout.village();
+            if (village != null) OldLanding.draw(region, chunk.getPos(), rooms, village.landing(layout).landing());
+        }
     }
 
     /** Wood of a creek-bank log: the basin's own small-tree mix, with now and then a spruce. */
