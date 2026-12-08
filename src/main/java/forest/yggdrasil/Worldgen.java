@@ -259,7 +259,11 @@ public final class Worldgen {
         WorldTree.draw(region, chunk, tree, rooms);
         if (ExpeditionWorldOrigin.eligible(region.getLevel()) && layout.touchesChunk(x0,z0)) {
             var village = layout.village();
-            if (village != null) OldLanding.draw(region, chunk.getPos(), rooms, village.landing(layout).landing());
+            if (village != null) {
+                var plan = village.landing(layout);
+                OldLanding.draw(region, chunk.getPos(), rooms, plan.landing());
+                RiverJournal.draw(region, chunk.getPos(), plan);
+            }
         }
     }
 

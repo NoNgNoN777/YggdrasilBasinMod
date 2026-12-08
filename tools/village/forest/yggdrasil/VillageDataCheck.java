@@ -335,7 +335,7 @@ public class VillageDataCheck {
             Town t = town(v, start);
             if (failures != before) continue;
             built++;
-            LandingSurvey.measure(seed, gx, gz, Basin.cell(seed, gx, gz).layout(seed), v);
+            LandingSurvey.measure(seed, gx, gz, Basin.cell(seed, gx, gz).layout(seed), v, access);
             if (t.kinds.containsKey("rootbank/manor")) manors++;
             if (v.link != null) links++;
             if (Math.max(Math.abs(gx), Math.abs(gz)) <= 3)

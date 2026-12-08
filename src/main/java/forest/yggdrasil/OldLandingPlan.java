@@ -11,7 +11,10 @@ final class OldLandingPlan {
             return a>=0 && a<=7 && Math.abs(dx*az-dz*ax)<=2;
         }
     }
-    record Result(String reason,Landing landing){}
+    record Bank(int x, int y, int z) {}
+    enum Turn { LANDMARK, LEFT, RIGHT, BACK }
+    record Sign(Bank bank, boolean light, Turn turn) {}
+    record Result(String reason, Landing landing, Bank lectern, List<Sign> signs) {}
     static Result survey(BasinLayout layout,VillageSite site){
         var channel=new Channel(layout,site);
         var goals=new HashSet<Cell>();
@@ -22,11 +25,19 @@ final class OldLandingPlan {
             near=true;
             channel.addLandings(root,goals);
         }
-        if(!near) return new Result("creek_outside_arch",null);
-        if(goals.isEmpty()) return new Result("no_clear_turn",null);
+        Bank lectern = channel.lecternBank();
+        if(!near) return new Result("creek_outside_arch",null,lectern,List.of());
+        if(goals.isEmpty()) return new Result("no_clear_turn",null,lectern,List.of());
         Landing landing=channel.connect(goals);
-        return new Result(landing!=null?"landing":channel.reached?"no_warehouse_space":"channel_disconnected",landing);
+        return new Result(landing!=null?"landing":channel.reached?"no_warehouse_space":"channel_disconnected",landing,lectern,channel.signs);
     }
+    static Turn bearing(int dx,int dz,int nextX,int nextZ) {
+        int dot=dx*nextX+dz*nextZ, cross=dx*nextZ-dz*nextX;
+        if(dot<0 && -dot>=Math.abs(cross)) return Turn.BACK;
+        if(cross==0 || Math.abs(cross)<dot/2.0) return Turn.LANDMARK;
+        return cross>0 ? Turn.RIGHT : Turn.LEFT;
+    }
+
     private record Cell(int x, int z) {}
 
     /** Survey on the existing creek, admitting a 16-block bank margin at harbours and lakes. */
@@ -89,6 +100,94 @@ final class OldLandingPlan {
             return false;
         }
         boolean reached;
+        List<Sign> signs = List.of();
+
+        Bank bank(int x, int z, int height) {
+            Terrain.plan(layout,x,z,70,63,column);
+            if(column.water!=Terrain.NONE || column.deck!=Terrain.NONE || column.path ||
+                Math.abs(column.y-layout.waterY)>3 || site.pathDistance(x+.5,z+.5)<2.5 ||
+                layout.walkDistance(x+.5,z+.5)<3 || layout.nearBoulder(x+.5,z+.5,2) ||
+                obstructed(x,z,column.y+1,column.y+height)) return null;
+            return new Bank(x,column.y+1,z);
+        }
+
+        Bank lecternBank() {
+            var dock=site.dock;
+            for(int side=2;side<=8;side++) for(int back=1;back<=10;back++) for(int sign:new int[]{1,-1}) {
+                Bank b=bank(dock.x()-back*dock.ax()-sign*side*dock.az(),
+                    dock.z()-back*dock.az()+sign*side*dock.ax(),2);
+                if(b!=null) return b;
+            }
+            return null;
+        }
+
+        List<Sign> signs(List<Cell> route, Landing landing) {
+            if(route.size()<24) return List.of();
+            int flagAt=route.size()/3;
+            Turn turn=Turn.LANDMARK;
+            // Only describe a turn where a second creek provides a navigable exit away from this route.
+            for(int i=12;i<route.size()-16;i+=3) {
+                Cell p=route.get(i),before=route.get(i-10),after=route.get(i+10);
+                Turn candidate=bearing(p.x-before.x,p.z-before.z,after.x-p.x,after.z-p.z);
+                if(candidate!=Turn.LANDMARK && alternative(route,i)) {
+                    flagAt=i-6; turn=candidate; break;
+                }
+            }
+            List<Sign> result=new ArrayList<>();
+            Sign flag=bankSign(route,flagAt,landing,false,turn);
+            if(flag==null) {
+                // No bank beside this decision. Use an earlier landmark without issuing a turn there.
+                for(int i=flagAt-4;i>=12 && flag==null;i-=4) {
+                    flag=bankSign(route,i,landing,false,Turn.LANDMARK);
+                    if(flag!=null) flagAt=i;
+                }
+            }
+            if(flag!=null) result.add(flag);
+            Sign lamp=null;
+            for(int i=route.size()-12;i>=flagAt+12 && lamp==null;i-=4) {
+                lamp=bankSign(route,i,landing,true,Turn.LANDMARK);
+                if(lamp!=null && flag!=null && Math.hypot(lamp.bank.x-flag.bank.x,lamp.bank.z-flag.bank.z)<=10)
+                    lamp=null;
+            }
+            if(lamp!=null) result.add(lamp);
+            return List.copyOf(result);
+        }
+
+        boolean alternative(List<Cell> route,int i) {
+            Cell p=route.get(i);
+            for(var creek:layout.creeks) {
+                if(creek==layout.creeks.get(site.portCreek) || BasinLayout.edge(creek,p.x+1,p.z+1)>1) continue;
+                for(int[] dir:DIRECTIONS) {
+                    int x=p.x+10*dir[0],z=p.z+10*dir[1];
+                    if(BasinLayout.edge(creek,x+1,z+1)>0) continue;
+                    boolean distinct=true;
+                    for(int j=Math.max(0,i-20);j<=Math.min(route.size()-1,i+20);j++)
+                        if(Math.hypot(x-route.get(j).x,z-route.get(j).z)<5) distinct=false;
+                    if(!distinct) continue;
+                    int steps=1;
+                    while(steps<=10 && square(p.x+steps*dir[0],p.z+steps*dir[1],2,1)) steps++;
+                    if(steps>10) return true;
+                }
+            }
+            return false;
+        }
+
+        Sign bankSign(List<Cell> route,int i,Landing landing,boolean light,Turn turn) {
+            if(i>=route.size()-1) return null;
+            Cell p=route.get(i);
+            for(int r=2;r<=18;r++) for(int[] dir:DIRECTIONS) {
+                int x=p.x+r*dir[0], z=p.z+r*dir[1];
+                if(landing.contains(x,z) || (!light && landing.contains(x+1,z))) continue;
+                Bank b=bank(x,z,4);
+                if(b==null) continue;
+                if(!light) {
+                    Bank twin=bank(x+1,z,4);
+                    if(twin==null || twin.y!=b.y) continue;
+                }
+                return new Sign(b,light,turn);
+            }
+            return null;
+        }
         boolean fits(Landing d) {
             for(int a=0;a<=7;a++) for(int w=-2;w<=2;w++){
                 int x=d.x+a*d.ax-w*d.az,z=d.z+a*d.az+w*d.ax;
@@ -139,7 +238,13 @@ final class OldLandingPlan {
                         for(Cell q=p;q!=null && free;q=parent.get(q))
                             for(int i=0;i<2;i++) for(int j=0;j<2;j++)
                                 if(landing.contains(q.x+i,q.z+j)) free=false;
-                        if(free) return landing;
+                        if(free) {
+                            List<Cell> route = new ArrayList<>();
+                            for (Cell q=p; q!=null; q=parent.get(q)) route.add(q);
+                            Collections.reverse(route);
+                            signs = signs(route,landing);
+                            return landing;
+                        }
                     }
                 }
                 for(int[] dir : DIRECTIONS) {

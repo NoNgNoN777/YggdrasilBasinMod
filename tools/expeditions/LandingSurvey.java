@@ -10,7 +10,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 /** Necessary endpoint tests before attempting route connectivity. Run on allowed, assembled towns only. */
 final class LandingSurvey {
     private static boolean drewExample;
-    static void measure(long seed, int gx, int gz, BasinLayout layout, VillageSite site) {
+    static void measure(long seed, int gx, int gz, BasinLayout layout, VillageSite site, net.minecraft.core.RegistryAccess access) {
         var creek = layout.creeks.get(site.portCreek);
         double nearest = Double.POSITIVE_INFINITY;
         TreeShape.Root closest = null;
@@ -24,6 +24,10 @@ final class LandingSurvey {
                 closest = root;
             }
         }
+        if (result.lectern()==null) throw new AssertionError("Missing dry lectern site in " + gx + "," + gz);
+        checkBook(result,access);
+        System.out.printf("JOURNAL %d,%d,%d,%d,%d,%s,%s%n",seed,gx,gz,result.lectern().x(),result.lectern().z(),
+            result.landing()==null?"cargo":"guide",result.signs().stream().map(s -> s.light()?"LAMP":s.turn().name()).toList());
         if (result.landing() != null) checkBlocks(result.landing());
         if (!drewExample && result.landing() != null) {
             drawExample(seed, gx, gz, layout, site, closest);
@@ -56,6 +60,32 @@ final class LandingSurvey {
             out.println("</svg>");
             if (out.checkError()) throw new java.io.IOException("Could not write " + path);
         } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
+
+    private static void checkBook(OldLandingPlan.Result result,net.minecraft.core.RegistryAccess access) {
+        if(OldLandingPlan.bearing(0,-10,10,0)!=OldLandingPlan.Turn.RIGHT ||
+            OldLandingPlan.bearing(0,10,10,0)!=OldLandingPlan.Turn.LEFT ||
+            OldLandingPlan.bearing(10,0,-10,0)!=OldLandingPlan.Turn.BACK ||
+            OldLandingPlan.bearing(10,0,10,0)!=OldLandingPlan.Turn.LANDMARK) throw new AssertionError("Boat heading");
+        for(boolean guide:new boolean[]{false,true}) {
+            if(guide && result.landing()==null) continue;
+            var stack=RiverJournal.book(result,guide);
+            var pos=BlockPos.ZERO;
+            var state=Blocks.LECTERN.defaultBlockState();
+            var stand=new net.minecraft.world.level.block.entity.LecternBlockEntity(pos,state);
+            stand.setBook(stack);
+            var saved=stand.saveWithoutMetadata(access);
+            var restored=new net.minecraft.world.level.block.entity.LecternBlockEntity(pos,state);
+            restored.loadWithComponents(saved,access);
+            if(!net.minecraft.world.item.ItemStack.matches(stack,restored.getBook()))
+                throw new AssertionError("Book changed during lectern reload");
+            restored.setBook(net.minecraft.world.item.ItemStack.EMPTY);
+            var empty=new net.minecraft.world.level.block.entity.LecternBlockEntity(pos,state);
+            empty.loadWithComponents(restored.saveWithoutMetadata(access),access);
+            if(!empty.getBook().isEmpty()) throw new AssertionError("Removed book returned");
+            var content=stack.get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
+            if(content==null || content.pages().size()!=1) throw new AssertionError("Expected one page");
+        }
     }
 
     private static void checkBlocks(OldLandingPlan.Landing site) {
