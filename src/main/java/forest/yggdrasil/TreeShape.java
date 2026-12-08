@@ -18,7 +18,19 @@ final class TreeShape {
     enum Part { TRUNK, BRANCH, ROOT, GATE }
 
     record Limb(double ax, double ay, double az, double vx, double vy, double vz, double len2, double ra, double rb,
-                Part part, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {}
+                Part part, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+        double projection(double x, double y, double z) {
+            return len2 == 0 ? 0 : Math.clamp((x*vx + y*vy + z*vz) / len2, 0, 1);
+        }
+        double radius(double t) { return ra + (rb-ra)*t; }
+        boolean contains(int x, int y, int z) {
+            if (x<minX || x>maxX || y<minY || y>maxY || z<minZ || z>maxZ) return false;
+            double dx=x+.5-ax, dy=y+.5-ay, dz=z+.5-az;
+            double t=projection(dx,dy,dz), r=radius(t);
+            dx-=t*vx; dy-=t*vy; dz-=t*vz;
+            return dx*dx+dy*dy+dz*dz<=r*r;
+        }
+    }
 
     record Crown(double x, double y, double z, double w, double h) {}
 

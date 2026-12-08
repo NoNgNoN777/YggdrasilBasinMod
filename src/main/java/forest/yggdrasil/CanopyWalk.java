@@ -15,11 +15,16 @@ final class CanopyWalk {
         Column move(Direction d, int n) { return new Column(x+d.getStepX()*n,z+d.getStepZ()*n); }
     }
     private record Tile(int y, Direction ascent) {}
+    private record Lookout(Column fork, int height, double obstruction) {}
+    BlockPos entryFloor, lookoutFloor;
+    static boolean nearTree(BasinLayout layout, net.minecraft.world.level.ChunkPos chunk) {
+        return chunk.getMaxBlockX() >= layout.treeX-110 && chunk.getMinBlockX() <= layout.treeX+110
+            && chunk.getMaxBlockZ() >= layout.treeZ-110 && chunk.getMinBlockZ() <= layout.treeZ+110;
+    }
     final Map<Long, List<Map.Entry<BlockPos,BlockState>>> chunks = new HashMap<>();
     private static final Map<TreeShape,CanopyWalk> CACHE = Collections.synchronizedMap(new WeakHashMap<>());
     static void draw(BasinLayout layout, ChunkAccess chunk, List<BoundingBox> rooms) {
-        int cx = chunk.getPos().getMinBlockX(), cz = chunk.getPos().getMinBlockZ();
-        if (Math.abs(cx-layout.treeX)>110 || Math.abs(cz-layout.treeZ)>110) return;
+        if (!nearTree(layout,chunk.getPos())) return;
         TreeShape tree = layout.tree();
         CanopyWalk plan;
         synchronized (tree) {
@@ -36,6 +41,10 @@ final class CanopyWalk {
     }
 
     CanopyWalk(BasinLayout layout, TreeShape tree) {
+        List<Lookout> candidates=new ArrayList<>();
+        var town=layout.village();
+        List<double[]> targets=town==null ? layout.waterfallPoints()
+            : List.of(new double[]{town.dock.x(),town.dock.z()});
         // A branch segment ending at a fork has at least two outgoing segments.
         for (var limb : tree.limbs) {
             if (limb.part()!=TreeShape.Part.BRANCH) continue;
@@ -45,10 +54,35 @@ final class CanopyWalk {
             if (arms<2) continue;
             Column fork=new Column((int)Math.floor(x),(int)Math.floor(z));
             int deck=(int)Math.ceil(y+limb.rb());
+            double obstruction=Double.POSITIVE_INFINITY;
+            for(double[] target:targets)
+                obstruction=Math.min(obstruction,viewObstruction(tree,fork,deck,target,layout.waterY));
+            candidates.add(new Lookout(fork,deck,obstruction));
+        }
+        candidates.sort(Comparator.comparingDouble(Lookout::obstruction).thenComparingInt(Lookout::height));
+        for(var candidate:candidates) {
             for (int radius : new int[]{64,72,80,88,96}) for (boolean clockwise : new boolean[]{true,false}) {
-                if (tryRoute(layout,tree,fork,deck,radius,clockwise)) return;
+                if (tryRoute(layout,tree,candidate.fork,candidate.height,radius,clockwise)) return;
             }
         }
+    }
+
+    // Estimate the amount of tree between the lookout and the dock or nearest visible fall.
+    private static double viewObstruction(TreeShape tree, Column fork, int deck, double[] target, int targetY) {
+        double dx=target[0]-fork.x, dz=target[1]-fork.z, distance=Math.max(1,Math.hypot(dx,dz));
+        int blocked=0;
+        for(int step=4;step<distance && step<tree.canopyReach*2+16;step+=4) {
+            double t=step/distance, x=fork.x+.5+t*dx, z=fork.z+.5+t*dz, y=deck+3+t*(targetY-deck-3);
+            boolean opaque=false;
+            for(var crown:tree.crowns) {
+                double a=(x-crown.x())/crown.w(), b=(y-crown.y())/crown.h(), c=(z-crown.z())/crown.w();
+                if(a*a+b*b+c*c<=1) { opaque=true; break; }
+            }
+            if(!opaque) for(var limb:tree.limbs)
+                if(limb.contains((int)Math.floor(x),(int)Math.floor(y),(int)Math.floor(z))) { opaque=true; break; }
+            if(opaque) blocked++;
+        }
+        return blocked;
     }
 
     private boolean tryRoute(BasinLayout layout, TreeShape tree, Column fork, int deck, int radius, boolean clockwise) {
@@ -66,7 +100,7 @@ final class CanopyWalk {
             for (var l:tree.limbs) {
                 if(c.x<l.minX() || c.x>l.maxX() || c.z<l.minZ() || c.z>l.maxZ()) continue;
                 for(int h=deck-1;h<=Math.min(l.maxY(),deck+30);h++) {
-                    if(inWood(l,c,h)) anchor=Math.max(anchor,h);
+                    if(l.contains(c.x,h,c.z)) anchor=Math.max(anchor,h);
                 }
             }
         }
@@ -86,7 +120,8 @@ final class CanopyWalk {
                 travel=clockwise?out.getClockWise():out.getCounterClockWise();
                 next=p.move(travel,1);
             }
-            boolean drop=!corner && i%2==1 && i%24>3;
+            boolean cornerLanding=Math.abs(next.x-cx)>=radius-2 && Math.abs(next.z-cz)>=radius-2;
+            boolean drop=!cornerLanding && i%2==1 && i%24>3;
             if(drop) y--;
             Tile tile=new Tile(drop ? y+1 : y,drop?travel.getOpposite():null);
             path.put(next,tile);
@@ -104,11 +139,18 @@ final class CanopyWalk {
             Column c=e.getKey(); int h=e.getValue().y;
             for(var l:tree.limbs) {
                 if(c.x<l.minX() || c.x>l.maxX() || c.z<l.minZ() || c.z>l.maxZ() || h>l.maxY() || h+3<l.minY()) continue;
-                for(int k=1;k<=3;k++) if(inWood(l,c,h+k)) return false;
+                for(int k=1;k<=3;k++) if(l.contains(c.x,h+k,c.z)) return false;
             }
         }
+        entryFloor=new BlockPos(entrance.x,y,entrance.z);
+        lookoutFloor=new BlockPos(fork.x,bridgeY,fork.z);
         for(var e:path.entrySet()) {
             Column c=e.getKey(); Tile t=e.getValue();
+            if ((Math.abs(c.x-cx)==radius && Math.floorMod(c.z-cz,16)==0)
+                || (Math.abs(c.z-cz)==radius && Math.floorMod(c.x-cx,16)==0)
+                || (t.y==bridgeY && Math.floorMod(Math.abs(dx)>Math.abs(dz) ? c.x-fork.x : c.z-fork.z,16)==8)) {
+                brace(layout,tree,c,t.y,path);
+            }
             put(c,t.y,t.ascent==null?Blocks.DARK_OAK_PLANKS.defaultBlockState():Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,t.ascent));
             for(int k=1;k<=3;k++) put(c,t.y+k,Blocks.AIR.defaultBlockState());
             for(Direction d:Direction.Plane.HORIZONTAL) {
@@ -122,7 +164,7 @@ final class CanopyWalk {
             Column foot=new Column(fork.x+a,fork.z+b);
             for(int h=bridgeY-1;h>=deck-16;h--) {
                 boolean wood=false;
-                for(var limb:tree.limbs) if(inWood(limb,foot,h)) { wood=true; break; }
+                for(var limb:tree.limbs) if(limb.contains(foot.x,h,foot.z)) { wood=true; break; }
                 if(wood) break;
                 put(foot,h,Blocks.DARK_OAK_LOG.defaultBlockState());
             }
@@ -130,12 +172,37 @@ final class CanopyWalk {
         return true;
     }
 
-    private static boolean inWood(TreeShape.Limb l,Column c,int y) {
-        double x=c.x+.5-l.ax(), dy=y+.5-l.ay(), z=c.z+.5-l.az();
-        double t=Math.clamp((x*l.vx()+dy*l.vy()+z*l.vz())/Math.max(1e-9,l.len2()),0,1);
-        x-=t*l.vx(); dy-=t*l.vy(); z-=t*l.vz();
-        double r=l.ra()+t*(l.rb()-l.ra());
-        return x*x+dy*dy+z*z<=r*r;
+    private void brace(BasinLayout layout, TreeShape tree, Column from, int floor, Map<Column,Tile> path) {
+        List<BlockPos> beam=new ArrayList<>();
+        Column c=from;
+        int y=floor-1;
+        while(y>tree.baseY-12) {
+            boolean anchored=false;
+            for(var limb:tree.limbs) if(limb.contains(c.x,y,c.z)) { anchored=true; break; }
+            if(!anchored && y<=tree.baseY+3) {
+                Terrain.Column ground=new Terrain.Column();
+                Terrain.plan(layout,c.x,c.z,64,63,ground);
+                if(y<=ground.walkTop()) {
+                    if(ground.water!=Terrain.NONE || ground.path || ground.kind!=Terrain.Kind.FLOOR) return;
+                    anchored=true;
+                }
+            }
+            if(anchored) {
+                for(BlockPos p:beam) put(new Column(p.getX(),p.getZ()),p.getY(),Blocks.DARK_OAK_LOG.defaultBlockState());
+                return;
+            }
+            Tile crossing=path.get(c);
+            if(crossing!=null && y>=crossing.y) return;
+            beam.add(new BlockPos(c.x,y,c.z));
+            // Alternate vertical and horizontal log segments; every joint shares a block face.
+            if(beam.size()%2==0 || y<=tree.baseY+4) {
+                y--;
+            } else {
+                double dx=layout.treeX-c.x, dz=layout.treeZ-c.z;
+                Direction d=Math.abs(dx)>Math.abs(dz) ? (dx>0?Direction.EAST:Direction.WEST) : (dz>0?Direction.SOUTH:Direction.NORTH);
+                c=c.move(d,1);
+            }
+        }
     }
     private void put(Column c,int y,BlockState state) {
         long key=net.minecraft.world.level.ChunkPos.asLong(c.x>>4,c.z>>4);

@@ -53,9 +53,9 @@ final class WorldTree {
             int ay = Math.max(minY, l.minY()), by = Math.min(maxY, l.maxY());
             for (int x = ax; x <= bx; x++) for (int z = az; z <= bz; z++) for (int y = ay; y <= by; y++) {
                 double px = x + .5 - l.ax(), py = y + .5 - l.ay(), pz = z + .5 - l.az();
-                double t = l.len2() == 0 ? 0 : Math.clamp((px * l.vx() + py * l.vy() + pz * l.vz()) / l.len2(), 0, 1);
+                double t = l.projection(px, py, pz);
                 double ox = px - t * l.vx(), oy = py - t * l.vy(), oz = pz - t * l.vz();
-                double d2 = ox * ox + oy * oy + oz * oz, r = l.ra() + (l.rb() - l.ra()) * t;
+                double d2 = ox * ox + oy * oy + oz * oz, r = l.radius(t);
                 if (d2 > r * r || inside(keepOut, x, y, z)) continue;
                 boolean shell = d2 >= sq(Math.max(0, r - 1.1));
                 int light = shell ? tree.light(l, x, y, z, oy / Math.sqrt(Math.max(d2, 1e-6)), ox, oz) : TreeShape.NO_GLOW;
