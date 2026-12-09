@@ -96,6 +96,7 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
   <a href="#overview">ภาพรวม</a>
   <a href="#released">ในมอด</a>
   <a href="#expeditions">งาน 0.9.x</a>
+  <a href="#compatibility">แผน 1.0.1</a>
   <a href="#village">หมู่บ้าน</a>
   <a href="#design">ภาพคอนเซ็ปต์</a>
   <a href="#tools">เครื่องมือ Seed</a>
@@ -110,11 +111,49 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
   </div>
   <h2>ไปยังเนื้อหา</h2>
   <div class="overview-links">
+    <a href="#compatibility"><strong>แผนรองรับหลายรุ่น 1.0.1</strong><span>ข้อมูลวิจัย Fabric, NeoForge, Forge และงานสำหรับเครื่องที่บ้าน</span></a>
     <a href="#finder"><strong>ดูแอ่งจาก seed</strong><span>หาแอ่งใกล้พิกัด เลื่อนและซูมดูไบโอมรอบข้าง</span></a>
     <a href="#mixer-sec"><strong>ลองผังแอ่ง</strong><span>เลือกหรือสุ่ม 28 รูปแบบ</span></a>
     <a href="#gallery"><strong>ดูภาพคอนเซ็ปต์</strong><span>เทียบภาพต้นแบบกับภาพจากผังจริง</span></a>
     <a href="#village"><strong>สำรวจหมู่บ้าน Rootbank</strong><span>ดูอาคาร ตลาด ท่าเรือ และรางวัล</span></a>
   </div>
+</div></section>
+<section id="compatibility" class="band chapter" aria-labelledby="compatibility-title"><div class="wrap">
+  <h2 id="compatibility-title">1.0.1 · ขยายรุ่น Minecraft และ loader</h2>
+  <p class="tag">แผนหลังจบรอบ 0.9.4 · ข้อมูลตรวจเมื่อ 9 ธันวาคม 2026 · ยังไม่ได้เริ่มพอร์ต</p>
+  <div class="rule"><b>ขอบเขตรอบนี้</b><p>เก็บงาน 0.9.4 เพื่อทดสอบและปล่อยรุ่นก่อน จากนั้นเตรียม 1.0.1 ให้มีเนื้อหาเดิมบนหลายแพลตฟอร์ม รายการด้านล่างเป็นข้อเสนอ ยังไม่ใช่รุ่นที่ดาวน์โหลดหรือรับรองว่าใช้งานได้</p></div>
+  <nav class="section-index" aria-label="หัวข้อแผน 1.0.1"><a href="#compat-targets">รุ่นเป้าหมาย</a><a href="#compat-steps">ลำดับทำ</a><a href="#compat-checks">เกณฑ์ผ่าน</a><a href="#compat-reading">ข้อมูลและงานส่งต่อ</a></nav>
+  <h3 id="compat-targets">รุ่นเป้าหมายที่เสนอ</h3>
+  <div class="scroll"><table style="border-collapse:collapse;width:100%;min-width:620px"><thead><tr><th>ลำดับ</th><th>Minecraft</th><th>Loader</th><th>เป้าหมาย</th></tr></thead><tbody>
+    <tr><td>1</td><td>1.21.1</td><td>NeoForge</td><td>รักษาฐานเดิมระหว่างจัดระบบบิลด์</td></tr>
+    <tr><td>2</td><td>1.21.1</td><td>Fabric</td><td>ทดสอบการใช้โค้ดผังร่วมกันข้าม loader</td></tr>
+    <tr><td>3</td><td>26.4 หรือรุ่นที่เครื่องมือพร้อมเมื่อเริ่มทำ</td><td>Fabric / NeoForge</td><td>พอร์ตข้ามรุ่นเกมเป็นงานแยก ตรวจสถานะ loader อีกครั้งก่อนเลือก</td></tr>
+    <tr><td>4</td><td>1.21.1 และรุ่นที่มีผู้ใช้ต้องการ</td><td>Forge</td><td>ประเมิน API และเวลาทดสอบก่อนเพิ่มในรายการรับรอง</td></tr>
+    <tr><td>ภายหลัง</td><td>1.21 และรุ่นย่อยอื่น</td><td>ตามคู่ที่ผ่านการทดสอบ</td><td>ขยายทีละคู่ ไม่ใช้ป้ายรองรับ 1.21+ ครอบทุกเวอร์ชัน</td></tr>
+  </tbody></table></div>
+  <p>รุ่นเกมปัจจุบันคือ <a href="https://www.minecraft.net/en-us/article/minecraft-java-edition-26-4" target="_blank" rel="noopener">Java 26.4</a> และมี <a href="https://fabricmc.net/2026/12/08/264.html" target="_blank" rel="noopener">คู่มือ Fabric 26.4</a> แล้ว ส่วน <a href="https://files.minecraftforge.net/net/minecraftforge/forge/" target="_blank" rel="noopener">หน้าดาวน์โหลด Forge</a> ที่ตรวจยังแสดงถึง 26.3 จึงต้องตรวจความพร้อมแต่ละ loader แยกกัน</p>
+  <h3 id="compat-steps">ลำดับทำสำหรับเครื่องที่บ้าน</h3>
+  <ol>
+    <li>ทดสอบและจบรอบ 0.9.4 บันทึก JAR, commit และผล seed เป็นฐานอ้างอิง</li>
+    <li>เลือกเครื่องมือบิลด์หลาย loader จากข้อมูลวิจัย ทดลองบิลด์ NeoForge 1.21.1 ให้ได้พฤติกรรมเดิมก่อน</li>
+    <li>แยกสูตรผังแอ่งและต้นไม้ที่ไม่เรียกเกม ออกจาก API เกมและส่วนลงทะเบียนของ loader</li>
+    <li>เพิ่ม Fabric 1.21.1 ให้ครบทั้ง terrain, biome, หมู่บ้าน, แผนที่, การค้า, ใบไม้ และข้อมูลกำเนิดโลก</li>
+    <li>พอร์ตไปสายเกมใหม่โดยตรวจ mixin และรูปแบบข้อมูลใหม่ทีละระบบ แล้วจึงประเมิน Forge และรุ่นย่อยเพิ่มเติม</li>
+  </ol>
+  <h3 id="compat-checks">สิ่งที่ต้องผ่านก่อนประกาศรองรับ</h3>
+  <ul>
+    <li>มี JAR แยกตามรุ่นเกมและ loader ระบุ dependency ตรงกับชุดที่ทดสอบ</li>
+    <li>บิลด์และชุดตรวจผ่านทุกคู่ที่รับรอง รวมการกันโครงสร้างทับ น้ำ ราก แสง สะพาน และการเกิดเมือง</li>
+    <li>ทดสอบโลกใหม่ โลกเก่า โหลดชังก์ซ้ำ และ dedicated server ที่บ้าน การทดสอบเซิร์ฟเวอร์หรือ GameTest ต้องได้รับคำสั่งให้รันก่อน</li>
+    <li>รักษา ID บล็อกและข้อมูลกำเนิดโลก การย้ายเซฟข้าม loader และการเกิดตรงกันข้ามรุ่นเกมยังต้องพิสูจน์</li>
+    <li>วัดเวลาสร้างชังก์ หน่วยความจำ และ FPS ใต้ต้นด้วยเงื่อนไขเดียวกัน ไม่ตั้งสมมติฐานว่าเปลี่ยน loader แล้วเร็วขึ้นเอง</li>
+  </ul>
+  <h3 id="compat-reading">ข้อมูลวิจัยและเอกสารส่งต่อ</h3>
+  <div class="overview-links">
+    <a href="../docs/research/MULTIVERSION-1.0.1-PLAN.md"><strong>งานวิจัยฉบับเต็ม</strong><span>แหล่งอ้างอิง ตารางรุ่น เครื่องมือหลาย loader และความเสี่ยงของ API</span></a>
+    <a href="../docs/HANDOFF-1.0.1.md"><strong>อ่านก่อนเริ่มที่บ้าน</strong><span>ฐาน branch ขอบเขตงาน ลำดับตัดสินใจ และรายการที่ยังไม่ยืนยัน</span></a>
+  </div>
+  <p class="cap">ข้อเสนอเริ่มจาก NeoForge และ Fabric บน 1.21.1 เพื่อลดงานที่ต้องตรวจพร้อมกัน Forge และรุ่นอื่นยังอยู่ในแผนประเมิน ยังไม่ได้ตัดออกจากเป้าหมายระยะยาว</p>
 </div></section>
 <div id="expeditions" class="chapter" aria-label="แผนสำรวจ 0.9.x">
 <section class="band"><div class="wrap"><h2>Rootbank Expeditions · งาน 0.9.x</h2>
