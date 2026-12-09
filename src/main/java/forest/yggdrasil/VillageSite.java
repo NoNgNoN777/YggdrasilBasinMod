@@ -171,7 +171,7 @@ public final class VillageSite {
     // ------------------------------------------------------------------ turning bays (0.9.4)
 
     /** Fine checks a pad bigger than the market's gets over the ranked candidates before the search moves on. */
-    static final int BIG_ATTEMPTS = 40;
+    static final int BIG_ATTEMPTS = 80;
 
     /** At most this many bays per town. */
     static final int MAX_BAYS = 2;
