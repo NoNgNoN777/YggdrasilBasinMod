@@ -1238,7 +1238,7 @@ public final class BasinLayout {
         if (y <= sea - 1 && y >= sea - 4 && inside(x + .5, z + .5) < 2 && seaChannel(x + .5, z + .5) < seaHalf()) return true;
         VillageSite v = village();
         return y <= waterY && y >= waterY - 4
-            && (waterEdge(x + .5, z + .5, null) < .5 || v != null && edge(v.harbour, x + .5, z + .5) < .5);
+            && (waterEdge(x + .5, z + .5, null) < .5 || v != null && v.portEdge(x + .5, z + .5) < .5);
     }
 
     /** Evenly spaced creek centre points over all creeks as {x, z}. */
@@ -1376,6 +1376,19 @@ public final class BasinLayout {
             }
         }
         return village;
+    }
+
+    private volatile Optional<OldLandingPlan.Result> abandoned;
+
+    /** The abandoned landing of a basin without a town (0.9.4 rules, structures on), or null. Planned once. */
+    OldLandingPlan.Result abandoned() {
+        Optional<OldLandingPlan.Result> a = abandoned;
+        if (a == null) synchronized (this) {
+            if ((a = abandoned) == null)
+                abandoned = a = Optional.ofNullable(!villages || village() != null || !VillageSite.rollsRuin(worldSeed, basin, rules)
+                    ? null : OldLandingPlan.abandoned(this));
+        }
+        return a.orElse(null);
     }
 
     /** Whether (x,z) is on the village pad, blend ring, paths or harbour, or within margin blocks of them. */

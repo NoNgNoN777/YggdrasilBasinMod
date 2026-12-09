@@ -265,8 +265,10 @@ public final class Worldgen {
             var village = layout.village();
             if (village != null) {
                 var plan = village.landing(layout);
-                OldLanding.draw(region, chunk.getPos(), rooms, plan.landing());
+                OldLanding.draw(region, chunk.getPos(), rooms, plan.landing(), false);
                 RiverJournal.draw(region, chunk.getPos(), plan);
+            } else if (layout.abandoned() != null) {
+                OldLanding.draw(region, chunk.getPos(), rooms, layout.abandoned().landing(), true);
             }
         }
     }

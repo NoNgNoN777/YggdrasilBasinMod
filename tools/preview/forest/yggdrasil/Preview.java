@@ -134,6 +134,7 @@ public final class Preview {
                 villages++;
                 villageRelief += v.relief;
                 sizes.merge(v.size.name(), 1, Integer::sum);
+                sizes.merge("bays", v.bays().size(), Integer::sum);
                 int lim = (int) (v.a) + 1;
                 for (int dx = -lim; dx <= lim; dx += 2) for (int dz = -lim; dz <= lim; dz += 2) {
                     int px = (int) v.x + dx, pz = (int) v.z + dz;
@@ -192,7 +193,7 @@ public final class Preview {
                             + " seed " + seed + " dock " + v.dock.x() + "," + v.dock.z());
                 }
                 for (BasinLayout.Polyline path : l.walkways) for (int i = 0; i < path.n; i++) {
-                    if (BasinLayout.edge(v.harbour, path.x[i], path.z[i]) >= 0) continue;
+                    if (v.portEdge(path.x[i], path.z[i]) >= 0) continue;
                     Terrain.plan(l, (int) Math.floor(path.x[i]), (int) Math.floor(path.z[i]), 70, 63, c);
                     if (c.water != Terrain.NONE && c.water - c.y >= 2 && c.deck == Terrain.NONE) portDrowned++;
                 }

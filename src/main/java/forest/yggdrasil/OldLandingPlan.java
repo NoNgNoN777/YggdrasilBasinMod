@@ -37,9 +37,13 @@ final class OldLandingPlan {
         boolean near=false;
         var creek=layout.creeks.get(site.portCreek);
         for(var root:layout.tree().roots){
-            if(creek.distance(root.archX(),root.archZ(),null)>16) continue;
+            // 0.8.x/0.9.3 worlds: only arches by the town's own creek. 0.9.4: any arch with water beside it.
+            int reach=layout.rules.landingReach();
+            if(channel.network ? layout.waterEdge(root.archX(),root.archZ(),null)>reach
+                : creek.distance(root.archX(),root.archZ(),null)>reach) continue;
             near=true;
             channel.addLandings(root,goals);
+            channel.arches.add(new double[]{root.archX(),root.archZ()});
         }
         Bank lectern = channel.lecternBank();
         if(!near) return new Result("creek_outside_arch",null,lectern,List.of(),Set.of());
@@ -47,6 +51,34 @@ final class OldLandingPlan {
         Landing landing=channel.connect(goals);
         return new Result(landing!=null?"landing":channel.reached?"no_warehouse_space":"channel_disconnected",landing,lectern,channel.signs,Set.copyOf(channel.water));
     }
+    /**
+     * An abandoned landing for a basin without a town (0.9.4 rules): on the bank under a root arch, the first spot by
+     * distance from the arches where the landing fits, its front over water. Reached on foot; no route, signs or book
+     * point to it. Null when none fits, and under the older rules.
+     */
+    static Result abandoned(BasinLayout layout) {
+        if (!layout.rules.riverNetwork()) return null;
+        var channel=new Channel(layout,null);
+        int reach=layout.rules.landingReach();
+        record Spot(Cell cell, double gap) {}
+        for(var root:layout.tree().roots) {
+            if(layout.waterEdge(root.archX(),root.archZ(),null)>reach) continue;
+            List<Spot> water=new ArrayList<>();
+            int cx=(int)Math.floor(root.archX()), cz=(int)Math.floor(root.archZ());
+            for(int x=cx-reach-4;x<=cx+reach+4;x++) for(int z=cz-reach-4;z<=cz+reach+4;z++) {
+                double gap=Math.hypot(x+.5-root.archX(),z+.5-root.archZ());
+                if(gap>reach+4 || layout.waterEdge(x+.5,z+.5,null)>0) continue;
+                water.add(new Spot(new Cell(x,z),gap));
+            }
+            water.sort(Comparator.comparingDouble(Spot::gap).thenComparingInt(s -> s.cell().x).thenComparingInt(s -> s.cell().z));
+            for(var spot:water) for(int[] dir:DIRECTIONS) {
+                var landing=new Landing(spot.cell().x,spot.cell().z,dir[0],dir[1],layout.waterY+1);
+                if(channel.fits(landing)) return new Result("abandoned",landing,null,List.of(),Set.of());
+            }
+        }
+        return null;
+    }
+
     static Turn bearing(int dx,int dz,int nextX,int nextZ) {
         int dot=dx*nextX+dz*nextZ, cross=dx*nextZ-dz*nextX;
         if(dot<0 && -dot>=Math.abs(cross)) return Turn.BACK;
@@ -85,6 +117,11 @@ final class OldLandingPlan {
     private static final class Channel {
         final BasinLayout layout;
         final VillageSite site;
+        /** Route over the whole creek, pond and lake network (0.9.4 rules) rather than the town's creek alone. */
+        final boolean network;
+        final List<double[]> arches = new ArrayList<>();
+        /** Most cells the network search may take before it gives up: a lake would otherwise flood it. */
+        static final int SEARCH_LIMIT = 60000;
         final Map<Cell,Integer> depth = new HashMap<>();
         final Set<Cell> water = new HashSet<>();
 
@@ -96,12 +133,18 @@ final class OldLandingPlan {
         Channel(BasinLayout layout, VillageSite site) {
             this.layout = layout;
             this.site = site;
+            this.network = layout.rules.riverNetwork();   // site is null for an abandoned landing: no route then
         }
 
         int clearance(int x, int z) {
             return depth.computeIfAbsent(new Cell(x,z), p -> {
-                var creek = layout.creeks.get(site.portCreek);
-                if (BasinLayout.edge(creek, x+.5,z+.5) > 16) return 0;
+                if (network) {
+                    // Only columns that are, or border, water: dry ground never needs a terrain plan.
+                    if (layout.waterEdge(x+.5,z+.5,null) > 1 && site.portEdge(x+.5,z+.5) > 1) return 0;
+                } else {
+                    var creek = layout.creeks.get(site.portCreek);
+                    if (BasinLayout.edge(creek, x+.5,z+.5) > 16) return 0;
+                }
                 Terrain.plan(layout,x,z,70,63,column);
                 int y = layout.waterY;
                 if (column.water != y || column.y >= y) return 0;
@@ -241,9 +284,9 @@ final class OldLandingPlan {
         }
 
         void addLandings(TreeShape.Root root, Set<Cell> goals){
-            int cx=(int)Math.floor(root.archX()),cz=(int)Math.floor(root.archZ());
-            for(int x=cx-19;x<=cx+16;x++) for(int z=cz-19;z<=cz+16;z++)
-                if(Math.hypot(x+3-root.archX(),z+3-root.archZ())<=16 && square(x,z,6,2))
+            int cx=(int)Math.floor(root.archX()),cz=(int)Math.floor(root.archZ()), r=layout.rules.landingReach();
+            for(int x=cx-r-3;x<=cx+r;x++) for(int z=cz-r-3;z<=cz+r;z++)
+                if(Math.hypot(x+3-root.archX(),z+3-root.archZ())<=r && square(x,z,6,2))
                     goals.add(new Cell(x+2,z+2));
         }
 
@@ -258,12 +301,24 @@ final class OldLandingPlan {
                 z0=Math.min(z0,d.z()+(d.length()+i)*d.az()+w*d.ax());
             }
             if(!square(x0,z0,6,2)) return null;
-            ArrayDeque<Cell> queue=new ArrayDeque<>();
+            // The town's creek alone: breadth first, as in 0.9.1-0.9.3. The network: toward the nearest arch first,
+            // ties broken by position so the route never depends on iteration order.
+            Map<Cell,Double> toArch=new HashMap<>();
+            java.util.function.ToDoubleFunction<Cell> h=c -> toArch.computeIfAbsent(c,k -> {
+                double best=Double.POSITIVE_INFINITY;
+                for(double[] a:arches) best=Math.min(best,Math.hypot(k.x+1-a[0],k.z+1-a[1]));
+                return best;
+            });
+            Queue<Cell> queue=network
+                ? new PriorityQueue<>(Comparator.comparingDouble(h).thenComparingInt(Cell::x).thenComparingInt(Cell::z))
+                : new ArrayDeque<>();
             Map<Cell,Cell> parent=new HashMap<>();
             Cell start=new Cell(x,z); queue.add(start); parent.put(start,null);
+            int taken=0;
             while(!queue.isEmpty()){
                 var p=queue.remove();
                 if(!square(p.x,p.z,2,1)) continue;
+                if(network && ++taken>SEARCH_LIMIT) return null;
                 if (goals.contains(p)) {
                     reached = true;
                     for(int[] dir : DIRECTIONS) {

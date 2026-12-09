@@ -3,7 +3,9 @@ param(
     [string]$JdkBin = "$env:JAVA_HOME/bin",
     [long[]]$Seeds = @(12345, 42, 103),
     [ValidateRange(1, 10000)][int]$Villages = 10,
-    [ValidateRange(0, 3)][int]$Radius = 0
+    [ValidateRange(0, 7)][int]$Radius = 0,
+    # '0.9.4' plans towns with the 0.9.4 rules (sizes, bays, abandoned landings); empty keeps the 0.8.x rules.
+    [string]$Rules = ''
 )
 $ErrorActionPreference = 'Stop'
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
@@ -22,7 +24,7 @@ try {
     if ($LASTEXITCODE) { throw 'Offline checker compilation failed' }
     $count = if ($Radius -gt 0) { "rate:$Radius" } else { "$Villages" }
     foreach ($seed in $Seeds) {
-        & "$JdkBin/java.exe" -Xmx3G -cp "build/offline-review;build/classes;src/main/resources;$cp;$extra" forest.yggdrasil.VillageDataCheck "$seed" $count $repo *> "build/offline-review/seed-$seed.log"
+        & "$JdkBin/java.exe" -Xmx3G $(if ($Rules) { "-Dyggdrasil.rules=$Rules" }) -cp "build/offline-review;build/classes;src/main/resources;$cp;$extra" forest.yggdrasil.VillageDataCheck "$seed" $count $repo *> "build/offline-review/seed-$seed.log"
         $code = $LASTEXITCODE
         if ($Radius -gt 0 -and $code -eq 0) {
             Get-Content "build/offline-review/seed-$seed.log" | Select-String -Pattern '^(RATE |DETAIL |CHECK OK$)' | ForEach-Object { $_.Line }

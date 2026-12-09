@@ -71,7 +71,8 @@ final class CanopyWalk {
         for(var candidate:candidates) {
             for (int radius : new int[]{64,72,80,88,96}) for (boolean clockwise : new boolean[]{true,false}) {
                 if (!tryRoute(layout,tree,candidate.fork,candidate.height,radius,clockwise)) continue;
-                if (town==null || !overlaps(town.landing(layout))) return;
+                OldLandingPlan.Result river = town!=null ? town.landing(layout) : layout.abandoned();
+                if (river==null || !overlaps(river)) return;
                 chunks.clear();
                 entryFloor=null;
                 lookoutFloor=null;

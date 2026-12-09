@@ -18,14 +18,17 @@ import net.minecraft.world.level.storage.loot.LootTable;
 final class OldLanding {
     private static final ResourceKey<LootTable> LOOT = ResourceKey.create(Registries.LOOT_TABLE,
         ResourceLocation.fromNamespaceAndPath("yggdrasil", "chests/rootbank/old_landing"));
+    private static final ResourceKey<LootTable> RUIN_LOOT = ResourceKey.create(Registries.LOOT_TABLE,
+        ResourceLocation.fromNamespaceAndPath("yggdrasil", "chests/rootbank/abandoned_landing"));
 
     interface Writer { void put(BlockPos pos, Block block); }
 
-    static void draw(WorldGenLevel level, ChunkPos chunk, List<BoundingBox> rooms, OldLandingPlan.Landing site) {
+    /** derelict: the abandoned landing of a basin without a town; same frame, rotted and open at the back. */
+    static void draw(WorldGenLevel level, ChunkPos chunk, List<BoundingBox> rooms, OldLandingPlan.Landing site, boolean derelict) {
         if (site == null) return;
         if (Math.abs(chunk.getMinBlockX()+8-site.x())>18 || Math.abs(chunk.getMinBlockZ()+8-site.z())>18) return;
         if (!RiverJournal.clearOfStrongholds(level.getLevel(),site)) return;
-        blocks(chunk, rooms, site, (pos, block) -> {
+        blocks(chunk, rooms, site, derelict, (pos, block) -> {
             if (block == Blocks.CHEST && level.getBlockState(pos).is(Blocks.CHEST)) return;
             // The warehouse opens towards the water at a = 3; the chest faces that doorway.
             var state = block == Blocks.CHEST
@@ -33,12 +36,23 @@ final class OldLanding {
                 : block.defaultBlockState();
             level.setBlock(pos, state, 2);
             if (block == Blocks.CHEST && level.getBlockEntity(pos) instanceof ChestBlockEntity chest)
-                chest.setLootTable(LOOT, Noise.hash(level.getSeed(), pos.getX(), pos.getZ()));
+                chest.setLootTable(derelict ? RUIN_LOOT : LOOT, Noise.hash(level.getSeed(), pos.getX(), pos.getZ()));
         });
     }
 
-    /** Generate the same cells in each world chunk regardless of which neighbour was decorated first. */
     static void blocks(ChunkPos chunk, List<BoundingBox> rooms, OldLandingPlan.Landing d, Writer writer) {
+        blocks(chunk, rooms, d, false, writer);
+    }
+
+    /**
+     * Generate the same cells in each world chunk regardless of which neighbour was decorated first. A derelict
+     * landing decides what has rotted away from the block position alone, so every chunk agrees on it too.
+     */
+    static void blocks(ChunkPos chunk, List<BoundingBox> rooms, OldLandingPlan.Landing d, boolean derelict, Writer writer) {
+        if (derelict) {
+            blocks(chunk, rooms, d, false, (pos, block) -> writer.put(pos, rot(d, pos, block)));
+            return;
+        }
         int endX = d.x()+7*d.ax(), endZ = d.z()+7*d.az();
         int sideX = 2*Math.abs(d.az()), sideZ = 2*Math.abs(d.ax());
         var box = new BoundingBox(Math.min(d.x(),endX)-sideX,d.y()-7,Math.min(d.z(),endZ)-sideZ,
@@ -62,5 +76,20 @@ final class OldLanding {
             }
             writer.put(floor.above(4),Blocks.DARK_OAK_SLAB);
         }
+    }
+
+    /** What is left of a block of an abandoned landing. The walk from the open back to the chest stays whole. */
+    private static Block rot(OldLandingPlan.Landing d, BlockPos pos, Block block) {
+        int dx = pos.getX() - d.x(), dz = pos.getZ() - d.z(), a = dx * d.ax() + dz * d.az(), w = dx * d.az() - dz * d.ax();
+        int h = pos.getY() - d.y();
+        long roll = Noise.hash(0x52554E45L + h, pos.getX(), pos.getZ()) & 15;
+        if (a == 7 && w == 0 && (h == 1 || h == 2)) return Blocks.AIR;                         // the way in from the bank
+        if (block == Blocks.DARK_OAK_SLAB) return roll < 7 ? Blocks.AIR : block;             // half the roof gone
+        if (block == Blocks.SPRUCE_PLANKS) return roll < 5 ? Blocks.AIR : roll < 8 ? Blocks.MOSSY_COBBLESTONE : block;
+        if (block == Blocks.DARK_OAK_PLANKS && h == 0 && Math.abs(w) == 2 && a < 3) return roll < 6 ? Blocks.AIR : block;
+        if (block == Blocks.DARK_OAK_FENCE) return Blocks.AIR;
+        if (block == Blocks.AIR && h == 1 && Math.abs(w) == 1 && a >= 4 && roll < 6) return Blocks.MOSS_CARPET;
+        if (block == Blocks.AIR && h == 3 && Math.abs(w) == 1 && (a == 4 || a == 6) && roll < 8) return Blocks.COBWEB;
+        return block;
     }
 }

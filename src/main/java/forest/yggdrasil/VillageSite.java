@@ -40,10 +40,15 @@ public final class VillageSite {
      * How towns are placed in a world: the village roll, the sizes largest first, and how often each size is the one a
      * basin aims for. A basin rolls its aim from the seed, then falls back to smaller sizes when that one does not fit.
      */
-    record Rules(String id, double chance, List<Size> sizes, double[] aims) {
+    record Rules(String id, double chance, List<Size> sizes, double[] aims, boolean riverNetwork, int landingReach, double ruinChance) {
         /** Worlds born before 0.9.4: the 0.8.x towns, so their unexplored basins still match what was planned. */
-        static final Rules LEGACY = new Rules("0.8.2", .65, List.of(Size.MARKET), new double[] {1});
-        static final Rules TOWNS = new Rules("0.9.4", .90, List.of(Size.PORT, Size.CRAFT, Size.MARKET), new double[] {.40, .35, .25});
+        static final Rules LEGACY = new Rules("0.8.2", .65, List.of(Size.MARKET), new double[] {1}, false, 16, 0);
+        /**
+         * riverNetwork: an old landing may be reached through any creek, the pond or the lake, at any root arch.
+         * landingReach: how far from a root arch the landing's turning water may lie (the arch stays in plain view).
+         * ruinChance: the share of basins without a town that roll an abandoned landing, where one fits.
+         */
+        static final Rules TOWNS = new Rules("0.9.4", .90, List.of(Size.PORT, Size.CRAFT, Size.MARKET), new double[] {.40, .35, .25}, true, 16, .78);
 
         /** The sizes basin tries, largest first: its aim, then every smaller size. */
         List<Size> tried(long worldSeed, Basin basin) {
@@ -76,6 +81,9 @@ public final class VillageSite {
     final BasinLayout.Polyline dockPath;
     final BasinLayout.Polyline harbour;
     final int portCreek, portSegment;
+    /** The basin this town was planned in. */
+    private final BasinLayout layout;
+    private volatile List<BasinLayout.Polyline> bays;
     private OldLandingPlan.Result landing;
     synchronized OldLandingPlan.Result landing(BasinLayout layout) {
         if (landing == null) landing = OldLandingPlan.survey(layout, this);
@@ -93,8 +101,9 @@ public final class VillageSite {
     final int relief;
     final boolean riverside;
 
-    private VillageSite(Size size, int chunkX, int chunkZ, int padY, int relief, boolean riverside, BasinLayout.Polyline link,
-                        Port port, BasinLayout.Polyline dockPath) {
+    private VillageSite(BasinLayout layout, Size size, int chunkX, int chunkZ, int padY, int relief, boolean riverside,
+                        BasinLayout.Polyline link, Port port, BasinLayout.Polyline dockPath) {
+        this.layout = layout;
         this.size = size;
         this.a = size.a;
         this.chunkX = chunkX;
@@ -110,6 +119,11 @@ public final class VillageSite {
         this.portCreek = port.creek();
         this.portSegment = port.segment();
         this.dockPath = dockPath;
+    }
+
+    /** Whether a basin without a town rolls an abandoned landing; from the seed alone, never from other basins. */
+    static boolean rollsRuin(long worldSeed, Basin basin, Rules rules) {
+        return Noise.unit(Noise.hash(worldSeed ^ 0x5255494EL, basin.gridX(), basin.gridZ())) < rules.ruinChance();
     }
 
     static boolean rolls(long worldSeed, Basin basin, Rules rules) {
@@ -142,9 +156,84 @@ public final class VillageSite {
         return Math.min(d, dockPath.distance(px, pz, null));
     }
 
-    /** Whether (px,pz) lies in the widened river, on its banks, or within margin blocks of them. */
+    /** Whether (px,pz) lies in the widened river or a turning bay, on its banks, or within margin blocks of them. */
     boolean nearHarbour(double px, double pz, double margin) {
-        return BasinLayout.edge(harbour, px, pz) < 5 + margin;
+        return portEdge(px, pz) < 5 + margin;
+    }
+
+    /** Signed distance to the nearest edge of the harbour or a turning bay; negative in the water. */
+    double portEdge(double px, double pz) {
+        double e = BasinLayout.edge(harbour, px, pz);
+        for (BasinLayout.Polyline bay : bays()) e = Math.min(e, BasinLayout.edge(bay, px, pz));
+        return e;
+    }
+
+    // ------------------------------------------------------------------ turning bays (0.9.4)
+
+    /** At most this many bays per town. */
+    static final int MAX_BAYS = 2;
+
+    /**
+     * Creeks are a block deep, so a boat can turn only in the pond, the lake or a harbour. Under the 0.9.4 rules the
+     * creek nearest a root arch opens into a bay like the harbour, so an old landing can be reached there. Planned from
+     * the basin's shape alone (never from Terrain.plan, which reads the bays), the arches nearest the dock first; arches
+     * by a pond or the lake have deep water already. Empty under the older rules.
+     */
+    List<BasinLayout.Polyline> bays() {
+        List<BasinLayout.Polyline> b = bays;
+        // No lock: a caller may already hold the basin layout's monitor, and the landing survey holds this town's while
+        // it reads the layout, so taking this one here could deadlock. The plan is the same every time it is computed.
+        if (b == null) bays = b = planBays();
+        return b;
+    }
+
+    private List<BasinLayout.Polyline> planBays() {
+        if (!layout.rules.riverNetwork()) return List.of();
+        int reach = layout.rules.landingReach();
+        List<TreeShape.Root> roots = new ArrayList<>(layout.tree().roots);
+        roots.sort(Comparator.comparingDouble(r -> Math.hypot(r.archX() - dock.x(), r.archZ() - dock.z())));
+        List<BasinLayout.Polyline> out = new ArrayList<>();
+        BasinLayout.Pool[] pool = new BasinLayout.Pool[1];
+        for (TreeShape.Root root : roots) {
+            if (out.size() >= MAX_BAYS) break;
+            if (layout.waterEdge(root.archX(), root.archZ(), pool) > reach || pool[0] != null) continue;
+            BasinLayout.Polyline best = null;
+            int at = -1;
+            double near = reach;
+            for (BasinLayout.Polyline creek : layout.creeks)
+                for (int i = PORT_EASE + 2; i < creek.n - PORT_EASE - 2; i++) {
+                    double d = Math.hypot(creek.x[i] - root.archX(), creek.z[i] - root.archZ());
+                    if (d < near) { near = d; best = creek; at = i; }
+                }
+            if (best == null) continue;
+            BasinLayout.Polyline bay = widen(best, at);
+            if (!bayOpen(bay, out)) continue;
+            out.add(bay);
+        }
+        return List.copyOf(out);
+    }
+
+    /** A bay keeps clear of the trunk, the town and its paths, the harbour, other bays, falls, ramps and still water. */
+    private boolean bayOpen(BasinLayout.Polyline bay, List<BasinLayout.Polyline> others) {
+        BasinLayout L = layout;
+        BasinLayout.Shape s = new BasinLayout.Shape();
+        BasinLayout.Pool[] pool = new BasinLayout.Pool[1];
+        for (int k = 0; k < bay.n; k++)
+            for (double dx = -PORT_HALF - 5; dx <= PORT_HALF + 5; dx += 2.5) for (double dz = -PORT_HALF - 5; dz <= PORT_HALF + 5; dz += 2.5) {
+                double px = bay.x[k] + dx, pz = bay.z[k] + dz;
+                if (BasinLayout.edge(bay, px, pz) > 5) continue;
+                if (covers(px, pz, 4) || pathDistance(px, pz) < 4 || BasinLayout.edge(harbour, px, pz) < 6) return false;
+                if (L.walkDistance(px, pz) < 5) return false;   // a walkway across a bay would be laid on a deck over the water
+                for (BasinLayout.Polyline o : others) if (BasinLayout.edge(o, px, pz) < 6) return false;
+                if (measure(px - L.viewX, pz - L.viewZ) < 10) return false;
+                L.shape(px, pz, s);
+                if (s.u < L.band(px, pz, s.hw) + 4) return false;
+                if (L.waterfallDistance(px, pz) < 26 || L.onRamp(px, pz, 4) || Math.hypot(px - L.treeX, pz - L.treeZ) < TreeShape.TRUNK_R + 6) return false;
+                double f = L.floorY(px, pz);
+                if (L.fan(px, pz, 90, f) > f + .5 || L.ringWall(px, pz, f) != Double.NEGATIVE_INFINITY) return false;
+                if (L.waterEdge(px, pz, pool) < 4 && pool[0] != null) return false;
+            }
+        return true;
     }
 
     /** Terrain height after levelling: flat on the pad, easing back to y across the blend ring. */
@@ -195,7 +284,10 @@ public final class VillageSite {
                 double a = size.a;
                 // Larger pads repeat the cheap tests and the coarse check before the fine one.
                 if (a != a0 && (!roomFor(L, x, z, dt, a, s) || check(L, x, z, 8, a) == null)) continue;
-                Found f = check(L, x, z, 2, a);
+                // The 0.8.x market pad is sampled every 2 blocks, as it always was. The larger pads have four times the
+                // area to cover and every obstacle on them (creeks 13+ blocks wide, ramps and falls with margins of 8 to
+                // 40) is wider than 4, so every 4 blocks finds what every 2 would.
+                Found f = check(L, x, z, size == Size.MARKET ? 2 : 4, a);
                 if (f == null) continue;
                 BasinLayout.Polyline link = null;
                 if (walkway(L, x, z) > a) {
@@ -207,7 +299,7 @@ public final class VillageSite {
                 // The widened river may now lie under the link: it must still walk.
                 if (link != null && !walkable(L, x, z, a, link.x[link.n - 1], link.z[link.n - 1], Terrain.NONE, port.harbour())) continue;
                 BasinLayout.Polyline dockPath = route(x, z, a, port.dock().x() + .5, port.dock().z() + .5);
-                return new VillageSite(size, c.chunkX, c.chunkZ, f.padY, f.relief, f.riverside, link, port, dockPath);
+                return new VillageSite(L, size, c.chunkX, c.chunkZ, f.padY, f.relief, f.riverside, link, port, dockPath);
             }
         }
         return null;

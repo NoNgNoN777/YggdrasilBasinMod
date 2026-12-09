@@ -290,7 +290,7 @@ public class VillageDataCheck {
         var ops = net.minecraft.resources.RegistryOps.create(com.mojang.serialization.JsonOps.INSTANCE, access);
         var keys = new java.util.TreeSet<String>();
         int tables = 0, items = 0;
-        for (String name : List.of("trade_hall", "manor", "archive", "cargo", "old_landing")) {
+        for (String name : List.of("trade_hall", "manor", "archive", "cargo", "old_landing", "abandoned_landing")) {
             String json = Files.readString(repo.resolve("src/main/resources/data/yggdrasil/loot_table/chests/rootbank/" + name + ".json"));
             var parsed = net.minecraft.world.level.storage.loot.LootTable.DIRECT_CODEC.parse(ops, com.google.gson.JsonParser.parseString(json));
             check(parsed.error().isEmpty(), "loot table " + name + " " + parsed.error().map(Object::toString).orElse(""));
@@ -420,7 +420,11 @@ public class VillageDataCheck {
             long spent = System.nanoTime() - t0;
             total += spent;
             worst = Math.max(worst, spent);
-            if (v == null) continue;
+            if (v == null) {
+                // No town here: the basin may still hold an abandoned landing (0.9.4 rules).
+                if (LandingSurvey.measureAbandoned(Basin.cell(seed, gx, gz).layout(seed))) { /* counted by the survey */ }
+                continue;
+            }
             sites++;
             Worldgen.overworld = generator;
             Structure planned = structureFor(v);
@@ -449,6 +453,9 @@ public class VillageDataCheck {
         System.out.printf(Locale.ROOT, "RATE seed %d basins %d rolled %d sites %d built %d = %.1f%% of basins (links %d, manors %d, archives %d), search per basin avg %.0f ms worst %.0f ms%n",
             seed, basins, rolled, sites, built, 100.0 * built / basins, links, manors, built - manors, total / 1e6 / basins, worst / 1e6);
         Collections.sort(buildings);
+        System.out.printf(Locale.ROOT, "LANDINGS seed %d basins %d: town landings %d, abandoned %d, together %.1f%% of basins and %.1f%% of towns had a landing%n",
+            seed, basins, LandingSurvey.townLandings, LandingSurvey.ruins, 100.0 * (LandingSurvey.townLandings + LandingSurvey.ruins) / basins,
+            built == 0 ? 0 : 100.0 * LandingSurvey.townLandings / built);
         System.out.println("SIZES seed " + seed + " rules " + BasinLayout.rules().id() + " " + sizes + " lot buildings per town median "
             + (buildings.isEmpty() ? 0 : buildings.get(buildings.size() / 2)) + " range " + (buildings.isEmpty() ? "-" : buildings.getFirst() + ".." + buildings.getLast()));
         System.out.println("DETAIL \"" + seed + "\": {" + table + "}");

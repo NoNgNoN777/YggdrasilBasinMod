@@ -112,8 +112,9 @@ final class Terrain {
             BasinLayout.Pool[] pool = new BasinLayout.Pool[1];
             double e = layout.waterEdge(cx, cz, pool);
             // A village port opens the creek out into a wider, deeper stretch at the same water level.
-            BasinLayout.Polyline harbour = village != null ? village.harbour : c.trialHarbour;
-            double port = harbour == null ? Double.POSITIVE_INFINITY : BasinLayout.edge(harbour, cx, cz);
+            // Turning bays for old landings (0.9.4) open the creek the same way.
+            double port = village != null ? village.portEdge(cx, cz)
+                : c.trialHarbour == null ? Double.POSITIVE_INFINITY : BasinLayout.edge(c.trialHarbour, cx, cz);
             if (port < e) e = port;
             // Only the face the water falls from stays dry; the cliff feet beside it can hold the pool and creek.
             boolean fallFace = kind == Kind.BAND && u < 2 && layout.waterfallDistance(cx, cz) < 22;

@@ -10,6 +10,23 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 /** Necessary endpoint tests before attempting route connectivity. Run on allowed, assembled towns only. */
 final class LandingSurvey {
     private static boolean drewExample;
+    /** Old landings of towns, and abandoned landings of basins without one, counted over a run. */
+    static int townLandings, ruins;
+
+    /** An abandoned landing of a townless basin: fits, builds the same in any chunk order, one chest, the back open. */
+    static boolean measureAbandoned(BasinLayout layout) {
+        var result = layout.abandoned();
+        if (result == null) return false;
+        var d = result.landing();
+        if (result.lectern() != null || !result.signs().isEmpty() || !result.reason().equals("abandoned"))
+            throw new AssertionError("An abandoned landing has no book, signs or route");
+        if (layout.village() != null) throw new AssertionError("Abandoned landing in a town basin");
+        checkBlocks(d, true);
+        var walk = new CanopyWalk(layout, layout.tree());
+        if (walk.overlaps(result)) throw new AssertionError("Walk covers an abandoned landing");
+        ruins++;
+        return true;
+    }
     static void measure(long seed, int gx, int gz, BasinLayout layout, VillageSite site, net.minecraft.core.RegistryAccess access) {
         var creek = layout.creeks.get(site.portCreek);
         double nearest = Double.POSITIVE_INFINITY;
@@ -45,7 +62,7 @@ final class LandingSurvey {
         checkBook(result,access);
         System.out.printf("JOURNAL %d,%d,%d,%d,%d,%s,%s%n",seed,gx,gz,result.lectern().x(),result.lectern().z(),
             result.landing()==null?"cargo":"guide",result.signs().stream().map(s -> s.light()?"LAMP":s.turn().name()).toList());
-        if (result.landing() != null) checkBlocks(result.landing());
+        if (result.landing() != null) { checkBlocks(result.landing(), false); townLandings++; }
         if (!drewExample && result.landing() != null) {
             drawExample(seed, gx, gz, layout, site, closest);
             drewExample = true;
@@ -159,23 +176,26 @@ final class LandingSurvey {
             throw new AssertionError("Lectern facing "+result.lectern());
     }
 
-    private static void checkBlocks(OldLandingPlan.Landing site) {
+    private static void checkBlocks(OldLandingPlan.Landing site, boolean derelict) {
         List<ChunkPos> chunks = new ArrayList<>();
         for (int x=(site.x()-10)>>4; x<=(site.x()+10)>>4; x++)
             for (int z=(site.z()-10)>>4; z<=(site.z()+10)>>4; z++) chunks.add(new ChunkPos(x,z));
         Map<BlockPos,Block> forward = new HashMap<>(), reverse = new HashMap<>();
         var room = new BoundingBox(site.x(),site.y(),site.z(),site.x(),site.y(),site.z());
         for (ChunkPos chunk : chunks) {
-            OldLanding.blocks(chunk,List.of(),site,(p,b) -> {
+            OldLanding.blocks(chunk,List.of(),site,derelict,(p,b) -> {
                 if (!new ChunkPos(p).equals(chunk) || forward.put(p,b)!=null)
                     throw new AssertionError("Duplicated or cross-chunk cell " + p);
             });
-            OldLanding.blocks(chunk,List.of(room),site,(p,b) -> { throw new AssertionError("Portal overlap"); });
+            OldLanding.blocks(chunk,List.of(room),site,derelict,(p,b) -> { throw new AssertionError("Portal overlap"); });
         }
         Collections.reverse(chunks);
-        for (ChunkPos chunk : chunks) OldLanding.blocks(chunk,List.of(),site,reverse::put);
+        for (ChunkPos chunk : chunks) OldLanding.blocks(chunk,List.of(),site,derelict,reverse::put);
         if (!forward.equals(reverse) || Collections.frequency(forward.values(),Blocks.CHEST)!=1)
             throw new AssertionError("Landing blocks differ or chest count incorrect");
+        if (derelict) for (int h = 1; h <= 2; h++)
+            if (forward.get(new BlockPos(site.x() + 7 * site.ax(), site.y() + h, site.z() + 7 * site.az())) != Blocks.AIR)
+                throw new AssertionError("The way in from the bank is blocked");
     }
 
     private static void marker(java.io.PrintWriter out, int x, int z, String name, String color) {
