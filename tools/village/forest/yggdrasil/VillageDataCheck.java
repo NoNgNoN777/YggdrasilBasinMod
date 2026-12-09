@@ -159,7 +159,7 @@ public class VillageDataCheck {
     }
 
     static final class Town {
-        int dwellings, beds, villagers, low = 999, high = -999;
+        int dwellings, beds, villagers, buildings, doored, low = 999, high = -999;
         double far;
         Map<String, Integer> kinds = new TreeMap<>();
         List<String> chests = new ArrayList<>();
@@ -210,6 +210,7 @@ public class VillageDataCheck {
                 lots.add(box);
                 names.add(name);
                 if (dwelling(name)) t.dwellings++;
+                if (hasDoor((PoolElementStructurePiece) piece)) t.doored++;
                 String kind = name.replaceAll(".*(rootbank/[a-z_]+|village/plains/houses/[a-z_0-9]+).*", "$1");
                 t.kinds.merge(kind, 1, Integer::sum);
                 var element = (PoolElementStructurePiece) piece;
@@ -219,10 +220,19 @@ public class VillageDataCheck {
         }
         check(plazas == 1 && arms == 4, "plaza " + plazas + " arms " + arms);
         check(golems >= 1, "iron golem");
-        check(lots.size() == 24, "lots filled " + lots.size() + " of 24");
+        // Lots per arm: 6 in the market town, 8 in the craft town, 10 in the port town.
+        int arm = switch (v.size) { case MARKET -> 6; case CRAFT -> 8; case PORT -> 10; };
+        check(lots.size() == 4 * arm, "lots filled " + lots.size() + " of " + 4 * arm + " (" + v.size + ")");
+        var shops = names.stream().filter(n -> n.contains("rootbank/workshop_")).map(n -> n.replaceAll(".*workshop_([a-z]+).*", "$1")).toList();
+        check(shops.size() == (v.size == VillageSite.Size.MARKET ? 0 : 4) && shops.stream().distinct().count() <= 1,
+            "workshops of one trade " + shops);
+        long waterfront = names.stream().filter(n -> n.matches(".*rootbank/(boatyard|net_rack|cargo_yard|signal_tower)\\b.*")).count();
+        check(waterfront == (v.size == VillageSite.Size.PORT ? 4 : 0), "waterfront buildings " + waterfront);
+        t.buildings = lots.size();
         for (String civic : CIVIC) check(names.stream().filter(n -> n.contains(civic)).count() == 1, "one " + civic);
         check(names.stream().filter(n -> SPECIAL.stream().anyMatch(n::contains)).count() == 1, "one special building");
-        check(t.dwellings >= 16 && t.dwellings <= 20, "dwellings " + t.dwellings);
+        int homes = 16 + 2 * (arm - 6);                // each larger size adds a home lot to every arm
+        check(t.dwellings >= homes && t.dwellings <= homes + 4, "dwellings " + t.dwellings + " for " + v.size);
         check(t.villagers >= t.dwellings, "villagers " + t.villagers + " for " + t.dwellings + " dwellings");
         // Only the civic staff come on top of the homes' own villagers.
         check(t.villagers <= t.beds + 4, "villagers " + t.villagers + " against " + t.beds + " beds");
@@ -230,19 +240,54 @@ public class VillageDataCheck {
         String special = names.stream().anyMatch(n -> n.contains("rootbank/manor")) ? "manor" : "archive";
         check(t.chests.stream().sorted().toList().equals(List.of("cargo", "cargo", special, "trade_hall").stream().sorted().toList()),
             "reward containers " + t.chests);
-        check(t.far <= VillageSite.A + 1e-6, "pieces on the pad, farthest " + t.far);
+        check(t.far <= v.a + 1e-6, "pieces on the pad, farthest " + t.far);
         for (int i = 0; i < lots.size(); i++) for (int j = i + 1; j < lots.size(); j++)
             check(!lots.get(i).intersects(lots.get(j)), "buildings overlap " + names.get(i) + " " + names.get(j));
         return t;
     }
 
     static StructureTemplateManager manager;
+    private static final Map<String, Boolean> DOORED = new HashMap<>();
+
+    /**
+     * Whether the template has a door, which is what makes a lot building a place to walk into. Farms, market stalls,
+     * the boat shed, the net rack and the cargo yard have none and count as yards.
+     */
+    static String templateId(PoolElementStructurePiece piece) {
+        return piece.getElement().toString().replaceAll(".*Left\\[([a-z0-9_.:/-]+)\\].*", "$1");
+    }
+
+    static boolean hasDoor(PoolElementStructurePiece piece) {
+        String id = templateId(piece);
+        return DOORED.computeIfAbsent(id, k -> {
+            var template = manager.getOrCreate(ResourceLocation.parse(k));
+            for (Block block : BuiltInRegistries.BLOCK)
+                if (block instanceof net.minecraft.world.level.block.DoorBlock
+                    && !template.filterBlocks(BlockPos.ZERO, new StructurePlaceSettings(), block).isEmpty()) return true;
+            return false;
+        });
+    }
+    /** The jigsaw structure of each town size. */
+    static final Map<VillageSite.Size, Structure> STRUCTURES = new EnumMap<>(VillageSite.Size.class);
+
+    static Structure structureFor(VillageSite v) {
+        return STRUCTURES.get(v.size);
+    }
+
+    /** Every other size's structure is refused at the planned chunk; the planned one is not. */
+    static void onlyPlannedSize(RegistryAccess access, long seed, VillageSite v) {
+        for (var e : STRUCTURES.entrySet()) {
+            boolean planned = e.getKey() == v.size;
+            check(Worldgen.blockedStart(access, seed, e.getValue(), new ChunkPos(v.chunkX, v.chunkZ)) != planned,
+                (planned ? "planned " : "other ") + e.getKey() + " structure at " + v.chunkX + "," + v.chunkZ);
+        }
+    }
 
     static int beds(PoolElementStructurePiece piece) {
-        String id = piece.getElement().toString().replaceAll(".*Left\\[([a-z0-9_.:/-]+)\\].*", "$1");
+        String id = templateId(piece);
         var template = manager.getOrCreate(ResourceLocation.parse(id));
         int n = 0;
-        for (var block : List.of(Blocks.WHITE_BED, Blocks.YELLOW_BED, Blocks.RED_BED, Blocks.GREEN_BED, Blocks.BROWN_BED))
+        for (var block : List.of(Blocks.WHITE_BED, Blocks.YELLOW_BED, Blocks.RED_BED, Blocks.GREEN_BED, Blocks.BROWN_BED, Blocks.BLACK_BED))
             n += (int) template.filterBlocks(BlockPos.ZERO, new StructurePlaceSettings(), block).stream()
                 .filter(b -> b.state().getValue(net.minecraft.world.level.block.BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.HEAD).count();
         return n;
@@ -250,7 +295,7 @@ public class VillageDataCheck {
 
     /** The mod loot tables named by the containers of a piece. */
     static List<String> rewards(PoolElementStructurePiece piece) {
-        String id = piece.getElement().toString().replaceAll(".*Left\\[([a-z0-9_.:/-]+)\\].*", "$1");
+        String id = templateId(piece);
         var template = manager.getOrCreate(ResourceLocation.parse(id));
         List<String> out = new ArrayList<>();
         for (var block : List.of(Blocks.CHEST, Blocks.BARREL))
@@ -266,7 +311,7 @@ public class VillageDataCheck {
         var ops = net.minecraft.resources.RegistryOps.create(com.mojang.serialization.JsonOps.INSTANCE, access);
         var keys = new java.util.TreeSet<String>();
         int tables = 0, items = 0;
-        for (String name : List.of("trade_hall", "manor", "archive", "cargo")) {
+        for (String name : List.of("trade_hall", "manor", "archive", "cargo", "old_landing", "abandoned_landing")) {
             String json = Files.readString(repo.resolve("src/main/resources/data/yggdrasil/loot_table/chests/rootbank/" + name + ".json"));
             var parsed = net.minecraft.world.level.storage.loot.LootTable.DIRECT_CODEC.parse(ops, com.google.gson.JsonParser.parseString(json));
             check(parsed.error().isEmpty(), "loot table " + name + " " + parsed.error().map(Object::toString).orElse(""));
@@ -303,46 +348,177 @@ public class VillageDataCheck {
         System.out.println("loot tables " + tables + " item entries " + items + " translation keys " + keys.size() + " banner blocks " + banners);
     }
 
+    /** The mod version constant, the world-origin feature gates and the journal text keys. */
+    static void expeditionRules(Path repo) throws Exception {
+        var toml = Files.readString(repo.resolve("src/main/resources/META-INF/neoforge.mods.toml"));
+        var m = java.util.regex.Pattern.compile("(?m)^version\\s*=\\s*\"([^\"]+)\"").matcher(toml);
+        check(m.find() && m.group(1).equals(Yggdrasil.VERSION), "Yggdrasil.VERSION " + Yggdrasil.VERSION + " matches neoforge.mods.toml");
+        // origin -> {landings, journals, canopy}
+        Map<String, boolean[]> expected = new LinkedHashMap<>();
+        expected.put("0.8.2", new boolean[] {false, false, false});
+        expected.put("0.9.0", new boolean[] {false, false, false});
+        expected.put("0.9.1", new boolean[] {true, false, false});
+        expected.put("0.9.2", new boolean[] {true, true, false});
+        expected.put("0.9.3", new boolean[] {true, true, true});
+        expected.put("0.9.10", new boolean[] {true, true, true});
+        expected.put("1.0.0", new boolean[] {true, true, true});
+        expected.put("", new boolean[] {false, false, false});
+        expected.put("abc", new boolean[] {false, false, false});
+        expected.put("0.9", new boolean[] {false, false, false});
+        expected.put("0.9.3.1", new boolean[] {false, false, false});
+        expected.put("0.9.-3", new boolean[] {false, false, false});
+        expected.forEach((version, want) -> {
+            int origin = ExpeditionWorldOrigin.parse(version);
+            boolean[] got = {ExpeditionWorldOrigin.has(origin, ExpeditionWorldOrigin.LANDINGS),
+                ExpeditionWorldOrigin.has(origin, ExpeditionWorldOrigin.JOURNALS), ExpeditionWorldOrigin.has(origin, ExpeditionWorldOrigin.CANOPY)};
+            check(Arrays.equals(got, want), "origin '" + version + "' features " + Arrays.toString(got));
+        });
+        check(ExpeditionWorldOrigin.parse("0.9.10") > ExpeditionWorldOrigin.parse("0.9.3"), "0.9.10 after 0.9.3");
+        check(ExpeditionWorldOrigin.parse(Yggdrasil.VERSION) >= ExpeditionWorldOrigin.TOWNS, "current version has every feature");
+        for (var e : Map.of("0.8.2", VillageSite.Rules.LEGACY, "0.9.3", VillageSite.Rules.LEGACY, "0.9.4", VillageSite.Rules.TOWNS,
+                "1.0.0", VillageSite.Rules.TOWNS, "", VillageSite.Rules.LEGACY).entrySet())
+            check(ExpeditionWorldOrigin.rules(ExpeditionWorldOrigin.parse(e.getKey())) == e.getValue(), "town rules for origin '" + e.getKey() + "'");
+        // Every key RiverJournal.book can ask for, in both languages.
+        List<String> keys = new ArrayList<>(List.of("title", "ledger", "start", "cargo", "lamp", "end"));
+        for (var turn : OldLandingPlan.Turn.values()) {
+            String name = turn.name().toLowerCase(Locale.ROOT);
+            keys.add(name);
+            if (turn != OldLandingPlan.Turn.LANDMARK) keys.add(name + "_later");
+        }
+        for (String code : List.of("en_us", "th_th")) {
+            var lang = com.google.gson.JsonParser.parseString(Files.readString(repo.resolve("src/main/resources/assets/yggdrasil/lang/" + code + ".json"))).getAsJsonObject();
+            for (String key : keys) check(lang.has("journal.yggdrasil." + key), code + " lacks journal.yggdrasil." + key);
+        }
+        System.out.println("expedition rules: " + expected.size() + " origin versions, " + keys.size() + " journal keys");
+    }
+
     static int count(String text, String part) {
         int n = 0;
         for (int i = text.indexOf(part); i >= 0; i = text.indexOf(part, i + 1)) n++;
         return n;
     }
 
-    static void rate(int radius, long seed, RegistryAccess access, Structure village, ChunkGenerator generator, NoiseBasedChunkGenerator noise,
-                     BiomeSource source, RandomState random, StructureTemplateManager templates, LevelHeightAccessor heights) {
-        int basins = 0, rolled = 0, sites = 0, built = 0, links = 0, manors = 0;
-        long worst = 0, total = 0;
-        StringBuilder table = new StringBuilder();
+    /** How many canopy walks and old landings the stronghold rule removes, with the seed's real stronghold rings. */
+    /** The stronghold start chunks of the seed, as the game computes them for its ring placement. */
+    static List<ChunkPos> strongholdRing(RegistryAccess access, NoiseBasedChunkGenerator noise, RandomState random, long seed) {
+        var set = access.registryOrThrow(Registries.STRUCTURE_SET).get(ResourceLocation.withDefaultNamespace("strongholds"));
+        var ring = noise.createState(access.lookupOrThrow(Registries.STRUCTURE_SET), random, seed)
+            .getRingPositionsFor((net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement) set.placement());
+        check(ring != null && !ring.isEmpty(), "stronghold rings known");
+        return ring;
+    }
+
+    /** How many canopy walks the stronghold rule removes (the old landings are counted in rate, built or not). */
+    static void expeditionStrongholds(int radius, long seed, List<ChunkPos> ring) {
+        int basins = 0, walks = 0, walksDropped = 0;
         for (int gx = -radius; gx <= radius; gx++) for (int gz = -radius; gz <= radius; gz++) {
             basins++;
-            if (VillageSite.rolls(seed, Basin.cell(seed, gx, gz))) rolled++;
+            BasinLayout l = Basin.cell(seed, gx, gz).layout(seed);
+            if (!new CanopyWalk(l, l.tree()).chunks.isEmpty()) {
+                walks++;
+                if (!RiverJournal.clearOfStarts(ring, (int) Math.floor(l.treeX), (int) Math.floor(l.treeZ), CanopyWalk.STRONGHOLD_CHUNKS)) {
+                    walksDropped++;
+                    System.out.printf(Locale.ROOT, "STRONGHOLD RULE drops the canopy walk of cell %d,%d (tree %d, %d)%n", gx, gz, Math.round(l.treeX), Math.round(l.treeZ));
+                }
+            }
+        }
+        System.out.printf(Locale.ROOT, "STRONGHOLD RULE seed %d basins %d: canopy walks %d, dropped %d%n", seed, basins, walks, walksDropped);
+    }
+
+    static void rate(int radius, long seed, RegistryAccess access, Structure village, ChunkGenerator generator, NoiseBasedChunkGenerator noise,
+                     BiomeSource source, RandomState random, StructureTemplateManager templates, LevelHeightAccessor heights,
+                     List<ChunkPos> ring) {
+        int basins = 0, rolled = 0, sites = 0, built = 0, links = 0, manors = 0;
+        // Landings the plan passes, and those the game builds once it has dropped the ones near a stronghold.
+        int townPlanned = 0, townBuilt = 0, ruinPlanned = 0, ruinBuilt = 0;
+        Map<String, List<Integer>> dooredBySize = new TreeMap<>(), yardsBySize = new TreeMap<>();
+        List<Integer> dooredAll = new ArrayList<>();
+        Map<String, Integer> sizes = new TreeMap<>();
+        List<Integer> buildings = new ArrayList<>();
+        long worst = 0, total = 0, worstLayout = 0;
+        StringBuilder table = new StringBuilder();
+        var stops = new java.util.StringJoiner(",", "{", "}");
+        for (int gx = -radius; gx <= radius; gx++) for (int gz = -radius; gz <= radius; gz++) {
+            basins++;
+            if (VillageSite.rolls(seed, Basin.cell(seed, gx, gz), BasinLayout.rules())) rolled++;
+            // The layout (outline, creeks, tree) and the town search are timed apart: the first call of a basin pays for both.
             long t0 = System.nanoTime();
+            Basin.cell(seed, gx, gz).layout(seed).tree();
+            long built0 = System.nanoTime() - t0;
+            t0 = System.nanoTime();
             VillageSite v = Worldgen.villageIn(seed, gx * 768 + 1, gz * 768 + 1);
             long spent = System.nanoTime() - t0;
             total += spent;
             worst = Math.max(worst, spent);
-            if (v == null) continue;
+            worstLayout = Math.max(worstLayout, built0);
+            if ((spent + built0) / 1_000_000 > 1500)
+                System.out.printf(Locale.ROOT, "SLOW seed %d cell %d,%d: layout %d ms, town search %d ms, %s%n", seed, gx, gz,
+                    built0 / 1_000_000, spent / 1_000_000, v == null ? "no town" : v.size + " town");
+            if (v == null) {
+                // No town here: the basin may still hold an abandoned landing (0.9.4 rules).
+                BasinLayout bare = Basin.cell(seed, gx, gz).layout(seed);
+                if (LandingSurvey.measureAbandoned(bare)) {
+                    ruinPlanned++;
+                    if (RiverJournal.clearOfStarts(ring, bare.abandoned().landing())) {
+                        ruinBuilt++;
+                        stops.add(String.format(Locale.ROOT, "\"%d,%d\":\"ruin\"", gx, gz));
+                    }
+                }
+                continue;
+            }
             sites++;
             Worldgen.overworld = generator;
-            StructureStart start = village.generate(access, generator, source, random, templates, seed, new ChunkPos(v.chunkX, v.chunkZ), 0, heights, village.biomes()::contains);
+            Structure planned = structureFor(v);
+            sizes.merge(v.size.name(), 1, Integer::sum);
+            onlyPlannedSize(access, seed, v);
+            StructureStart start = planned.generate(access, generator, source, random, templates, seed, new ChunkPos(v.chunkX, v.chunkZ), 0, heights, planned.biomes()::contains);
+            check(start.isValid(), v.size + " town generates at " + v.chunkX + "," + v.chunkZ);
             if (!start.isValid()) continue;
             Worldgen.overworld = noise;
-            boolean allowed = Worldgen.allowStructure(access, noise, seed, village, start);
+            boolean allowed = Worldgen.allowStructure(access, noise, seed, planned, start);
+            check(allowed, "mod allows its " + v.size + " town");
             Worldgen.overworld = generator;
             if (!allowed) continue;
             int before = failures;
             Town t = town(v, start);
             if (failures != before) continue;
             built++;
+            buildings.add(t.buildings);
+            dooredBySize.computeIfAbsent(v.size.name(), k -> new ArrayList<>()).add(t.doored);
+            yardsBySize.computeIfAbsent(v.size.name(), k -> new ArrayList<>()).add(t.buildings - t.doored);
+            dooredAll.add(t.doored);
+            BasinLayout home = Basin.cell(seed, gx, gz).layout(seed);
+            LandingSurvey.measure(seed, gx, gz, home, v, access);
+            var townLanding = v.landing(home).landing();
+            if (townLanding != null) {
+                townPlanned++;
+                if (RiverJournal.clearOfStarts(ring, townLanding)) {
+                    townBuilt++;
+                    stops.add(String.format(Locale.ROOT, "\"%d,%d\":\"town\"", gx, gz));
+                }
+            }
             if (t.kinds.containsKey("rootbank/manor")) manors++;
             if (v.link != null) links++;
             if (Math.max(Math.abs(gx), Math.abs(gz)) <= 3)
                 table.append(table.isEmpty() ? "" : ",").append('"').append(gx).append(',').append(gz).append("\":[")
-                    .append(v.chunkX * 16).append(',').append(v.padY + 1).append(',').append(v.chunkZ * 16).append(']');
+                    .append(v.chunkX * 16).append(',').append(v.padY + 1).append(',').append(v.chunkZ * 16)
+                    .append(",\"").append(v.size.name().toLowerCase(Locale.ROOT)).append("\"]");
         }
-        System.out.printf(Locale.ROOT, "RATE seed %d basins %d rolled %d sites %d built %d = %.1f%% of basins (links %d, manors %d, archives %d), search per basin avg %.0f ms worst %.0f ms%n",
-            seed, basins, rolled, sites, built, 100.0 * built / basins, links, manors, built - manors, total / 1e6 / basins, worst / 1e6);
+        System.out.printf(Locale.ROOT, "RATE seed %d basins %d rolled %d sites %d built %d = %.1f%% of basins (links %d, manors %d, archives %d), town search per basin avg %.0f ms worst %.0f ms, layout worst %.0f ms%n",
+            seed, basins, rolled, sites, built, 100.0 * built / basins, links, manors, built - manors, total / 1e6 / basins, worst / 1e6, worstLayout / 1e6);
+        Collections.sort(buildings);
+        System.out.println("SCAN " + seed + " " + BasinLayout.rules().id() + " " + stops);
+        System.out.println("DOORS " + dooredAll);
+        // "built" is what the game generates: a landing within the stronghold margin is dropped, so it is not counted.
+        System.out.printf(Locale.ROOT, "LANDINGS seed %d basins %d towns %d: town landings planned %d built %d, abandoned planned %d built %d, "
+                + "built together %.1f%% of basins, %.1f%% of towns; planned together %.1f%%%n",
+            seed, basins, built, townPlanned, townBuilt, ruinPlanned, ruinBuilt, 100.0 * (townBuilt + ruinBuilt) / basins,
+            built == 0 ? 0 : 100.0 * townBuilt / built, 100.0 * (townPlanned + ruinPlanned) / basins);
+        // Doored buildings against open yards, per town: the raw lists let several seeds be pooled.
+        dooredBySize.forEach((size, list) -> System.out.println("DOORED seed " + seed + " " + size + " " + list
+            + " yards " + yardsBySize.get(size)));
+        System.out.println("SIZES seed " + seed + " rules " + BasinLayout.rules().id() + " " + sizes + " lot buildings per town median "
+            + (buildings.isEmpty() ? 0 : buildings.get(buildings.size() / 2)) + " range " + (buildings.isEmpty() ? "-" : buildings.getFirst() + ".." + buildings.getLast()));
         System.out.println("DETAIL \"" + seed + "\": {" + table + "}");
     }
 
@@ -392,6 +568,13 @@ public class VillageDataCheck {
         var structures = access.registryOrThrow(Registries.STRUCTURE);
         Structure village = structures.get(ResourceLocation.fromNamespaceAndPath("yggdrasil", "rootbank_village"));
         check(village != null, "structure loaded");
+        for (VillageSite.Size size : VillageSite.Size.values()) {
+            Structure s = structures.get(ResourceLocation.fromNamespaceAndPath("yggdrasil", size.structure));
+            check(s != null && s.biomes().equals(village.biomes()), "structure " + size.structure);
+            STRUCTURES.put(size, s);
+        }
+        check(access.registryOrThrow(Registries.STRUCTURE_SET).get(ResourceLocation.fromNamespaceAndPath("yggdrasil", "rootbank_villages"))
+            .structures().size() == VillageSite.Size.values().length, "structure set offers every size");
         check(village.biomes().size() > 50 && village.biomes().contains(biomeReg.getHolderOrThrow(net.minecraft.world.level.biome.Biomes.PLAINS))
             && !village.biomes().contains(biomeReg.getHolderOrThrow(net.minecraft.world.level.biome.Biomes.NETHER_WASTES)),
             "village biome tag is the Overworld, " + village.biomes().size() + " biomes");
@@ -418,6 +601,7 @@ public class VillageDataCheck {
 
         templates(repo);
         rewardData(access, repo);
+        expeditionRules(repo);
 
         // Real jigsaw assembly on village basins.
         var presets = access.registryOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST);
@@ -429,14 +613,39 @@ public class VillageDataCheck {
         var random = RandomState.create(settings.value(), access.lookupOrThrow(Registries.NOISE), seed);
         Worldgen.overworld = generator;
         Worldgen.overworldSeed = seed;
+        BasinLayout.useRules(VillageSite.Rules.fromProperty());
         BasinLayout.useBiomes(seed, Worldgen.biomes(source, random));
+        // Exercise positive and negative cell boundaries and persist the offer using the game's codec.
+        var ops = access.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+        for (int x : new int[]{-Basin.CELL - 1, -Basin.CELL, -1, 0, Basin.CELL - 1, Basin.CELL}) {
+            for (int run = 0; run < 2; run++) {
+                long begin = System.nanoTime();
+                BasinLayout layout = Basin.nearest(seed, x, -x).layout(seed);
+                long planned = System.nanoTime();
+                var chart = ExpeditionMap.chart(layout, access);
+                var id = new net.minecraft.world.level.saveddata.maps.MapId(81);
+                var offer = ExpeditionMap.offer(layout, id);
+                long micros = (System.nanoTime() - begin) / 1000;
+                var codec = net.minecraft.world.item.trading.MerchantOffer.CODEC;
+                var restored = codec.parse(ops, codec.encodeStart(ops, offer).getOrThrow()).getOrThrow();
+                var stack = restored.assemble();
+                var marker = stack.get(net.minecraft.core.component.DataComponents.MAP_DECORATIONS).decorations().get("yggdrasil_tree");
+                check(id.equals(stack.get(net.minecraft.core.component.DataComponents.MAP_ID)), "map ID after reload");
+                check(marker.x() == Math.round(layout.treeX) && marker.z() == Math.round(layout.treeZ), "tree marker after reload");
+                check(Math.abs(marker.x() - chart.centerX) <= 504 && Math.abs(marker.z() - chart.centerZ) <= 504, "visible marker");
+                check(net.minecraft.world.item.ItemStack.matches(stack, offer.assemble()), "repeat purchase");
+                System.out.println("MAP x=" + x + " run=" + run + " us=" + micros + " mapUs=" + (micros - (planned - begin) / 1000));
+            }
+        }
         var storage = LevelStorageSource.createDefault(Files.createTempDirectory("yggcheck")).createAccess("w");
         var templates = new StructureTemplateManager(resources, storage, DataFixers.getDataFixer(), BuiltInRegistries.BLOCK.asLookup());
         manager = templates;
         var heights = LevelHeightAccessor.create(-64, 384);
 
         if (a[1].startsWith("rate:")) {
-            rate(Integer.parseInt(a[1].substring(5)), seed, access, village, generator, noise, source, random, templates, heights);
+            List<ChunkPos> ring = strongholdRing(access, noise, random, seed);
+            rate(Integer.parseInt(a[1].substring(5)), seed, access, village, generator, noise, source, random, templates, heights, ring);
+            expeditionStrongholds(Integer.parseInt(a[1].substring(5)), seed, ring);
             System.out.println(failures == 0 ? "CHECK OK" : "CHECK FAILED " + failures);
             storage.close();
             System.exit(failures == 0 ? 0 : 1);
@@ -459,26 +668,29 @@ public class VillageDataCheck {
                     found++;
                     check(proposed.x == v.chunkX && proposed.z == v.chunkZ, "placement proposes the planned chunk");
                     check(Worldgen.villageStart(seed, v.chunkX, v.chunkZ) && !Worldgen.villageStart(seed, v.chunkX + 1, v.chunkZ), "only the planned chunk");
-                    StructureStart start = village.generate(access, generator, source, random, templates, seed, new ChunkPos(v.chunkX, v.chunkZ), 0, heights, village.biomes()::contains);
+                    Structure planned = structureFor(v);
+                    onlyPlannedSize(access, seed, v);
+                    StructureStart start = planned.generate(access, generator, source, random, templates, seed, new ChunkPos(v.chunkX, v.chunkZ), 0, heights, planned.biomes()::contains);
                     check(start.isValid(), "village generates at " + v.chunkX + "," + v.chunkZ);
                     if (!start.isValid()) continue;
                     if (first == null) first = v;
                     Worldgen.overworld = noise;
-                    check(Worldgen.allowStructure(access, noise, seed, village, start), "mod allows its village");
+                    check(Worldgen.allowStructure(access, noise, seed, planned, start), "mod allows its village");
                     Worldgen.overworld = generator;
                     Town t = town(v, start);
                     // The same start twice is the same town: nothing depends on the order chunks load.
-                    StructureStart again = village.generate(access, generator, source, random, templates, seed, new ChunkPos(v.chunkX, v.chunkZ), 0, heights, village.biomes()::contains);
+                    StructureStart again = planned.generate(access, generator, source, random, templates, seed, new ChunkPos(v.chunkX, v.chunkZ), 0, heights, planned.biomes()::contains);
                     check(layoutOf(start).equals(layoutOf(again)), "same layout on a second generation");
                     sum.add(t);
                     minDwellings = Math.min(minDwellings, t.dwellings);
                     maxDwellings = Math.max(maxDwellings, t.dwellings);
                     System.out.printf(Locale.ROOT, "village %d,%d at %d,%d padY %d: pieces %d dwellings %d beds %d villagers %d, floors rel pad %d..%d, farthest corner %.1f of %.1f%n",
-                        gx, gz, v.chunkX * 16, v.chunkZ * 16, v.padY, start.getPieces().size(), t.dwellings, t.beds, t.villagers, t.low, t.high, t.far, VillageSite.A);
+                        gx, gz, v.chunkX * 16, v.chunkZ * 16, v.padY, start.getPieces().size(), t.dwellings, t.beds, t.villagers, t.low, t.high, t.far, v.a);
                 }
         check(found == wanted, "found " + found + " of " + wanted + " villages");
         // A world with Generate Structures off: no site, so no pad, paths, dock or locate line either.
         BasinLayout.useVillages(false);
+        BasinLayout.useRules(VillageSite.Rules.fromProperty());
         BasinLayout.useBiomes(seed, Worldgen.biomes(source, random));
         check(first != null && Worldgen.villageIn(seed, first.chunkX, first.chunkZ) == null
             && !Worldgen.villageStart(seed, first.chunkX, first.chunkZ), "no village when structures are off");

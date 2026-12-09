@@ -24,6 +24,9 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 
 @Mod("yggdrasil")
 public final class Yggdrasil {
+    /** Mod version; must equal version in META-INF/neoforge.mods.toml (the offline data check compares them). */
+    static final String VERSION = "0.9.4";
+
     static final DeferredRegister.Blocks BLOCKS =
         DeferredRegister.createBlocks("yggdrasil");
     static final DeferredBlock<SunLeaves> LEAVES = BLOCKS.registerBlock(
@@ -47,12 +50,16 @@ public final class Yggdrasil {
         ITEMS.register(bus);
         PLACEMENTS.register(bus);
         PROCESSORS.register(bus);
+        NeoForge.EVENT_BUS.addListener(ExpeditionMap::trades);
+        NeoForge.EVENT_BUS.addListener(ExpeditionWorldOrigin::initialSpawn);
+        NeoForge.EVENT_BUS.addListener(ExpeditionWorldOrigin::unloaded);
         NeoForge.EVENT_BUS.addListener(Yggdrasil::commands);
         NeoForge.EVENT_BUS.addListener(Yggdrasil::levelLoaded);
     }
 
     private static void levelLoaded(LevelEvent.Load event) {
         if (event.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD) {
+            ExpeditionWorldOrigin.loaded(level);
             Worldgen.overworldSeed = level.getSeed();
             Worldgen.overworld = level.getChunkSource().getGenerator();
             BasinLayout.useVillages(level.getServer().getWorldData().worldGenOptions().generateStructures());
@@ -81,7 +88,7 @@ public final class Yggdrasil {
                 + "  Z " + Math.round(layout.treeZ) + "   |   View: ").append(view), false);
             VillageSite village = layout.village();
             if (village != null)
-                source.sendSuccess(() -> Component.literal("Rootbank village: X " + (int) village.x + "  Y " + (village.padY + 1)
+                source.sendSuccess(() -> Component.literal("Rootbank " + village.size.name().toLowerCase(java.util.Locale.ROOT) + " town: X " + (int) village.x + "  Y " + (village.padY + 1)
                     + "  Z " + (int) village.z + (village.dock == null ? "" : "   |   Dock: X " + village.dock.x() + "  Z " + village.dock.z())), false);
             int[] bridge = layout.bridgeAt();
             if (bridge != null)

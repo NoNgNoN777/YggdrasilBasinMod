@@ -9,6 +9,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.StructureTags;
@@ -23,6 +24,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -173,8 +175,21 @@ public final class Worldgen {
             Terrain.Column c = plan[(i + 1) * 18 + j + 1];
             if (c.deck == Terrain.NONE || c.deck <= c.y) continue;
             int x = x0 + i, z = z0 + j;
-            chunk.setBlockState(pos.set(x, c.deck, z), Blocks.DARK_OAK_WOOD.defaultBlockState(), false);
-            if (Math.floorMod(x + z, 7) == 0 && c.deck - 1 > Math.max(c.y, c.water))
+            // Lamps hang below a deck, but not below a raised boardwalk over water (0.9.4): they would stop the boats.
+            boolean overWater = c.water != Terrain.NONE && c.deck - 1 <= c.water + 2 && layout.rules.riverNetwork();
+            BlockState deckBlock = Blocks.DARK_OAK_WOOD.defaultBlockState();
+            if (overWater && c.deck > c.water + 1) {
+                // Where a raised boardwalk climbs, the step is a stair that faces uphill, away from the lower column.
+                for (Direction d : Direction.Plane.HORIZONTAL) {
+                    Terrain.Column lower = plan[(i + 1 + d.getStepX()) * 18 + j + 1 + d.getStepZ()];
+                    if (lower.deck == c.deck - 1 && lower.water != Terrain.NONE) {
+                        deckBlock = Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, d.getOpposite());
+                        break;
+                    }
+                }
+            }
+            chunk.setBlockState(pos.set(x, c.deck, z), deckBlock, false);
+            if (Math.floorMod(x + z, 7) == 0 && c.deck - 1 > Math.max(c.y, c.water) && !overWater)
                 chunk.setBlockState(pos.set(x, c.deck - 1, z), Blocks.SHROOMLIGHT.defaultBlockState(), false);
         }
 
@@ -255,7 +270,21 @@ public final class Worldgen {
             flowers(region, chunk, layout, x0, z0);
             dock(region, layout, x0, z0);
         }
-        WorldTree.draw(region, chunk, tree, portalRooms(structures, chunk.getPos()));
+        var rooms = portalRooms(structures, chunk.getPos());
+        WorldTree.draw(region, chunk, tree, rooms);
+        ServerLevel level = region.getLevel();
+        if (ExpeditionWorldOrigin.canopy(level) && level.getServer().getWorldData().worldGenOptions().generateStructures())
+            CanopyWalk.draw(level, layout, chunk);
+        if (ExpeditionWorldOrigin.landings(level) && layout.touchesChunk(x0,z0)) {
+            var village = layout.village();
+            if (village != null) {
+                var plan = village.landing(layout);
+                OldLanding.draw(region, chunk.getPos(), rooms, plan.landing(), false);
+                RiverJournal.draw(region, chunk.getPos(), plan);
+            } else if (layout.abandoned() != null) {
+                OldLanding.draw(region, chunk.getPos(), rooms, layout.abandoned().landing(), true);
+            }
+        }
     }
 
     /** Wood of a creek-bank log: the basin's own small-tree mix, with now and then a spruce. */
@@ -362,7 +391,7 @@ public final class Worldgen {
             double cx = x + .5, cz = z + .5;
             VillageSite village = layout.village();
             if (layout.walkDistance(cx, cz) < 2.5
-                || village != null && (village.pad(cx, cz) < VillageSite.A || village.pathDistance(cx, cz) < 2.5)) continue;
+                || village != null && (village.pad(cx, cz) < village.a || village.pathDistance(cx, cz) < 2.5)) continue;
             layout.shape(cx, cz, shape);
             if (shape.u < layout.band(cx, cz, shape.hw) + 3) continue;
             double wet = layout.waterEdge(cx, cz, null);
@@ -459,7 +488,7 @@ public final class Worldgen {
         // The Rootbank village stands only where its basin planned it, whatever the structure placement proposed.
         if (start.isValid() && isVillage(access, structure))
             return generator instanceof NoiseBasedChunkGenerator && (overworld == null || generator == overworld)
-                && villageStart(seed, start.getChunkPos().x, start.getChunkPos().z);
+                && villageStart(seed, start.getChunkPos().x, start.getChunkPos().z, townSize(access, structure));
         // Basins only exist where the noise terrain hook runs, so flat and other generators keep every structure.
         if (!start.isValid() || generator != overworld || !(generator instanceof NoiseBasedChunkGenerator)
             || keep(access, structure)) return true;
@@ -475,23 +504,29 @@ public final class Worldgen {
 
     /** Same answer for /locate and explorer maps before the chunk exists: no starts inside a basin. */
     public static boolean blockedStart(RegistryAccess access, long seed, Structure structure, ChunkPos pos) {
-        if (isVillage(access, structure)) return !villageStart(seed, pos.x, pos.z);
+        if (isVillage(access, structure)) return !villageStart(seed, pos.x, pos.z, townSize(access, structure));
         int x = pos.getMiddleBlockX(), z = pos.getMiddleBlockZ();
         Basin basin = Basin.at(seed, x, z);
         if (!basin.reaches(x, z, 10) || keep(access, structure)) return false;
         return basin.layout(seed).structureZone(x, z, 8);
     }
 
-    private static final ResourceLocation VILLAGE = ResourceLocation.fromNamespaceAndPath("yggdrasil", "rootbank_village");
-
+    /** The Rootbank structure of each town size; one structure set offers all three and only the planned one stays. */
     private static boolean isVillage(RegistryAccess access, Structure structure) {
-        return VILLAGE.equals(access.registryOrThrow(Registries.STRUCTURE).getKey(structure));
+        return townSize(access, structure) != null;
+    }
+
+    static VillageSite.Size townSize(RegistryAccess access, Structure structure) {
+        ResourceLocation id = access.registryOrThrow(Registries.STRUCTURE).getKey(structure);
+        if (id == null || !id.getNamespace().equals("yggdrasil")) return null;
+        for (VillageSite.Size size : VillageSite.Size.values()) if (size.structure.equals(id.getPath())) return size;
+        return null;
     }
 
     /** The planned village of the 12,288-block region holding chunk (cx,cz), or null. Cheap when the seed rolled none. */
     static VillageSite villageIn(long seed, int cx, int cz) {
         Basin basin = Basin.at(seed, cx * 16, cz * 16);
-        return VillageSite.rolls(seed, basin) ? basin.layout(seed).village() : null;
+        return VillageSite.rolls(seed, basin, BasinLayout.rules()) ? basin.layout(seed).village() : null;
     }
 
     static boolean villageStart(long seed, int cx, int cz) {
@@ -499,6 +534,12 @@ public final class Worldgen {
         if (!basin.reaches(cx * 16, cz * 16, 0)) return false;
         VillageSite v = villageIn(seed, cx, cz);
         return v != null && v.chunkX == cx && v.chunkZ == cz;
+    }
+
+    /** The planned start chunk, and the planned town size is this one. */
+    static boolean villageStart(long seed, int cx, int cz, VillageSite.Size size) {
+        if (!villageStart(seed, cx, cz)) return false;
+        return villageIn(seed, cx, cz).size == size;
     }
 
     // ------------------------------------------------------------------ base height (structures, /locate)

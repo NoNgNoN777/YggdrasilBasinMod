@@ -1,4 +1,8 @@
 {
   "placement": { "type": "yggdrasil:basin_village" },
-  "structures": [ { "structure": "yggdrasil:rootbank_village", "weight": 1 } ]
+  "structures": [
+    { "structure": "yggdrasil:rootbank_village", "weight": 1 },
+    { "structure": "yggdrasil:rootbank_town", "weight": 1 },
+    { "structure": "yggdrasil:rootbank_port", "weight": 1 }
+  ]
 }

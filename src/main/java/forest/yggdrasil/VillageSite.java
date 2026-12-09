@@ -7,9 +7,10 @@ import java.util.*;
  * the terrain plan, the base-height hook and the offline tools all read the same result.
  *
  * The structure's start jigsaw is the bell column of the plaza, so the village is centred on the chunk corner. Its
- * layout is fixed (tools/village/templates.py): a plaza and four arms in a pinwheel, no lot reaching further than
- * REACH_ALONG along an arm and REACH_ACROSS beside it. The pad is a squircle (|dx|^6 + |dz|^6 <= A^6) that holds
- * those corners, with a blend ring outside. The roll comes from the seed before any search.
+ * layout is fixed for each town size (tools/village/templates.py): a plaza and four arms in a pinwheel, no lot
+ * reaching further than reachAlong along an arm and reachAcross beside it. The pad is a squircle
+ * (|dx|^6 + |dz|^6 <= a^6) that holds those corners, with a blend ring outside. The roll comes from the seed before
+ * any search. Which sizes a basin may try, and the roll, come from the world's Rules (older worlds keep LEGACY).
  *
  * When no walkway crosses the pad, a dirt link runs down an arm street and on to the nearest walkway over dry floor,
  * bridging creeks. Rootbank is a river-port village: a site is used only when it has both that link (if needed) and a
@@ -18,12 +19,54 @@ import java.util.*;
  * so Terrain.plan does not recurse): no step along them is higher than one block, the way back up included.
  */
 public final class VillageSite {
-    /** Farthest a building reaches from the bell along an arm, and to the side of it (templates.pad_reach). */
-    static final int REACH_ALONG = 49, REACH_ACROSS = 15;
-    /** Squircle half-size of the flat pad. */
-    static final double A = 52;
+    /**
+     * Town sizes: squircle half-size a of the flat pad, the farthest a building reaches from the bell along an arm and
+     * beside it (templates.pad_reach), and the jigsaw structure that builds it.
+     */
+    enum Size {
+        MARKET(52, 49, 15, "rootbank_village"), CRAFT(64, 60, 15, "rootbank_town"), PORT(76, 71, 15, "rootbank_port");
+        final double a;
+        final int reachAlong, reachAcross;
+        final String structure;
+        Size(double a, int reachAlong, int reachAcross, String structure) {
+            this.a = a;
+            this.reachAlong = reachAlong;
+            this.reachAcross = reachAcross;
+            this.structure = structure;
+        }
+    }
+
+    /**
+     * How towns are placed in a world: the village roll, the sizes largest first, and how often each size is the one a
+     * basin aims for. A basin rolls its aim from the seed, then falls back to smaller sizes when that one does not fit.
+     */
+    record Rules(String id, double chance, List<Size> sizes, double[] aims, boolean riverNetwork, int landingReach, double ruinChance) {
+        /** Worlds born before 0.9.4: the 0.8.x towns, so their unexplored basins still match what was planned. */
+        static final Rules LEGACY = new Rules("0.8.2", .65, List.of(Size.MARKET), new double[] {1}, false, 16, 0);
+        /**
+         * riverNetwork: an old landing may be reached through any creek, the pond or the lake, at any root arch.
+         * landingReach: how far from a root arch the landing's turning water may lie (the arch stays in plain view).
+         * ruinChance: the share of basins without a town that roll an abandoned landing, where one fits.
+         */
+        static final Rules TOWNS = new Rules("0.9.4", .90, List.of(Size.PORT, Size.CRAFT, Size.MARKET), new double[] {.40, .35, .25}, true, 16, .78);
+
+        /** The sizes basin tries, largest first: its aim, then every smaller size. */
+        List<Size> tried(long worldSeed, Basin basin) {
+            double u = Noise.unit(Noise.hash(worldSeed ^ 0x53495A45L, basin.gridX(), basin.gridZ())), sum = 0;
+            for (int i = 0; i < sizes.size(); i++) {
+                sum += aims[i];
+                if (u < sum || i == sizes.size() - 1) return sizes.subList(i, sizes.size());
+            }
+            throw new AssertionError();
+        }
+
+        /** Offline tools: the rules named by the system property yggdrasil.rules ("0.9.4"), LEGACY otherwise. */
+        static Rules fromProperty() {
+            return TOWNS.id.equals(System.getProperty("yggdrasil.rules")) ? TOWNS : LEGACY;
+        }
+    }
+
     static final int BLEND = 20;
-    static final double CHANCE = .65;
     /** How far beyond the blend ring a dock may be, and its longest pier. */
     static final int DOCK_REACH = 80, DOCK_LENGTH = 7;
     private static final double PATH_HALF = 1.6;
@@ -37,8 +80,20 @@ public final class VillageSite {
     final Dock dock;
     final BasinLayout.Polyline dockPath;
     final BasinLayout.Polyline harbour;
+    final int portCreek, portSegment;
+    /** The basin this town was planned in. */
+    private final BasinLayout layout;
+    private volatile List<BasinLayout.Polyline> bays;
+    private OldLandingPlan.Result landing;
+    synchronized OldLandingPlan.Result landing(BasinLayout layout) {
+        if (landing == null) landing = OldLandingPlan.survey(layout, this);
+        return landing;
+    }
 
     public final int chunkX, chunkZ;
+    /** Town size, and its pad half-size. */
+    final Size size;
+    final double a;
     /** Pad centre (the start chunk corner) and the height of the pad's top block. */
     public final double x, z;
     public final int padY;
@@ -46,8 +101,11 @@ public final class VillageSite {
     final int relief;
     final boolean riverside;
 
-    private VillageSite(int chunkX, int chunkZ, int padY, int relief, boolean riverside, BasinLayout.Polyline link,
-                        Port port, BasinLayout.Polyline dockPath) {
+    private VillageSite(BasinLayout layout, Size size, int chunkX, int chunkZ, int padY, int relief, boolean riverside,
+                        BasinLayout.Polyline link, Port port, BasinLayout.Polyline dockPath) {
+        this.layout = layout;
+        this.size = size;
+        this.a = size.a;
         this.chunkX = chunkX;
         this.chunkZ = chunkZ;
         this.x = chunkX * 16;
@@ -58,11 +116,18 @@ public final class VillageSite {
         this.link = link;
         this.dock = port.dock();
         this.harbour = port.harbour();
+        this.portCreek = port.creek();
+        this.portSegment = port.segment();
         this.dockPath = dockPath;
     }
 
-    static boolean rolls(long worldSeed, Basin basin) {
-        return Noise.unit(Noise.hash(worldSeed ^ 0x56494C4CL, basin.gridX(), basin.gridZ())) < CHANCE;
+    /** Whether a basin without a town rolls an abandoned landing; from the seed alone, never from other basins. */
+    static boolean rollsRuin(long worldSeed, Basin basin, Rules rules) {
+        return Noise.unit(Noise.hash(worldSeed ^ 0x5255494EL, basin.gridX(), basin.gridZ())) < rules.ruinChance();
+    }
+
+    static boolean rolls(long worldSeed, Basin basin, Rules rules) {
+        return Noise.unit(Noise.hash(worldSeed ^ 0x56494C4CL, basin.gridX(), basin.gridZ())) < rules.chance();
     }
 
     static double measure(double dx, double dz) {
@@ -70,14 +135,14 @@ public final class VillageSite {
         return Math.pow(a * a * a + b * b * b, 1 / 6.0);
     }
 
-    /** Squircle distance of (px,pz) from the pad centre; up to A is the flat pad. */
+    /** Squircle distance of (px,pz) from the pad centre; up to a is the flat pad. */
     double pad(double px, double pz) {
         return measure(px - x, pz - z);
     }
 
     /** Whether (px,pz) lies on the pad, its blend ring, or within margin blocks of them. */
     boolean covers(double px, double pz, double margin) {
-        double lim = A + BLEND + margin;
+        double lim = a + BLEND + margin;
         return Math.abs(px - x) < lim && Math.abs(pz - z) < lim && pad(px, pz) < lim;
     }
 
@@ -91,17 +156,95 @@ public final class VillageSite {
         return Math.min(d, dockPath.distance(px, pz, null));
     }
 
-    /** Whether (px,pz) lies in the widened river, on its banks, or within margin blocks of them. */
+    /** Whether (px,pz) lies in the widened river or a turning bay, on its banks, or within margin blocks of them. */
     boolean nearHarbour(double px, double pz, double margin) {
-        return BasinLayout.edge(harbour, px, pz) < 5 + margin;
+        return portEdge(px, pz) < 5 + margin;
+    }
+
+    /** Signed distance to the nearest edge of the harbour or a turning bay; negative in the water. */
+    double portEdge(double px, double pz) {
+        double e = BasinLayout.edge(harbour, px, pz);
+        for (BasinLayout.Polyline bay : bays()) e = Math.min(e, BasinLayout.edge(bay, px, pz));
+        return e;
+    }
+
+    // ------------------------------------------------------------------ turning bays (0.9.4)
+
+    /** Fine checks a pad bigger than the market's gets over the ranked candidates before the search moves on. */
+    static final int BIG_ATTEMPTS = 80;
+
+    /** At most this many bays per town. */
+    static final int MAX_BAYS = 2;
+
+    /**
+     * Creeks are a block deep, so a boat can turn only in the pond, the lake or a harbour. Under the 0.9.4 rules the
+     * creek nearest a root arch opens into a bay like the harbour, so an old landing can be reached there. Planned from
+     * the basin's shape alone (never from Terrain.plan, which reads the bays), the arches nearest the dock first; arches
+     * by a pond or the lake have deep water already. Empty under the older rules.
+     */
+    List<BasinLayout.Polyline> bays() {
+        List<BasinLayout.Polyline> b = bays;
+        // No lock: a caller may already hold the basin layout's monitor, and the landing survey holds this town's while
+        // it reads the layout, so taking this one here could deadlock. The plan is the same every time it is computed.
+        if (b == null) bays = b = planBays();
+        return b;
+    }
+
+    private List<BasinLayout.Polyline> planBays() {
+        if (!layout.rules.riverNetwork()) return List.of();
+        int reach = layout.rules.landingReach();
+        List<TreeShape.Root> roots = new ArrayList<>(layout.tree().roots);
+        roots.sort(Comparator.comparingDouble(r -> Math.hypot(r.archX() - dock.x(), r.archZ() - dock.z())));
+        List<BasinLayout.Polyline> out = new ArrayList<>();
+        BasinLayout.Pool[] pool = new BasinLayout.Pool[1];
+        for (TreeShape.Root root : roots) {
+            if (out.size() >= MAX_BAYS) break;
+            if (layout.waterEdge(root.archX(), root.archZ(), pool) > reach || pool[0] != null) continue;
+            BasinLayout.Polyline best = null;
+            int at = -1;
+            double near = reach;
+            for (BasinLayout.Polyline creek : layout.creeks)
+                for (int i = PORT_EASE + 2; i < creek.n - PORT_EASE - 2; i++) {
+                    double d = Math.hypot(creek.x[i] - root.archX(), creek.z[i] - root.archZ());
+                    if (d < near) { near = d; best = creek; at = i; }
+                }
+            if (best == null) continue;
+            BasinLayout.Polyline bay = widen(best, at);
+            if (!bayOpen(bay, out)) continue;
+            out.add(bay);
+        }
+        return List.copyOf(out);
+    }
+
+    /** A bay keeps clear of the trunk, the town and its paths, the harbour, other bays, falls, ramps and still water. */
+    private boolean bayOpen(BasinLayout.Polyline bay, List<BasinLayout.Polyline> others) {
+        BasinLayout L = layout;
+        BasinLayout.Shape s = new BasinLayout.Shape();
+        BasinLayout.Pool[] pool = new BasinLayout.Pool[1];
+        for (int k = 0; k < bay.n; k++)
+            for (double dx = -PORT_HALF - 5; dx <= PORT_HALF + 5; dx += 2.5) for (double dz = -PORT_HALF - 5; dz <= PORT_HALF + 5; dz += 2.5) {
+                double px = bay.x[k] + dx, pz = bay.z[k] + dz;
+                if (BasinLayout.edge(bay, px, pz) > 5) continue;
+                if (covers(px, pz, 4) || pathDistance(px, pz) < 4 || BasinLayout.edge(harbour, px, pz) < 6) return false;
+                if (L.walkDistance(px, pz) < 5) return false;   // a walkway across a bay would be laid on a deck over the water
+                for (BasinLayout.Polyline o : others) if (BasinLayout.edge(o, px, pz) < 6) return false;
+                if (measure(px - L.viewX, pz - L.viewZ) < 10) return false;
+                L.shape(px, pz, s);
+                if (s.u < L.band(px, pz, s.hw) + 4) return false;
+                if (L.waterfallDistance(px, pz) < 26 || L.onRamp(px, pz, 4) || Math.hypot(px - L.treeX, pz - L.treeZ) < TreeShape.TRUNK_R + 6) return false;
+                double f = L.floorY(px, pz);
+                if (L.fan(px, pz, 90, f) > f + .5 || L.ringWall(px, pz, f) != Double.NEGATIVE_INFINITY) return false;
+                if (L.waterEdge(px, pz, pool) < 4 && pool[0] != null) return false;
+            }
+        return true;
     }
 
     /** Terrain height after levelling: flat on the pad, easing back to y across the blend ring. */
     double level(double px, double pz, double y) {
         if (!covers(px, pz, 0)) return y;
         double m = pad(px, pz);
-        if (m <= A) return padY;
-        return padY + (y - padY) * Noise.smooth((m - A) / BLEND);
+        if (m <= a) return padY;
+        return padY + (y - padY) * Noise.smooth((m - a) / BLEND);
     }
 
     // ------------------------------------------------------------------ search
@@ -109,11 +252,16 @@ public final class VillageSite {
     private record Candidate(int chunkX, int chunkZ, Found found, double score) {}
     private record Found(int padY, int relief, boolean riverside) {}
 
-    /** Best site in this basin, or null. A coarse scan ranks candidates; the winner must also pass a 2-block check. */
+    /**
+     * Best site in this basin, or null. A coarse scan with the smallest size ranks candidates. Each size the basin
+     * tries (Rules.tried) then goes over every candidate, largest first, before the next smaller one: the best-ranked spots tend to lie by the water,
+     * where a bigger pad would cover the creek, so a big town may move to a lower-ranked candidate. The last pass is
+     * the smallest size over all candidates, which is the 0.8.x search, so no basin loses its town to the larger sizes.
+     */
     static VillageSite search(BasinLayout L) {
+        List<Size> sizes = L.rules.tried(L.worldSeed, L.basin);
+        double a0 = sizes.get(sizes.size() - 1).a;
         TreeShape t = L.tree();
-        double outer = (A + BLEND) * Math.pow(2, 1 / 3.0);                 // farthest pad point from its centre: the diagonal
-        double minTree = Math.max(160 + outer, TreeShape.TRUNK_R + t.groundReach + 20 + outer);
         List<Candidate> cands = new ArrayList<>();
         BasinLayout.Shape s = new BasinLayout.Shape();
         int cx0 = (int) Math.floor((L.basin.x() - L.extent) / 16), cx1 = (int) Math.floor((L.basin.x() + L.extent) / 16);
@@ -121,13 +269,10 @@ public final class VillageSite {
         for (int cx = cx0; cx <= cx1; cx += 2) for (int cz = cz0; cz <= cz1; cz += 2) {
             double px = cx * 16, pz = cz * 16;
             double dt = Math.hypot(px - L.treeX, pz - L.treeZ);
-            if (dt < minTree) continue;
-            L.shape(px, pz, s);
-            if (s.u < L.band(px, pz, s.hw) + A + BLEND) continue;
-            if (measure(L.viewX - px, L.viewZ - pz) < A + BLEND + 4) continue;   // keep the viewpoint natural
-            Found f = check(L, px, pz, 8);
+            if (!roomFor(L, px, pz, dt, a0, s)) continue;
+            Found f = check(L, px, pz, 8, a0);
             if (f == null) continue;
-            double edge = dt - outer - TreeShape.TRUNK_R - t.groundReach;
+            double edge = dt - outer(a0) - TreeShape.TRUNK_R - t.groundReach;
             double score = f.relief * 3 + (f.riverside ? -100 : 0) + Math.min(walkway(L, px, pz), 200) * .2 + Math.abs(edge - 120) * .05;
             cands.add(new Candidate(cx, cz, f, score));
         }
@@ -135,35 +280,70 @@ public final class VillageSite {
         // Neighbouring candidates ask about the same creek stretches; what does not depend on the site is kept.
         Map<Long, Boolean> ground = new HashMap<>();
         Map<Long, Optional<Dock>> piers = new HashMap<>();
-        for (Candidate c : cands) {
+        for (Size size : sizes) {
+            int attempts = 0;
+            for (Candidate c : cands) {
             double x = c.chunkX * 16, z = c.chunkZ * 16;
-            Found f = check(L, x, z, 2);
-            if (f == null) continue;
-            BasinLayout.Polyline link = null;
-            if (walkway(L, x, z) > A) {
-                link = link(L, x, z);
-                if (link == null) continue;
+            double dt = Math.hypot(x - L.treeX, z - L.treeZ);
+            {
+                double a = size.a;
+                // Larger pads repeat the cheap tests and the coarse check before the fine one.
+                if (a != a0 && (!roomFor(L, x, z, dt, a, s) || check(L, x, z, 8, a) == null)) continue;
+                // The 0.8.x market pad is sampled every 2 blocks, as it always was. The larger pads have four times the
+                // area to cover and every obstacle on them (creeks 13+ blocks wide, ramps and falls with margins of 8 to
+                // 40) is wider than 4, so every 4 blocks finds what every 2 would.
+                // A bigger pad that has failed this many fine checks does not get the rest of the candidates: the
+                // best-ranked spots are the ones tried, and the smallest size still goes over all of them, so no basin
+                // loses its town. Counted in tries, not time, so every machine gets the same towns.
+                if (size != Size.MARKET && ++attempts > BIG_ATTEMPTS) break;
+                Found f = check(L, x, z, size == Size.MARKET ? 2 : 4, a);
+                if (f == null) continue;
+                BasinLayout.Polyline link = null;
+                if (walkway(L, x, z) > a) {
+                    link = link(L, x, z, a);
+                    if (link == null) continue;
+                }
+                Port port = port(L, x, z, a, link, ground, piers);
+                if (port == null) continue;
+                // The widened river may now lie under the link: it must still walk.
+                if (link != null && !walkable(L, x, z, a, link.x[link.n - 1], link.z[link.n - 1], Terrain.NONE, port.harbour())) continue;
+                BasinLayout.Polyline dockPath = route(x, z, a, port.dock().x() + .5, port.dock().z() + .5);
+                return new VillageSite(L, size, c.chunkX, c.chunkZ, f.padY, f.relief, f.riverside, link, port, dockPath);
             }
-            Port port = port(L, x, z, link, ground, piers);
-            if (port == null) continue;
-            // The widened river may now lie under the link: it must still walk.
-            if (link != null && !walkable(L, x, z, link.x[link.n - 1], link.z[link.n - 1], Terrain.NONE, port.harbour())) continue;
-            BasinLayout.Polyline dockPath = route(x, z, port.dock().x() + .5, port.dock().z() + .5);
-            return new VillageSite(c.chunkX, c.chunkZ, f.padY, f.relief, f.riverside, link, port, dockPath);
+                    }
         }
         return null;
     }
 
+    /** Farthest pad and blend point from the pad centre: the diagonal. */
+    private static double outer(double a) {
+        return (a + BLEND) * Math.pow(2, 1 / 3.0);
+    }
+
+    /** Cheap tests that a pad of half-size a fits here: clear of the trunk and roots, the rim band and the viewpoint. */
+    private static boolean roomFor(BasinLayout L, double px, double pz, double dt, double a, BasinLayout.Shape s) {
+        TreeShape t = L.tree();
+        double minTree = Math.max(160 + outer(a), TreeShape.TRUNK_R + t.groundReach + 20 + outer(a));
+        if (dt < minTree) return false;
+        L.shape(px, pz, s);
+        if (s.u < L.band(px, pz, s.hw) + a + BLEND) return false;
+        return measure(L.viewX - px, L.viewZ - pz) >= a + BLEND + 4;   // keep the viewpoint natural
+    }
+
     /** Where a path to (bx,bz) leaves the pad: the end of the arm street that points most nearly that way. */
-    static double[] gate(double x, double z, double bx, double bz) {
+    static double[] gate(double x, double z, double a, double bx, double bz) {
         double dx = bx - x, dz = bz - z;
-        return Math.abs(dx) >= Math.abs(dz) ? new double[] {x + .5 + Math.copySign(A, dx), z + .5}
-            : new double[] {x + .5, z + .5 + Math.copySign(A, dz)};
+        return Math.abs(dx) >= Math.abs(dz) ? new double[] {x + .5 + Math.copySign(a, dx), z + .5}
+            : new double[] {x + .5, z + .5 + Math.copySign(a, dz)};
+    }
+
+    double[] gate(double bx, double bz) {
+        return gate(x, z, a, bx, bz);
     }
 
     /** The path from the bell along an arm street to the pad edge, then straight to (bx,bz). */
-    private static BasinLayout.Polyline route(double x, double z, double bx, double bz) {
-        double[] g = gate(x, z, bx, bz);
+    private static BasinLayout.Polyline route(double x, double z, double a, double bx, double bz) {
+        double[] g = gate(x, z, a, bx, bz);
         List<BasinLayout.P> pts = new ArrayList<>();
         segment(pts, x + .5, z + .5, g[0], g[1]);
         segment(pts, g[0], g[1], bx, bz);
@@ -184,16 +364,16 @@ public final class VillageSite {
      * and on the planned terrain no step between neighbouring columns higher than one block. endTop, unless NONE, is
      * the height the walk ends on (the dock deck covers the shore column).
      */
-    private static boolean walkable(BasinLayout L, double x, double z, double bx, double bz, int endTop,
+    private static boolean walkable(BasinLayout L, double x, double z, double a, double bx, double bz, int endTop,
                                     BasinLayout.Polyline harbour) {
-        double[] g = gate(x, z, bx, bz);
+        double[] g = gate(x, z, a, bx, bz);
         double len = Math.hypot(bx - g[0], bz - g[1]);
         BasinLayout.Shape s = new BasinLayout.Shape();
         BasinLayout.Pool[] pool = new BasinLayout.Pool[1];
         int water = 0;
         for (double d = 0; d <= len; d += 1) {
             double px = g[0] + (bx - g[0]) * d / len, pz = g[1] + (bz - g[1]) * d / len;
-            if (measure(px - x, pz - z) <= A + BLEND) continue;
+            if (measure(px - x, pz - z) <= a + BLEND) continue;
             L.shape(px, pz, s);
             if (s.u < L.band(px, pz, s.hw) + 3) return false;
             if (L.waterfallDistance(px, pz) < 16 || Math.hypot(px - L.treeX, pz - L.treeZ) < TreeShape.TRUNK_R + 30) return false;
@@ -215,7 +395,7 @@ public final class VillageSite {
             if (ix != lastX || iz != lastZ) {
                 lastX = ix;
                 lastZ = iz;
-                if (measure(ix + .5 - x, iz + .5 - z) <= A + BLEND) last = Terrain.NONE;
+                if (measure(ix + .5 - x, iz + .5 - z) <= a + BLEND) last = Terrain.NONE;
                 else {
                     int top;
                     if (endTop != Terrain.NONE && ix == ex && iz == ez) top = endTop;
@@ -232,7 +412,7 @@ public final class VillageSite {
     }
 
     /** The shortest walkable line to a dry walkway point, or null. Boardwalk points over water do not count. */
-    private static BasinLayout.Polyline link(BasinLayout L, double x, double z) {
+    private static BasinLayout.Polyline link(BasinLayout L, double x, double z, double a) {
         List<double[]> targets = new ArrayList<>();
         BasinLayout.Shape s = new BasinLayout.Shape();
         for (BasinLayout.Polyline w : L.walkways) for (int i = 0; i < w.n; i += 3) {
@@ -244,7 +424,7 @@ public final class VillageSite {
         targets.sort(Comparator.comparingDouble(t -> t[2]));
         for (double[] t : targets) {
             if (t[2] > 400) break;
-            if (walkable(L, x, z, t[0], t[1], Terrain.NONE, null)) return route(x, z, t[0], t[1]);
+            if (walkable(L, x, z, a, t[0], t[1], Terrain.NONE, null)) return route(x, z, a, t[0], t[1]);
         }
         return null;
     }
@@ -255,10 +435,10 @@ public final class VillageSite {
     private static final int PORT_FLAT = 6, PORT_EASE = 10;
 
     /** A river port: the widened stretch of creek, the pier on the village side of it and the path from the pad. */
-    private record Port(BasinLayout.Polyline harbour, Dock dock) {}
+    private record Port(BasinLayout.Polyline harbour, Dock dock, int creek, int segment) {}
 
     /** The nearest creek stretch within DOCK_REACH of the blend ring that can open into a port, or null. */
-    private static Port port(BasinLayout L, double x, double z, BasinLayout.Polyline link,
+    private static Port port(BasinLayout L, double x, double z, double a, BasinLayout.Polyline link,
                              Map<Long, Boolean> ground, Map<Long, Optional<Dock>> piers) {
         record Spot(BasinLayout.Polyline creek, int number, int i, double m) {}
         List<Spot> spots = new ArrayList<>();
@@ -266,7 +446,7 @@ public final class VillageSite {
             BasinLayout.Polyline creek = L.creeks.get(number);
             for (int i = PORT_EASE + 2; i < creek.n - PORT_EASE - 2; i += 3) {
                 double m = measure(creek.x[i] - x, creek.z[i] - z);
-                if (m >= A + BLEND + PORT_HALF + 5 && m <= A + BLEND + DOCK_REACH) spots.add(new Spot(creek, number, i, m));
+                if (m >= a + BLEND + PORT_HALF + 5 && m <= a + BLEND + DOCK_REACH) spots.add(new Spot(creek, number, i, m));
             }
         }
         spots.sort(Comparator.comparingDouble(Spot::m));
@@ -275,7 +455,7 @@ public final class VillageSite {
             int i = spot.i;
             BasinLayout.Polyline harbour = widen(c, i);
             long key = (long) spot.number << 32 | i;
-            if (!clearOfPad(L, harbour, x, z) || !ground.computeIfAbsent(key, k -> open(L, harbour))) continue;
+            if (!clearOfPad(L, harbour, x, z, a) || !ground.computeIfAbsent(key, k -> open(L, harbour))) continue;
             // The pier stands on the bank facing the village and points back across the water, along an axis.
             double tx = c.x[i + 2] - c.x[i - 2], tz = c.z[i + 2] - c.z[i - 2], len = Math.hypot(tx, tz);
             if (len == 0) continue;
@@ -284,8 +464,8 @@ public final class VillageSite {
             int ax = Math.abs(nx) >= Math.abs(nz) ? (nx > 0 ? -1 : 1) : 0, az = ax != 0 ? 0 : nz > 0 ? -1 : 1;
             Dock d = piers.computeIfAbsent(key * 9 + (ax + 1) * 3 + az + 1,
                 k -> Optional.ofNullable(pier(L, harbour, (int) Math.floor(c.x[i]), (int) Math.floor(c.z[i]), ax, az))).orElse(null);
-            if (d != null && walkable(L, x, z, d.x() + .5, d.z() + .5, L.waterY + 1, harbour)
-                    && clearOfTurning(d, link) && clearOfTurning(d, route(x, z, d.x() + .5, d.z() + .5))) return new Port(harbour, d);
+            if (d != null && walkable(L, x, z, a, d.x() + .5, d.z() + .5, L.waterY + 1, harbour)
+                    && clearOfTurning(d, link) && clearOfTurning(d, route(x, z, a, d.x() + .5, d.z() + .5))) return new Port(harbour, d, spot.number, i);
         }
         return null;
     }
@@ -302,11 +482,11 @@ public final class VillageSite {
     }
 
     /** Whether the widened stretch and its banks stay off the pad at (x,z) and its blend ring. */
-    private static boolean clearOfPad(BasinLayout L, BasinLayout.Polyline harbour, double x, double z) {
+    private static boolean clearOfPad(BasinLayout L, BasinLayout.Polyline harbour, double x, double z, double a) {
         for (int k = 0; k < harbour.n; k++)
             for (double dx = -PORT_HALF - 5; dx <= PORT_HALF + 5; dx += 2.5) for (double dz = -PORT_HALF - 5; dz <= PORT_HALF + 5; dz += 2.5) {
                 double px = harbour.x[k] + dx, pz = harbour.z[k] + dz;
-                if (measure(px - x, pz - z) < A + BLEND + 1 && BasinLayout.edge(harbour, px, pz) <= 5) return false;
+                if (measure(px - x, pz - z) < a + BLEND + 1 && BasinLayout.edge(harbour, px, pz) <= 5) return false;
             }
         return true;
     }
@@ -382,16 +562,16 @@ public final class VillageSite {
     }
 
     /** Every sample of pad and blend ring on plain dry floor, level within 8 blocks; null otherwise. */
-    private static Found check(BasinLayout L, double x, double z, double step) {
+    private static Found check(BasinLayout L, double x, double z, double step, double a) {
         // Open meadows keep the sightline to the tree: nothing within 40 blocks of a walkway.
-        if (L.openMeadow && walkway(L, x, z) < A + BLEND + 40) return null;
+        if (L.openMeadow && walkway(L, x, z) < a + BLEND + 40) return null;
         BasinLayout.Shape s = new BasinLayout.Shape();
         double lo = 1e9, hi = -1e9, sum = 0;
         int n = 0;
-        double lim = (A + BLEND) * 1.001;
+        double lim = (a + BLEND) * 1.001;
         for (double dx = -lim; dx <= lim; dx += step) for (double dz = -lim; dz <= lim; dz += step) {
             double m = measure(dx, dz);
-            if (m > A + BLEND) continue;
+            if (m > a + BLEND) continue;
             double px = x + dx, pz = z + dz;
             L.shape(px, pz, s);
             if (s.u < L.band(px, pz, s.hw) + 8) return null;
@@ -400,7 +580,7 @@ public final class VillageSite {
             if (L.fan(px, pz, 90, f) > f + .5 || L.ringWall(px, pz, f) != Double.NEGATIVE_INFINITY) return null;
             lo = Math.min(lo, f);
             hi = Math.max(hi, f);
-            if (m <= A) {
+            if (m <= a) {
                 sum += f;
                 n++;
             }

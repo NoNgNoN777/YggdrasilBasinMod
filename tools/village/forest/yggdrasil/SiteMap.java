@@ -68,7 +68,7 @@ public class SiteMap {
         g.fill(new Ellipse2D.Double(X.applyAsDouble(L.treeX) - cr, Z.applyAsDouble(L.treeZ) - cr, 2 * cr, 2 * cr));
         g.setColor(new Color(60, 40, 24));
         g.fill(new Ellipse2D.Double(X.applyAsDouble(L.treeX) - tr, Z.applyAsDouble(L.treeZ) - tr, 2 * tr, 2 * tr));
-        Path2D pad = squircle(v.x, v.z, VillageSite.A, X, Z), blend = squircle(v.x, v.z, VillageSite.A + VillageSite.BLEND, X, Z);
+        Path2D pad = squircle(v.x, v.z, v.a, X, Z), blend = squircle(v.x, v.z, v.a + VillageSite.BLEND, X, Z);
         g.setColor(new Color(255, 236, 170, 90));
         g.fill(pad);
         g.setColor(Color.WHITE);
@@ -78,8 +78,8 @@ public class SiteMap {
         g.draw(blend);
         g.setStroke(new BasicStroke(1.5f));
         g.setColor(new Color(255, 255, 255, 170));
-        g.draw(new Rectangle2D.Double(X.applyAsDouble(v.x - VillageSite.REACH_ALONG), Z.applyAsDouble(v.z - VillageSite.REACH_ALONG),
-            2 * VillageSite.REACH_ALONG / k, 2 * VillageSite.REACH_ALONG / k));
+        int reach = v.size.reachAlong;
+        g.draw(new Rectangle2D.Double(X.applyAsDouble(v.x - reach), Z.applyAsDouble(v.z - reach), 2 * reach / k, 2 * reach / k));
         g.setColor(new Color(240, 200, 60));
         g.fill(new Rectangle2D.Double(X.applyAsDouble(v.x), Z.applyAsDouble(v.z), 16 / k, 16 / k));
         if (v.dock != null) {

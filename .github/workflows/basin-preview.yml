@@ -16,7 +16,11 @@ concurrency:
 
 jobs:
   basin-preview:
-    name: Basin preview checks
+    name: Basin preview checks (${{ matrix.rules }})
+    strategy:
+      fail-fast: false
+      matrix:
+        rules: ['0.8.2', '0.9.4']
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -32,15 +36,17 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/basin-classes"
           javac --release 21 -encoding UTF-8 -d "$RUNNER_TEMP/basin-classes" \
-            src/main/java/forest/yggdrasil/{Noise,Basin,BasinLayout,TreeShape,Terrain,RootLightPaths,VillageSite}.java \
-            tools/preview/forest/yggdrasil/Preview.java
+            src/main/java/forest/yggdrasil/{Noise,Basin,BasinLayout,TreeShape,Terrain,RootLightPaths,VillageSite,OldLandingPlan}.java \
+            tools/preview/forest/yggdrasil/Preview.java tools/expeditions/BoardwalkCheck.java
+      - name: Check lake and creek boardwalk continuity
+        run: java -cp "$RUNNER_TEMP/basin-classes" forest.yggdrasil.BoardwalkCheck
       - name: Check terrain and village planning across three seeds
         shell: bash
         run: |
           # This does not compile NeoForge integration or launch Minecraft.
           for seed in 12345 42 9876; do
             log="$RUNNER_TEMP/basin-preview-$seed.log"
-            java -Xmx2g -Djava.awt.headless=true -cp "$RUNNER_TEMP/basin-classes" \
+            java -Xmx2g -Djava.awt.headless=true -Dyggdrasil.rules=${{ matrix.rules }} -cp "$RUNNER_TEMP/basin-classes" \
               forest.yggdrasil.Preview "$seed" "$RUNNER_TEMP/basin-preview" stats | tee "$log"
             python3 - "$log" <<'PY'
           import re
@@ -51,6 +57,7 @@ jobs:
           expected_zero = (
               "waterLeaks", "brokenCreeks", "padColumnsBad", "decorInPad",
               "layoutCornersOffPad", "pathGaps", "pathSteps", "dockColumnsWithoutWater",
+              "boardwalkTooLow",
           )
           failures = []
           for metric in ("villages", "docks", *expected_zero):

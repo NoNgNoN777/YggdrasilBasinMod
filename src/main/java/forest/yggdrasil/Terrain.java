@@ -36,6 +36,17 @@ final class Terrain {
 
     private Terrain() {}
 
+    /**
+     * Under the 0.9.4 rules a boardwalk over still water climbs one block for every two columns from the shore until it
+     * stands three blocks above the water, which leaves two free blocks for a boat to pass beneath. (The older rules lay
+     * it one block above the water, where it stops every boat.) e is the signed distance to the shore, negative in the
+     * water. The deck changes height by at most one block from column to column.
+     */
+    static int boatRise(BasinLayout layout, double e) {
+        if (!layout.rules.riverNetwork()) return 0;
+        return Math.max(0, Math.min(2, (int) Math.floor((-e - 1) / 2)));
+    }
+
     /** Y where the waterfall leaves the cliff face; always under the rim, which is at least sea + 4. */
     static int springY(int sea) {
         return sea + 2;
@@ -112,8 +123,9 @@ final class Terrain {
             BasinLayout.Pool[] pool = new BasinLayout.Pool[1];
             double e = layout.waterEdge(cx, cz, pool);
             // A village port opens the creek out into a wider, deeper stretch at the same water level.
-            BasinLayout.Polyline harbour = village != null ? village.harbour : c.trialHarbour;
-            double port = harbour == null ? Double.POSITIVE_INFINITY : BasinLayout.edge(harbour, cx, cz);
+            // Turning bays for old landings (0.9.4) open the creek the same way.
+            double port = village != null ? village.portEdge(cx, cz)
+                : c.trialHarbour == null ? Double.POSITIVE_INFINITY : BasinLayout.edge(c.trialHarbour, cx, cz);
             if (port < e) e = port;
             // Only the face the water falls from stays dry; the cliff feet beside it can hold the pool and creek.
             boolean fallFace = kind == Kind.BAND && u < 2 && layout.waterfallDistance(cx, cz) < 22;
@@ -137,8 +149,9 @@ final class Terrain {
                     || port < 0;   // a walkway that waded the creek crosses the deeper port on a boardwalk
                 if (layout.center == BasinLayout.Center.GORGE && dry - y > 3) {
                     c.deck = (int) Math.round(dry);   // plank bridge across the gorge at meadow height
-                } else if (kind == Kind.WATER && still) {
-                    c.deck = layout.waterY + 1;   // boardwalk one block above the lake, water keeps flowing underneath
+                } else if (kind == Kind.WATER && (still || layout.rules.riverNetwork())) {
+                    // Keep the deck continuous where a lake or harbour joins a shallow creek (0.9.4).
+                    c.deck = layout.waterY + 1 + boatRise(layout, e);   // boardwalk above the lake, water keeps flowing underneath
                 } else if (kind == Kind.WATER && !c.pool) {
                     // Creeks are one block deep and waded; no stones, so nothing ever cuts the water off.
                 } else if (kind == Kind.FLOOR || kind == Kind.BAND) c.path = true;

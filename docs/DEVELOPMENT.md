@@ -1,5 +1,7 @@
 # Build and verification
 
+Branch 0.9.x: [implementation plan, current status and next task](HANDOFF-0.9.md).
+
 Run commands from the repository root with PowerShell 7 and JDK 21. The build currently uses a local Minecraft installation containing NeoForge 21.1.268; it is not a standalone Gradle build.
 
 ```powershell
@@ -8,7 +10,7 @@ Run commands from the repository root with PowerShell 7 and JDK 21. The build cu
 python tools/village/test_templates.py
 ```
 
-Build output: `build/yggdrasil-basin-0.8.2.jar`. Offline logs: `build/offline-review/`. Python 3 template checks need no third-party packages.
+Build output: `build/yggdrasil-basin-0.9.3.jar`. Offline logs: `build/offline-review/`. Python 3 template checks need no third-party packages.
 
 ## Preview without Minecraft
 
@@ -16,7 +18,7 @@ Bash with JDK 21:
 
 ```bash
 mkdir -p build/preview-classes
-javac --release 21 -encoding UTF-8 -d build/preview-classes src/main/java/forest/yggdrasil/{Noise,Basin,BasinLayout,TreeShape,Terrain,RootLightPaths,VillageSite}.java tools/preview/forest/yggdrasil/Preview.java
+javac --release 21 -encoding UTF-8 -d build/preview-classes src/main/java/forest/yggdrasil/{Noise,Basin,BasinLayout,TreeShape,Terrain,RootLightPaths,VillageSite,OldLandingPlan}.java tools/preview/forest/yggdrasil/Preview.java
 java -Xmx2g -cp build/preview-classes forest.yggdrasil.Preview 12345 build/preview stats
 ```
 

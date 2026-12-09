@@ -17,8 +17,21 @@ ARM_LENGTH = 40
 LOTS = [(14, 'a', 'civic'), (27, 'a', 'dwelling'), (38, 'a', 'dwelling'),
         (22, 'b', 'dwelling'), (33, 'b', 'dwelling'), (44, 'b', 'mixed')]
 # Largest building each lot kind takes: (blocks before the entrance, blocks after it, depth).
-LIMITS = {'civic': (6, 6, 14), 'dwelling': (5, 5, 12), 'mixed': (5, 5, 12)}
+LIMITS = {'civic': (6, 6, 14), 'dwelling': (5, 5, 12), 'mixed': (5, 5, 12), 'workshop': (5, 5, 12),
+          'waterfront': (5, 5, 12)}
 LAMPS = [(1, 'a'), (21, 'b'), (34, 'a')]          # arm columns that carry a root lamp
+
+# Town sizes (VillageSite.Size): the market town above, and two larger ones whose arms run on. The craft town adds a
+# workshop and a home to each arm, all in one trade per town; the port town adds a waterfront building and another
+# home as well. Lots and lamps keep their 0.8.x positions, so the market town is unchanged block for block.
+LAYOUTS = {
+    'market': (ARM_LENGTH, LOTS, LAMPS),
+    'craft': (52, LOTS + [(49, 'a', 'workshop'), (55, 'b', 'dwelling')], LAMPS + [(47, 'a')]),
+    'port': (63, LOTS + [(49, 'a', 'workshop'), (55, 'b', 'dwelling'), (60, 'a', 'waterfront'), (66, 'b', 'dwelling')],
+             LAMPS + [(47, 'a'), (57, 'b')]),
+}
+TRADES = ('sawmill', 'smithy', 'weavery')
+ARMS = {'hall': 'trade_hall', 'market': 'market', 'warehouse': 'warehouse', 'special': 'special'}
 
 
 # The guild banner: a green field, a trunk spreading into roots under a pale canopy, and the river across its foot.
@@ -201,7 +214,9 @@ LEAVES = 'yggdrasil:yggdrasil_leaves'
 
 # ---------------------------------------------------------------- streets
 
-def plaza():
+def plaza(size='market', trade=None):
+    """The bell plaza. The larger towns name their own arm pools, one set per trade."""
+    arms = 'yggdrasil:rootbank/arm_' if size == 'market' else 'yggdrasil:rootbank/%s_%s/arm_' % (size, trade)
     b = Build(PLAZA, 7, PLAZA)
     mid = PLAZA // 2
     b.fill(0, 1, 0, PLAZA - 1, 6, PLAZA - 1, 'air')
@@ -224,21 +239,22 @@ def plaza():
     b.jigsaw(3, 0, 9, 'up_north', 'minecraft:bottom', 'minecraft:bottom', 'minecraft:village/common/cats', 'minecraft:cobblestone')
     for pos, orientation, arm in (((PLAZA - 1, mid), 'east_up', 'hall'), ((0, mid), 'west_up', 'market'),
                                   ((mid, 0), 'north_up', 'warehouse'), ((mid, PLAZA - 1), 'south_up', 'special')):
-        b.jigsaw(pos[0], 1, pos[1], orientation, 'yggdrasil:plaza', 'yggdrasil:arm', 'yggdrasil:rootbank/arm_' + arm,
-                 'minecraft:air')
+        b.jigsaw(pos[0], 1, pos[1], orientation, 'yggdrasil:plaza', 'yggdrasil:arm', arms + arm, 'minecraft:air')
     return b
 
 
-def arm(civic_pool):
-    b = Build(ARM_LENGTH, 6, 3)
-    b.fill(0, 1, 0, ARM_LENGTH - 1, 4, 2, 'air')
-    b.fill(0, 0, 0, ARM_LENGTH - 1, 0, 2, 'dirt_path')
+def arm(civic_pool, size='market', trade=None):
+    length, lots, lamps = LAYOUTS[size]
+    b = Build(length, 6, 3)
+    b.fill(0, 1, 0, length - 1, 4, 2, 'air')
+    b.fill(0, 0, 0, length - 1, 0, 2, 'dirt_path')
     b.jigsaw(0, 1, 1, 'west_up', 'yggdrasil:arm', 'yggdrasil:plaza', 'minecraft:empty', 'minecraft:air')
-    for u, side, kind in LOTS:
-        pool = civic_pool if kind == 'civic' else 'yggdrasil:rootbank/' + ('dwellings' if kind == 'dwelling' else 'mixed')
+    named = {'dwelling': 'dwellings', 'mixed': 'mixed', 'workshop': 'workshop_%s' % trade, 'waterfront': 'waterfront'}
+    for u, side, kind in lots:
+        pool = civic_pool if kind == 'civic' else 'yggdrasil:rootbank/' + named[kind]
         z, orientation = (0, 'north_up') if side == 'a' else (2, 'south_up')
         b.jigsaw(u - ARM_START, 1, z, orientation, 'yggdrasil:lot', 'minecraft:building_entrance', pool, 'minecraft:air')
-    for x, side in LAMPS:
+    for x, side in lamps:
         z = 0 if side == 'a' else 2
         b.set(x, 0, z, 'mossy_cobblestone')
         b.lamp_post(x, 1, z)
@@ -622,26 +638,207 @@ def archive():
     return b
 
 
+# ---------------------------------------------------------------- craft and waterfront districts
+
+def workshop(trade):
+    """A craftsman's shop with the bed in the back: the work place and the home of one villager."""
+    b = Build(11, 10, 11)
+    front_strip(b, 5)
+    floor = 'cobblestone' if trade == 'smithy' else 'dark_oak_planks'
+    b.fill(1, 0, 0, 10, 0, 10, 'mossy_cobblestone')
+    b.fill(2, 0, 1, 9, 0, 9, floor)
+    b.frame(1, 10, 0, 10, 1, 3, base='mossy_cobblestone')
+    b.door(1, 1, 5)
+    for x, y, z in ((1, 2, 2), (1, 2, 8), (5, 2, 0), (5, 2, 10), (10, 2, 5)):
+        b.window(x, y, z)
+    b.gable(1, 10, 0, 10, 4, 'x')
+    b.beam_lamp(5, 4, 5, 1, 9)
+    b.bed(8, 1, 1, 'east', {'sawmill': 'brown', 'smithy': 'black', 'weavery': 'white'}[trade])
+    b.container(7, 1, 1, 'barrel', 'up')
+    if trade == 'sawmill':
+        b.set(9, 1, 8, 'fletching_table')
+        b.set(9, 1, 6, 'crafting_table')
+        for z in (7, 8, 9):
+            b.set(6, 1, z, 'stripped_dark_oak_log', axis='z')
+            b.set(7, 1, z, 'stripped_dark_oak_log', axis='z')
+            b.set(6, 2, z, 'dark_oak_log', axis='z')
+        b.set(3, 1, 9, 'stonecutter', facing='east')
+    elif trade == 'smithy':
+        b.set(9, 1, 8, 'smithing_table')
+        b.set(9, 1, 7, 'blast_furnace', facing='west', lit='false', nbt={'id': 'minecraft:blast_furnace'})
+        b.set(9, 1, 9, 'blast_furnace', facing='west', lit='false', nbt={'id': 'minecraft:blast_furnace'})
+        b.set(6, 1, 8, 'anvil', facing='north')
+        b.set(3, 1, 9, 'grindstone', face='floor', facing='east')
+        b.container(9, 1, 6, 'barrel', 'up')
+    else:
+        b.set(9, 1, 8, 'loom', facing='west')
+        for z, colour in ((6, 'white'), (7, 'yellow'), (9, 'light_blue')):
+            b.set(9, 1, z, colour + '_wool')
+        b.set(9, 2, 6, 'white_wool')
+        b.set(6, 1, 8, 'white_carpet')
+        b.set(6, 1, 9, 'red_carpet')
+        b.set(3, 1, 9, 'cauldron')
+    # What the street sees, so the three trades tell apart: a log pile, a forge chimney or bales of dyed wool.
+    if trade == 'sawmill':
+        for z in (1, 2, 8, 9):
+            b.set(0, 1, z, 'stripped_dark_oak_log', axis='z')
+        b.set(0, 2, 2, 'stripped_dark_oak_log', axis='z')
+    elif trade == 'smithy':
+        b.set(0, 1, 2, LEAVES)
+        b.set(0, 1, 8, LEAVES)
+        for y in range(1, 10):
+            b.set(10, y, 8, 'cobblestone')
+    else:
+        for z, colour in ((1, 'yellow'), (2, 'light_blue'), (8, 'red'), (9, 'white')):
+            b.set(0, 1, z, colour + '_wool')
+    b.villager(3, 4)
+    return b
+
+
+def boatyard():
+    """An open boat shed: a hull on the slip under a low roof, tools and timber beside it."""
+    b = Build(12, 7, 11)
+    front_strip(b, 5)
+    b.fill(1, 1, 0, 11, 6, 10, 'air')
+    for x in range(1, 12):
+        for z in range(11):
+            b.set(x, 0, z, 'dirt_path' if 3 <= z <= 7 else 'mossy_cobblestone' if (x + z) % 4 == 0 else 'cobblestone')
+    for x, z in ((2, 1), (2, 9), (11, 1), (11, 9), (7, 1), (7, 9)):
+        b.fill(x, 1, z, x, 4, z, 'stripped_dark_oak_log', axis='y')
+    b.fill(2, 5, 1, 11, 5, 9, 'dark_oak_slab', type='bottom', waterlogged='false')
+    # The hull: a keel of planks, stair sides turned in, slab ends.
+    for x in range(5, 10):
+        b.set(x, 1, 5, 'dark_oak_planks')
+        b.stairs(x, 1, 4, 'south')
+        b.stairs(x, 1, 6, 'north')
+    b.slab(4, 1, 5)
+    b.slab(10, 1, 5)
+    b.set(7, 2, 5, 'dark_oak_fence')
+    b.set(7, 3, 5, 'dark_oak_fence')
+    b.container(10, 1, 9, 'barrel', 'up')
+    b.container(10, 1, 8, 'barrel', 'up')
+    b.set(10, 1, 1, 'crafting_table')
+    b.set(9, 1, 1, 'grindstone', face='floor', facing='south')
+    for z in (1, 2):
+        b.set(4, 1, z, 'stripped_dark_oak_log', axis='x')
+        b.set(5, 1, z, 'stripped_dark_oak_log', axis='x')
+    for x in (4, 9):
+        b.set(x, 4, 5, 'lantern', hanging='true', waterlogged='false')
+    return b
+
+
+def net_rack():
+    """Nets drying on racks between posts, with a smoker for the catch."""
+    b = Build(10, 6, 11)
+    front_strip(b, 5)
+    b.fill(1, 1, 0, 9, 5, 10, 'air')
+    for x in range(1, 10):
+        for z in range(11):
+            b.set(x, 0, z, 'dirt_path' if z == 5 else 'grass_block', **({} if z == 5 else {'snowy': 'false'}))
+    for x in (3, 7):
+        for z in range(1, 10):
+            if z == 5:
+                continue
+            post = z in (1, 4, 6, 9)
+            b.set(x, 1, z, 'dark_oak_fence')
+            b.set(x, 2, z, 'dark_oak_fence' if post else 'white_wool')
+            b.set(x, 3, z, 'dark_oak_fence' if post else 'air')
+    b.set(9, 1, 2, 'smoker', facing='west', lit='false', nbt={'id': 'minecraft:smoker'})
+    b.container(9, 1, 3, 'barrel', 'up')
+    b.set(9, 1, 8, 'dried_kelp_block')
+    b.set(9, 2, 8, 'dried_kelp_block')
+    b.set(9, 1, 7, 'hay_block', axis='y')
+    b.lamp_post(5, 1, 1)
+    return b
+
+
+def cargo_yard():
+    """Goods waiting for a boat: barrels, bales and timber, and a lamp to count them by."""
+    b = Build(11, 6, 11)
+    front_strip(b, 5)
+    b.fill(1, 1, 0, 10, 5, 10, 'air')
+    for x in range(1, 11):
+        for z in range(11):
+            b.set(x, 0, z, 'dirt_path' if z in (4, 5, 6) else 'cobblestone' if (x * 3 + z) % 5 else 'mossy_cobblestone')
+    for x, z, h in ((3, 1, 2), (4, 1, 1), (3, 2, 1), (8, 1, 3), (9, 1, 2), (9, 2, 1), (8, 2, 1)):
+        for y in range(1, h + 1):
+            b.container(x, y, z, 'barrel', 'up')
+    for x, z, h in ((3, 8, 2), (4, 8, 1), (3, 9, 1)):
+        for y in range(1, h + 1):
+            b.set(x, y, z, 'hay_block', axis='y')
+    for z in (8, 9):
+        for x in (7, 8, 9):
+            b.set(x, 1, z, 'stripped_dark_oak_log', axis='x')
+        b.set(8, 2, z, 'stripped_dark_oak_log', axis='x')
+    for x in range(1, 11):
+        if x not in (5, 6):
+            b.set(x, 1, 10, 'dark_oak_fence')
+    b.lamp_post(6, 1, 1)
+    return b
+
+
+def signal_tower():
+    """A low watch tower by the water: a ladder inside, a lantern-lit room and a campfire on the roof for smoke by day."""
+    b = Build(9, 12, 9)
+    front_strip(b, 4)
+    b.fill(1, 1, 0, 8, 11, 8, 'air')
+    for x in range(1, 9):
+        for z in range(9):
+            b.set(x, 0, z, 'grass_block', snowy='false')
+    b.fill(2, 0, 2, 6, 0, 6, 'mossy_cobblestone')
+    for z in range(0, 9):
+        if z != 4:
+            b.set(1, 0, z, 'grass_block', snowy='false')
+    b.set(1, 0, 4, 'dirt_path')
+    b.frame(2, 6, 2, 6, 1, 7, base='mossy_cobblestone')
+    b.door(2, 1, 4)
+    # The ladder hangs on the east wall at z 4, so no window there.
+    for x, y, z in ((4, 3, 2), (4, 3, 6), (2, 5, 4), (6, 5, 3), (4, 6, 2), (4, 6, 6)):
+        b.window(x, y, z)
+    b.fill(2, 8, 2, 6, 8, 6, 'dark_oak_planks')
+    for y in range(1, 9):
+        b.set(5, y, 4, 'ladder', facing='west', waterlogged='false')
+    for x in range(2, 7):
+        for z in range(2, 7):
+            if x in (2, 6) or z in (2, 6):
+                b.set(x, 9, z, 'dark_oak_fence')
+    b.set(4, 9, 4, 'campfire', facing='north', lit='true', signal_fire='false', waterlogged='false',
+          nbt={'id': 'minecraft:campfire'})
+    b.set(3, 7, 3, 'lantern', hanging='true', waterlogged='false')
+    b.set(3, 1, 5, 'barrel', facing='up', open='false', nbt={'id': 'minecraft:barrel'})
+    return b
+
+
 OWN = {'plaza': plaza,
        'arm_hall': lambda: arm('yggdrasil:rootbank/trade_hall'),
        'arm_market': lambda: arm('yggdrasil:rootbank/market'),
        'arm_warehouse': lambda: arm('yggdrasil:rootbank/warehouse'),
        'arm_special': lambda: arm('yggdrasil:rootbank/special'),
        'cottage_small': cottage_small, 'cottage_family': cottage_family, 'cottage_tall': cottage_tall,
-       'trade_hall': trade_hall, 'market': market, 'warehouse': warehouse, 'manor': manor, 'archive': archive}
+       'trade_hall': trade_hall, 'market': market, 'warehouse': warehouse, 'manor': manor, 'archive': archive,
+       'boatyard': boatyard, 'net_rack': net_rack, 'cargo_yard': cargo_yard, 'signal_tower': signal_tower}
+for _trade in TRADES:
+    OWN['workshop_' + _trade] = (lambda t: lambda: workshop(t))(_trade)
+    for _size in ('craft', 'port'):
+        OWN['plaza_%s_%s' % (_size, _trade)] = (lambda s, t: lambda: plaza(s, t))(_size, _trade)
+        for _arm, _civic in ARMS.items():
+            OWN['arm_%s_%s_%s' % (_size, _trade, _arm)] = (lambda s, t, c: lambda: arm('yggdrasil:rootbank/' + c, s, t))(_size, _trade, _civic)
 
 
-def pad_reach():
+def pad_reach(size='market'):
     """Farthest corner any lot or the arm itself can reach from the plaza centre, as (along, across)."""
-    along = max([ARM_START + ARM_LENGTH - 1] + [u + LIMITS[k][1] for u, _, k in LOTS] + [u + LIMITS[k][0] for u, _, k in LOTS])
+    length, lots, _ = LAYOUTS[size]
+    along = max([ARM_START + length - 1] + [u + LIMITS[k][1] for u, _, k in lots] + [u + LIMITS[k][0] for u, _, k in lots])
     across = 1 + max(v[2] for v in LIMITS.values())
     return along, across
 
 
-def check_lots():
-    """No two lots of the pinwheel may overlap, with every building at its largest."""
+def check_lots(size='market'):
+    """No two lots of the pinwheel may overlap, with every building at its largest, nor a lot cover a lamp."""
+    length, lots, lamps = LAYOUTS[size]
+
     def boxes():
-        for u, side, kind in LOTS:
+        for u, side, kind in lots:
             before, after, depth = LIMITS[kind]
             # Along the arm the building may be mirrored by its rotation, so take the wider reach both ways.
             half = max(before, after)
@@ -650,7 +847,10 @@ def check_lots():
             else:
                 yield (u - half, u + half, 2, 1 + depth)
 
-    arm_boxes = list(boxes()) + [(ARM_START, ARM_START + ARM_LENGTH - 1, -1, 1)]
+    arm_boxes = list(boxes()) + [(ARM_START, ARM_START + length - 1, -1, 1)]
+    entrances = {(u - ARM_START, side) for u, side, _ in lots}
+    for x, side in lamps:
+        assert (x, side) not in entrances and 0 <= x < length, ('lamp on an entrance or off the arm', size, x, side)
 
     def turn(box, quarter):
         x0, x1, z0, z1 = box

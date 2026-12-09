@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "yggdrasil:rootbank_village",
+    "yggdrasil:rootbank_town",
+    "yggdrasil:rootbank_port"
+  ]
+}

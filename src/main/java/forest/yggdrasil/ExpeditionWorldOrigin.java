@@ -1,0 +1,85 @@
+package forest.yggdrasil;
+
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.neoforged.neoforge.event.level.LevelEvent;
+
+/**
+ * The mod version a world was created with, recorded at initial spawn creation only. Opening an existing save never
+ * upgrades it. Each expedition feature appears only in worlds born with the version that introduced it, so no
+ * structure is ever generated half in old chunks and half in new ones.
+ */
+final class ExpeditionWorldOrigin extends SavedData {
+    private static final String KEY = "yggdrasil_world_origin";
+    /** First versions that generate each feature. */
+    static final int LANDINGS = code(0, 9, 1), JOURNALS = code(0, 9, 2), CANOPY = code(0, 9, 3), TOWNS = code(0, 9, 4);
+    private static final Factory<ExpeditionWorldOrigin> FACTORY = new Factory<>(
+        () -> new ExpeditionWorldOrigin(Yggdrasil.VERSION), (tag, registries) -> new ExpeditionWorldOrigin(tag.getString("version")));
+
+    /** The loaded Overworld and its birth version, swapped together so a reader never sees one without the other. */
+    private record Loaded(ServerLevel level, int origin) {}
+    private static volatile Loaded current;
+    private final String version;
+
+    private ExpeditionWorldOrigin(String version) { this.version = version; }
+
+    static int code(int major, int minor, int patch) { return major * 1_000_000 + minor * 1_000 + patch; }
+
+    /** "major.minor.patch" as a comparable number, or -1 when it is not one. */
+    static int parse(String version) {
+        String[] parts = version == null ? new String[0] : version.split("[.]", -1);
+        if (parts.length != 3) return -1;
+        int[] n = new int[3];
+        for (int i = 0; i < 3; i++) {
+            if (parts[i].isEmpty() || parts[i].length() > 3 || !parts[i].chars().allMatch(Character::isDigit)) return -1;
+            n[i] = Integer.parseInt(parts[i]);
+        }
+        return code(n[0], n[1], n[2]);
+    }
+
+    /** Whether a world born with this version (parsed) generates the feature introduced at featureVersion. */
+    static boolean has(int origin, int featureVersion) { return origin >= 0 && origin >= featureVersion; }
+
+    static void loaded(ServerLevel level) {
+        var origin = level.getDataStorage().get(FACTORY, KEY);
+        current = new Loaded(level, origin == null ? -1 : parse(origin.version));
+        BasinLayout.useRules(rules(current.origin));
+    }
+
+    private static boolean at(ServerLevel level, int feature) {
+        Loaded c = current;
+        return c != null && c.level == level && has(c.origin, feature);
+    }
+
+    static boolean landings(ServerLevel level) { return at(level, LANDINGS); }
+    static boolean journals(ServerLevel level) { return at(level, JOURNALS); }
+    static boolean canopy(ServerLevel level) { return at(level, CANOPY); }
+
+    /** Town rules for a world born with this version: the 0.9.4 sizes and frequency, or the 0.8.x towns. */
+    static VillageSite.Rules rules(int origin) { return has(origin, TOWNS) ? VillageSite.Rules.TOWNS : VillageSite.Rules.LEGACY; }
+
+    static void unloaded(LevelEvent.Unload event) {
+        Loaded c = current;
+        if (c != null && event.getLevel() == c.level) current = null;
+    }
+
+    static void initialSpawn(LevelEvent.CreateSpawnPosition event) {
+        if (event.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD) {
+            var origin = new ExpeditionWorldOrigin(Yggdrasil.VERSION);
+            origin.setDirty();
+            level.getDataStorage().set(KEY, origin);
+            current = new Loaded(level, parse(Yggdrasil.VERSION));
+            // A new world: nothing has been generated yet, so its basins are planned with this version's rules.
+            BasinLayout.useRules(rules(current.origin));
+        }
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putString("version", version);
+        return tag;
+    }
+}
