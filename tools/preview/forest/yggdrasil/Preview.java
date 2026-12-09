@@ -75,6 +75,7 @@ public final class Preview {
         double worstOut = 0;
         Map<Integer, Integer> seaWidths = new TreeMap<>();
         Map<String, Integer> sizes = new TreeMap<>();
+        int walkSteps = 0, boardwalks = 0, boardwalkLow = 0;
         int portDry = 0, portShallow = 0, portDrowned = 0, walkInSeaPool = 0, cutOff = 0, seaFalls = 0, seaFallsOpen = 0, logs = 0, limbs = 0, bridges = 0, boulders = 0, boulderBasins = 0, villages = 0, padBad = 0, decorInPad = 0, boxOutside = 0, villageRelief = 0, links = 0, pathGaps = 0, pathSteps = 0, docks = 0, dockDry = 0, rimPts = 0, rimFull = 0, rimWet = 0, rimCapped = 0, rimHigh = 0;
         double crestMax = 0;
         for (int gx = -10; gx <= 10; gx++) for (int gz = -10; gz <= 10; gz++) {
@@ -129,6 +130,28 @@ public final class Preview {
                 if (FAKE.water((int) (f.x() - f.nx() * l.seaLen), (int) (f.z() - f.nz() * l.seaLen)) == 2) seaFallsOpen++;
             }
             for (BasinLayout.Log g : l.logs()) { if (g.wood() == BasinLayout.Log.BRIDGE) bridges++; else if (g.wood() < 0) limbs++; else logs++; }
+            // Every walkway column by column: no step over one block, and no boardwalk over water that a boat cannot pass
+            // under (3 blocks above the water, more than 5 blocks from the shore) when the rules raise them.
+            VillageSite owner = l.village();
+            for (BasinLayout.Polyline w : l.walkways) {
+                int lastX = Integer.MIN_VALUE, lastZ = 0, lastTop = Terrain.NONE;
+                for (int i = 1; i < w.n; i++) for (int k = 0; k <= 8; k++) {
+                    int px = (int) Math.floor(w.x[i - 1] + (w.x[i] - w.x[i - 1]) * k / 8), pz = (int) Math.floor(w.z[i - 1] + (w.z[i] - w.z[i - 1]) * k / 8);
+                    if (px == lastX && pz == lastZ) continue;
+                    lastX = px;
+                    lastZ = pz;
+                    Terrain.plan(l, px, pz, fakeTop(l.seed, px, pz, false), 63, c);
+                    int top = c.walkTop();
+                    if (lastTop != Terrain.NONE && Math.abs(top - lastTop) > 1) walkSteps++;
+                    lastTop = top;
+                    if (c.kind == Terrain.Kind.WATER && c.water != Terrain.NONE && c.deck != Terrain.NONE) {
+                        double e = l.waterEdge(px + .5, pz + .5, null);
+                        if (owner != null) e = Math.min(e, owner.portEdge(px + .5, pz + .5));
+                        if (e < -5 && c.deck < l.waterY + 3 && l.rules.riverNetwork()) boardwalkLow++;
+                        if (e < 0) boardwalks++;
+                    }
+                }
+            }
             VillageSite v = l.village();
             if (v != null) {
                 villages++;
@@ -237,7 +260,7 @@ public final class Preview {
                 + "  fallsNotReachingPond=%d (water-only side-by-side walk from each plunge pool)%n"
                 + "  seaFalls=%d (channel ends in sea %d)  creekLogs=%d  limbs=%d  bridges=%d  boulders=%d in %d basins%n  villages=%d padColumnsBad=%d decorInPad=%d layoutCornersOffPad=%d meanRelief=%.1f%n  villageLinks=%d pathGaps=%d pathSteps=%d docks=%d dockColumnsWithoutWater=%d%n"
                 + "  portDryColumns=" + portDry + " portShallowTurning=" + portShallow + " walkwaysDrownedByPort=" + portDrowned + "%n"
-                + "  rules=" + BasinLayout.rules().id() + " townSizes=" + sizes + "%n"
+                + "  rules=" + BasinLayout.rules().id() + " townSizes=" + sizes + " walkwaySteps=" + walkSteps + " boardwalkColumns=" + boardwalks + " boardwalkTooLow=" + boardwalkLow + "%n"
                 + "  seaFallWidths=" + seaWidths + "  walkwayPointsDrownedByCurtainPools=" + walkInSeaPool + "%n"
                 + "  rim points=%d: full ridge %.1f%%, faded by water %.1f%%, cut by region edge %.2f%%, ground already high %.1f%%, highest crest Y=%.0f%n",
             seed, n, kinds, minArea, maxArea, maxExtent, BasinLayout.MAX_EXTENT, maxTree, Basin.MARGIN, leaks, badFalls, fewFalls, fewRamps, badView, ms / n,

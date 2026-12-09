@@ -151,7 +151,7 @@ final class OldLandingPlan {
                 int y = layout.waterY;
                 if (column.water != y || column.y >= y) return 0;
                 if (column.deck >= y && column.deck <= y+2) return 0;
-                if (column.deck == y+3 && Math.floorMod(x+z,7)==0) return 0;
+                if (!network && column.deck == y+3 && Math.floorMod(x+z,7)==0) return 0;   // 0.9.4 hangs no lamp there
                 var dock = site.dock;
                 int dx = x-dock.x(), dz = z-dock.z();
                 int along = dx*dock.ax()+dz*dock.az();

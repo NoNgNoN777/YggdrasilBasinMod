@@ -24,6 +24,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -174,8 +175,21 @@ public final class Worldgen {
             Terrain.Column c = plan[(i + 1) * 18 + j + 1];
             if (c.deck == Terrain.NONE || c.deck <= c.y) continue;
             int x = x0 + i, z = z0 + j;
-            chunk.setBlockState(pos.set(x, c.deck, z), Blocks.DARK_OAK_WOOD.defaultBlockState(), false);
-            if (Math.floorMod(x + z, 7) == 0 && c.deck - 1 > Math.max(c.y, c.water))
+            // Lamps hang below a deck, but not below a raised boardwalk over water (0.9.4): they would stop the boats.
+            boolean overWater = c.water != Terrain.NONE && c.deck - 1 <= c.water + 2 && layout.rules.riverNetwork();
+            BlockState deckBlock = Blocks.DARK_OAK_WOOD.defaultBlockState();
+            if (overWater && c.deck > c.water + 1) {
+                // Where a raised boardwalk climbs, the step is a stair that faces uphill, away from the lower column.
+                for (Direction d : Direction.Plane.HORIZONTAL) {
+                    Terrain.Column lower = plan[(i + 1 + d.getStepX()) * 18 + j + 1 + d.getStepZ()];
+                    if (lower.deck == c.deck - 1 && lower.water != Terrain.NONE) {
+                        deckBlock = Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, d.getOpposite());
+                        break;
+                    }
+                }
+            }
+            chunk.setBlockState(pos.set(x, c.deck, z), deckBlock, false);
+            if (Math.floorMod(x + z, 7) == 0 && c.deck - 1 > Math.max(c.y, c.water) && !overWater)
                 chunk.setBlockState(pos.set(x, c.deck - 1, z), Blocks.SHROOMLIGHT.defaultBlockState(), false);
         }
 

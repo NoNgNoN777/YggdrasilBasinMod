@@ -170,6 +170,9 @@ public final class VillageSite {
 
     // ------------------------------------------------------------------ turning bays (0.9.4)
 
+    /** Fine checks a pad bigger than the market's gets over the ranked candidates before the search moves on. */
+    static final int BIG_ATTEMPTS = 40;
+
     /** At most this many bays per town. */
     static final int MAX_BAYS = 2;
 
@@ -277,7 +280,9 @@ public final class VillageSite {
         // Neighbouring candidates ask about the same creek stretches; what does not depend on the site is kept.
         Map<Long, Boolean> ground = new HashMap<>();
         Map<Long, Optional<Dock>> piers = new HashMap<>();
-        for (Size size : sizes) for (Candidate c : cands) {
+        for (Size size : sizes) {
+            int attempts = 0;
+            for (Candidate c : cands) {
             double x = c.chunkX * 16, z = c.chunkZ * 16;
             double dt = Math.hypot(x - L.treeX, z - L.treeZ);
             {
@@ -287,6 +292,10 @@ public final class VillageSite {
                 // The 0.8.x market pad is sampled every 2 blocks, as it always was. The larger pads have four times the
                 // area to cover and every obstacle on them (creeks 13+ blocks wide, ramps and falls with margins of 8 to
                 // 40) is wider than 4, so every 4 blocks finds what every 2 would.
+                // A bigger pad that has failed this many fine checks does not get the rest of the candidates: the
+                // best-ranked spots are the ones tried, and the smallest size still goes over all of them, so no basin
+                // loses its town. Counted in tries, not time, so every machine gets the same towns.
+                if (size != Size.MARKET && ++attempts > BIG_ATTEMPTS) break;
                 Found f = check(L, x, z, size == Size.MARKET ? 2 : 4, a);
                 if (f == null) continue;
                 BasinLayout.Polyline link = null;
@@ -301,6 +310,7 @@ public final class VillageSite {
                 BasinLayout.Polyline dockPath = route(x, z, a, port.dock().x() + .5, port.dock().z() + .5);
                 return new VillageSite(L, size, c.chunkX, c.chunkZ, f.padY, f.relief, f.riverside, link, port, dockPath);
             }
+                    }
         }
         return null;
     }

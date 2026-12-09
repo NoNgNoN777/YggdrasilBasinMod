@@ -10,9 +10,6 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 /** Necessary endpoint tests before attempting route connectivity. Run on allowed, assembled towns only. */
 final class LandingSurvey {
     private static boolean drewExample;
-    /** Old landings of towns, and abandoned landings of basins without one, counted over a run. */
-    static int townLandings, ruins;
-
     /** An abandoned landing of a townless basin: fits, builds the same in any chunk order, one chest, the back open. */
     static boolean measureAbandoned(BasinLayout layout) {
         var result = layout.abandoned();
@@ -29,7 +26,6 @@ final class LandingSurvey {
             throw new AssertionError("No dry way in behind the abandoned landing at " + d);
         var walk = new CanopyWalk(layout, layout.tree());
         if (walk.overlaps(result)) throw new AssertionError("Walk covers an abandoned landing");
-        ruins++;
         return true;
     }
     static void measure(long seed, int gx, int gz, BasinLayout layout, VillageSite site, net.minecraft.core.RegistryAccess access) {
@@ -67,7 +63,7 @@ final class LandingSurvey {
         checkBook(result,access);
         System.out.printf("JOURNAL %d,%d,%d,%d,%d,%s,%s%n",seed,gx,gz,result.lectern().x(),result.lectern().z(),
             result.landing()==null?"cargo":"guide",result.signs().stream().map(s -> s.light()?"LAMP":s.turn().name()).toList());
-        if (result.landing() != null) { checkBlocks(result.landing(), false); townLandings++; }
+        if (result.landing() != null) checkBlocks(result.landing(), false);
         if (!drewExample && result.landing() != null) {
             drawExample(seed, gx, gz, layout, site, closest);
             drewExample = true;

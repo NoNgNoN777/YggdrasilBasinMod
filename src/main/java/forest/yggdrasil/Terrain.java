@@ -36,6 +36,17 @@ final class Terrain {
 
     private Terrain() {}
 
+    /**
+     * Under the 0.9.4 rules a boardwalk over still water climbs one block for every two columns from the shore until it
+     * stands three blocks above the water, which leaves two free blocks for a boat to pass beneath. (The older rules lay
+     * it one block above the water, where it stops every boat.) e is the signed distance to the shore, negative in the
+     * water. The deck changes height by at most one block from column to column.
+     */
+    static int boatRise(BasinLayout layout, double e) {
+        if (!layout.rules.riverNetwork()) return 0;
+        return Math.max(0, Math.min(2, (int) Math.floor((-e - 1) / 2)));
+    }
+
     /** Y where the waterfall leaves the cliff face; always under the rim, which is at least sea + 4. */
     static int springY(int sea) {
         return sea + 2;
@@ -139,7 +150,7 @@ final class Terrain {
                 if (layout.center == BasinLayout.Center.GORGE && dry - y > 3) {
                     c.deck = (int) Math.round(dry);   // plank bridge across the gorge at meadow height
                 } else if (kind == Kind.WATER && still) {
-                    c.deck = layout.waterY + 1;   // boardwalk one block above the lake, water keeps flowing underneath
+                    c.deck = layout.waterY + 1 + boatRise(layout, e);   // boardwalk above the lake, water keeps flowing underneath
                 } else if (kind == Kind.WATER && !c.pool) {
                     // Creeks are one block deep and waded; no stones, so nothing ever cuts the water off.
                 } else if (kind == Kind.FLOOR || kind == Kind.BAND) c.path = true;
