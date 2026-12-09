@@ -1,5 +1,11 @@
 # ไฟล์มอดสำหรับติดตั้ง
 
+## 0.9.6 · Rootbank Expeditions
+
+[ไฟล์สำหรับ CurseForge](yggdrasil-basin-0.9.6.jar) · [Changelog ภาษาอังกฤษ](../docs/curseforge/CHANGELOG-0.9.6.txt)
+
+Minecraft Java 1.21.1 · NeoForge 21.1.268 ขึ้นไปในสาย 21.1.x · Java 21 ติดตั้งทั้งฝั่งผู้เล่นและเซิร์ฟเวอร์ สำรองเซฟและสร้างโลกใหม่โดยเปิด Generate Structures เพื่อดูทางเดินรุ่นใหม่
+
 ## 0.9.4 สำหรับทดสอบที่บ้าน
 
 ดาวน์โหลด [yggdrasil-basin-0.9.4.jar](yggdrasil-basin-0.9.4.jar) แล้วใส่ในโฟลเดอร์ `mods` ของชุดเล่น Minecraft

@@ -6,20 +6,20 @@ Discover a vast sunken landscape beneath a towering world tree. Follow glowing r
 
 - 28 basin variants and three world-tree crown shapes.
 - Waterfalls, walking routes and coastal falls that can span 40–96 blocks where the shore is wide enough.
-- Rootbank towns with 16–20 homes, a trade hall, market, warehouse and one merchant manor or archive.
+- Rootbank markets, craft towns and ports with a merchant manor or archive.
+- Cartographer maps, river journals, old docks and abandoned landings.
+- Lantern-lit Canopy Walks with 6×6 lookouts where terrain allows.
 - River docks, guild banners, loot and lore books with English and Thai text.
 
 ## Requirements and installation
 
 Minecraft Java **1.21.1**, **NeoForge 21.1.268 or newer in the 21.1.x series**, and Java 21. Place the mod JAR in `mods`; keep only one version. Install on client and server for multiplayer. Fabric and Forge are not supported by this file.
 
-**Start a new world.** Existing chunks do not regenerate, and generation changes between mod versions can cause abrupt boundaries. Enable Generate Structures for Rootbank towns.
+**Back up your save and start a new world for all features.** Worlds created with older versions keep their original generation rules. Existing chunks do not regenerate, and generation changes between mod versions can cause abrupt boundaries. Enable Generate Structures for Rootbank towns.
 
-OPs can use `/yggdrasil locate` or `/locate structure yggdrasil:rootbank_village` to explore.
+OPs can use `/yggdrasil locate` or `/locate structure #yggdrasil:rootbank` to explore.
 
-## Beta status
-
-This build has passed compilation and offline world-generation checks. Full gameplay and dedicated-server testing are still pending. Villager AI, raids, water updates and performance have not been confirmed for this release. Compatibility with Distant Horizons, Terralith, Tectonic and other generation mods is not guaranteed.
+The 0.9.6 build passed offline checks. Dedicated-server gameplay and compatibility with other terrain mods remain unverified.
 
 ## Support
 
