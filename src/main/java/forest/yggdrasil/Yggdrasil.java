@@ -24,6 +24,9 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 
 @Mod("yggdrasil")
 public final class Yggdrasil {
+    /** Mod version; must equal version in META-INF/neoforge.mods.toml (the offline data check compares them). */
+    static final String VERSION = "0.9.3";
+
     static final DeferredRegister.Blocks BLOCKS =
         DeferredRegister.createBlocks("yggdrasil");
     static final DeferredBlock<SunLeaves> LEAVES = BLOCKS.registerBlock(

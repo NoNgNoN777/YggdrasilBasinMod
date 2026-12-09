@@ -97,7 +97,7 @@ final class LandingSurvey {
                 || OldLandingPlan.decision(route,i -> false).turn()!=OldLandingPlan.Turn.LANDMARK)
                 throw new AssertionError("Junction selection "+turn);
             if(result.landing()!=null) {
-                var flag=new OldLandingPlan.Sign(result.lectern(),false,choice.turn());
+                var flag=new OldLandingPlan.Sign(result.lectern(),false,choice.turn(),false);
                 var sample=new OldLandingPlan.Result("landing",result.landing(),result.lectern(),List.of(flag),result.water());
                 var guide=RiverJournal.book(sample,true);
                 var content=guide.get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
@@ -106,6 +106,7 @@ final class LandingSurvey {
                     throw new AssertionError("Wrong journal instruction "+turn);
             }
         }
+        checkLaterFlags(result,access);
         if(OldLandingPlan.bearing(0,-10,10,0)!=OldLandingPlan.Turn.RIGHT ||
             OldLandingPlan.bearing(0,10,10,0)!=OldLandingPlan.Turn.LEFT ||
             OldLandingPlan.bearing(10,0,-10,0)!=OldLandingPlan.Turn.BACK ||
@@ -129,6 +130,33 @@ final class LandingSurvey {
             var content=stack.get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
             if(content==null || content.pages().size()!=1) throw new AssertionError("Expected one page");
         }
+    }
+
+    /** A junction whose own bank cannot take the flags: the flags move back but the journal still names the turn. */
+    private static void checkLaterFlags(OldLandingPlan.Result result,net.minecraft.core.RegistryAccess access) {
+        var bank=new OldLandingPlan.Bank(0,64,0,1,0);
+        for(var turn:OldLandingPlan.Turn.values()) {
+            var choice=new OldLandingPlan.Decision(30,turn);
+            var atJunction=OldLandingPlan.placeFlag(choice,i -> bank);
+            if(atJunction.at()!=30 || atJunction.sign().later() || atJunction.sign().turn()!=turn)
+                throw new AssertionError("Flag at a usable junction "+turn);
+            var earlier=OldLandingPlan.placeFlag(choice,i -> i==22 ? bank : null);
+            if(earlier.at()!=22 || earlier.sign().turn()!=turn || earlier.sign().later()!=(turn!=OldLandingPlan.Turn.LANDMARK))
+                throw new AssertionError("Flag before the junction "+turn+" "+earlier);
+            if(OldLandingPlan.placeFlag(choice,i -> null)!=null) throw new AssertionError("Flag without a bank");
+            if(OldLandingPlan.placeFlag(new OldLandingPlan.Decision(30,turn),i -> i<12 ? bank : null)!=null)
+                throw new AssertionError("Flag before index 12");
+            if(result.landing()!=null) {
+                var sample=new OldLandingPlan.Result("landing",result.landing(),result.lectern(),List.of(earlier.sign()),result.water());
+                var content=RiverJournal.book(sample,true).get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
+                String page=net.minecraft.network.chat.Component.Serializer.toJson(content.pages().getFirst().raw(),access);
+                String key="journal.yggdrasil."+turn.name().toLowerCase(Locale.ROOT)+(turn==OldLandingPlan.Turn.LANDMARK ? "\"" : "_later\"");
+                if(!page.contains(key)) throw new AssertionError("Journal lacks "+key+" in "+page);
+            }
+        }
+        // The lectern faces along the pier, towards where the reader stands.
+        if(result.lectern().fx()!=0 && result.lectern().fz()!=0 || Math.abs(result.lectern().fx()+result.lectern().fz())!=1)
+            throw new AssertionError("Lectern facing "+result.lectern());
     }
 
     private static void checkBlocks(OldLandingPlan.Landing site) {

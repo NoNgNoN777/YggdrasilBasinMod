@@ -2,6 +2,7 @@ package forest.yggdrasil;
 
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -9,6 +10,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -25,7 +27,11 @@ final class OldLanding {
         if (!RiverJournal.clearOfStrongholds(level.getLevel(),site)) return;
         blocks(chunk, rooms, site, (pos, block) -> {
             if (block == Blocks.CHEST && level.getBlockState(pos).is(Blocks.CHEST)) return;
-            level.setBlock(pos, block.defaultBlockState(), 2);
+            // The warehouse opens towards the water at a = 3; the chest faces that doorway.
+            var state = block == Blocks.CHEST
+                ? Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.fromDelta(-site.ax(), 0, -site.az()))
+                : block.defaultBlockState();
+            level.setBlock(pos, state, 2);
             if (block == Blocks.CHEST && level.getBlockEntity(pos) instanceof ChestBlockEntity chest)
                 chest.setLootTable(LOOT, Noise.hash(level.getSeed(), pos.getX(), pos.getZ()));
         });

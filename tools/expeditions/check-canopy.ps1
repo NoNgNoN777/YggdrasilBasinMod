@@ -1,4 +1,4 @@
-param([string]$Install='D:/minecraft/Install',[string]$JdkBin="$env:JAVA_HOME/bin")
+param([string]$Install='D:/minecraft/Install',[string]$JdkBin="$env:JAVA_HOME/bin",[switch]$Wide)
 $ErrorActionPreference='Stop'
 Push-Location (Join-Path $PSScriptRoot '../..')
 try {
@@ -9,6 +9,6 @@ try {
     $out=New-Item -Force -ItemType Directory build/canopy-survey
     & "$JdkBin/javac.exe" --release 21 -proc:none -cp "build/classes;$cp" -d $out tools/expeditions/CanopySurvey.java tools/preview/forest/yggdrasil/Preview.java
     if ($LASTEXITCODE) { throw 'Canopy survey compilation failed' }
-    & "$JdkBin/java.exe" -Xmx2G -cp "$out;build/classes;$cp;$extra" forest.yggdrasil.CanopySurvey
+    & "$JdkBin/java.exe" -Xmx2G -cp "$out;build/classes;$cp;$extra" forest.yggdrasil.CanopySurvey @(if ($Wide) { 'wide' })
     if ($LASTEXITCODE) { throw 'Canopy survey failed' }
 } finally { Pop-Location }

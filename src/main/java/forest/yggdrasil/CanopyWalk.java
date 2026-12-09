@@ -7,7 +7,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.server.level.ServerLevel;
 
 /** Immutable after construction. Each decoration call owns just its local slice. */
 final class CanopyWalk {
@@ -23,8 +23,17 @@ final class CanopyWalk {
     }
     final Map<Long, List<Map.Entry<BlockPos,BlockState>>> chunks = new HashMap<>();
     private static final Map<TreeShape,CanopyWalk> CACHE = Collections.synchronizedMap(new WeakHashMap<>());
-    static void draw(BasinLayout layout, ChunkAccess chunk, List<BoundingBox> rooms) {
+    /**
+     * Stronghold starts this many chunks from the trunk on either axis drop the whole walk. The widest walk reaches
+     * 97 blocks from the trunk (radius 96 plus its rail), about 7 chunks beyond the 12 kept clear of an old landing.
+     * The answer depends on the trunk alone, so every chunk of the basin makes the same choice; skipping single
+     * blocks inside a portal room instead left holes, and neighbouring chunks did not always see the same rooms.
+     */
+    static final int STRONGHOLD_CHUNKS = RiverJournal.LANDING_CHUNKS + 7;
+
+    static void draw(ServerLevel level, BasinLayout layout, ChunkAccess chunk) {
         if (!nearTree(layout,chunk.getPos())) return;
+        if (!RiverJournal.clearOfStrongholds(level,(int)Math.floor(layout.treeX),(int)Math.floor(layout.treeZ),STRONGHOLD_CHUNKS)) return;
         TreeShape tree = layout.tree();
         CanopyWalk plan;
         synchronized (tree) {
@@ -35,8 +44,7 @@ final class CanopyWalk {
         if (blocks == null) return;
         for (var block : blocks) {
             BlockPos p = block.getKey();
-            if (!chunk.isOutsideBuildHeight(p) && rooms.stream().noneMatch(b -> b.isInside(p)))
-                chunk.setBlockState(p,block.getValue(),false);
+            if (!chunk.isOutsideBuildHeight(p)) chunk.setBlockState(p,block.getValue(),false);
         }
     }
 
@@ -117,7 +125,8 @@ final class CanopyWalk {
             }
         }
         int bridgeY=anchor+1;
-        if(bridgeY>deck+24) return false;
+        // The highest write is the third block of headroom above the bridge; deck+3 above only bounded the fork.
+        if(bridgeY>deck+24 || bridgeY+3>319) return false;
         path.replaceAll((col,tile)->new Tile(bridgeY,null));
         Direction travel=clockwise?out.getClockWise():out.getCounterClockWise();
         int y=bridgeY;
@@ -136,6 +145,9 @@ final class CanopyWalk {
             boolean drop=!cornerLanding && i%2==1 && i%24>3;
             if(drop) y--;
             Tile tile=new Tile(drop ? y+1 : y,drop?travel.getOpposite():null);
+            // One tile per column: a column the walk already uses at another height would be overwritten and cut the
+            // walk. The loop stops after 7 x radius columns, less than one lap, but a corner can still come close.
+            if(!free(path,next,tile) || !free(path,next.move(out.getOpposite(),1),tile)) return false;
             path.put(next,tile);
             path.put(next.move(out.getOpposite(),1),tile);
             p=next;
@@ -182,6 +194,12 @@ final class CanopyWalk {
             }
         }
         return true;
+    }
+
+    /** Whether column c can take tile: unused, or already at the same height (the bridge end and the inner corner). */
+    private static boolean free(Map<Column,Tile> path, Column c, Tile tile) {
+        Tile old=path.get(c);
+        return old==null || old.y==tile.y;
     }
 
     private void brace(BasinLayout layout, TreeShape tree, Column from, int floor, Map<Column,Tile> path) {

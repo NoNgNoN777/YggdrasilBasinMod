@@ -11,9 +11,12 @@ final class OldLandingPlan {
             return a>=0 && a<=7 && Math.abs(dx*az-dz*ax)<=2;
         }
     }
-    record Bank(int x, int y, int z) {}
+    /** A dry bank column to build on, with the horizontal unit direction (fx,fz) its front should face. */
+    record Bank(int x, int y, int z, int fx, int fz) {}
     enum Turn { LANDMARK, LEFT, RIGHT, BACK }
-    record Sign(Bank bank, boolean light, Turn turn) {}
+    /** later: the flags stand before the junction rather than at it, so the turn comes at the next fork past them. */
+    record Sign(Bank bank, boolean light, Turn turn, boolean later) {}
+    record Flag(Sign sign, int at) {}
     record Result(String reason, Landing landing, Bank lectern, List<Sign> signs, Set<Cell> water) {
         boolean reserved(int x,int y,int z) {
             if(landing!=null) {
@@ -53,6 +56,21 @@ final class OldLandingPlan {
 
     record Cell(int x, int z) {}
     record Decision(int flagAt, Turn turn) {}
+
+    /**
+     * Twin flags for the decision: on a bank beside the junction when one can take them, otherwise at the nearest
+     * usable bank before it, still naming the turn but saying it comes later. bankAt(i) is the bank for route index i,
+     * or null. Null when no bank from index 12 up to the junction can hold the flags.
+     */
+    static Flag placeFlag(Decision choice, java.util.function.IntFunction<Bank> bankAt) {
+        Bank b=bankAt.apply(choice.flagAt());
+        if(b!=null) return new Flag(new Sign(b,false,choice.turn(),false),choice.flagAt());
+        for(int i=choice.flagAt()-4;i>=12;i-=4) {
+            b=bankAt.apply(i);
+            if(b!=null) return new Flag(new Sign(b,false,choice.turn(),choice.turn()!=Turn.LANDMARK),i);
+        }
+        return null;
+    }
 
     static Decision decision(List<Cell> route, java.util.function.IntPredicate hasExit) {
         for(int i=12;i<route.size()-16;i+=3) {
@@ -130,20 +148,21 @@ final class OldLandingPlan {
         boolean reached;
         List<Sign> signs = List.of();
 
-        Bank bank(int x, int z, int height) {
+        Bank bank(int x, int z, int height, int fx, int fz) {
             Terrain.plan(layout,x,z,70,63,column);
             if(column.water!=Terrain.NONE || column.deck!=Terrain.NONE || column.path ||
                 Math.abs(column.y-layout.waterY)>3 || site.pathDistance(x+.5,z+.5)<2.5 ||
                 layout.walkDistance(x+.5,z+.5)<3 || layout.nearBoulder(x+.5,z+.5,2) ||
                 obstructed(x,z,column.y+1,column.y+height)) return null;
-            return new Bank(x,column.y+1,z);
+            return new Bank(x,column.y+1,z,fx,fz);
         }
 
+        /** Behind the pier on the land side; the reader stands towards the water, so the lectern faces along the pier. */
         Bank lecternBank() {
             var dock=site.dock;
             for(int side=2;side<=8;side++) for(int back=1;back<=10;back++) for(int sign:new int[]{1,-1}) {
                 Bank b=bank(dock.x()-back*dock.ax()-sign*side*dock.az(),
-                    dock.z()-back*dock.az()+sign*side*dock.ax(),2);
+                    dock.z()-back*dock.az()+sign*side*dock.ax(),2,dock.ax(),dock.az());
                 if(b!=null) return b;
             }
             return null;
@@ -152,20 +171,15 @@ final class OldLandingPlan {
         List<Sign> signs(List<Cell> route, Landing landing) {
             if(route.size()<24) return List.of();
             Decision choice=decision(route,i -> alternative(route,i));
-            int flagAt=choice.flagAt;
             List<Sign> result=new ArrayList<>();
-            Sign flag=bankSign(route,flagAt,landing,false,choice.turn);
-            if(flag==null) {
-                // No bank beside this decision. Use an earlier landmark without issuing a turn there.
-                for(int i=flagAt-4;i>=12 && flag==null;i-=4) {
-                    flag=bankSign(route,i,landing,false,Turn.LANDMARK);
-                    if(flag!=null) flagAt=i;
-                }
-            }
+            Flag placed=placeFlag(choice,i -> bankNear(route,i,landing,false));
+            Sign flag=placed==null ? null : placed.sign();
+            int flagAt=placed==null ? choice.flagAt : placed.at();
             if(flag!=null) result.add(flag);
             Sign lamp=null;
             for(int i=route.size()-12;i>=flagAt+12 && lamp==null;i-=4) {
-                lamp=bankSign(route,i,landing,true,Turn.LANDMARK);
+                Bank b=bankNear(route,i,landing,true);
+                lamp=b==null ? null : new Sign(b,true,Turn.LANDMARK,false);
                 if(lamp!=null && flag!=null && Math.hypot(lamp.bank.x-flag.bank.x,lamp.bank.z-flag.bank.z)<=10)
                     lamp=null;
             }
@@ -192,19 +206,20 @@ final class OldLandingPlan {
             return false;
         }
 
-        Sign bankSign(List<Cell> route,int i,Landing landing,boolean light,Turn turn) {
+        /** The nearest bank beside route index i that can take a lamp, or twin flags (two columns along X); it faces the water. */
+        Bank bankNear(List<Cell> route,int i,Landing landing,boolean light) {
             if(i>=route.size()-1) return null;
             Cell p=route.get(i);
             for(int r=2;r<=18;r++) for(int[] dir:DIRECTIONS) {
                 int x=p.x+r*dir[0], z=p.z+r*dir[1];
                 if(landing.contains(x,z) || (!light && landing.contains(x+1,z))) continue;
-                Bank b=bank(x,z,4);
+                Bank b=bank(x,z,4,-dir[0],-dir[1]);
                 if(b==null) continue;
                 if(!light) {
-                    Bank twin=bank(x+1,z,4);
+                    Bank twin=bank(x+1,z,4,-dir[0],-dir[1]);
                     if(twin==null || twin.y!=b.y) continue;
                 }
-                return new Sign(b,light,turn);
+                return b;
             }
             return null;
         }

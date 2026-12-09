@@ -7,40 +7,67 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.event.level.LevelEvent;
 
-/** Record provenance at initial spawn creation only. Opening an existing save must never upgrade its birth version. */
+/**
+ * The mod version a world was created with, recorded at initial spawn creation only. Opening an existing save never
+ * upgrades it. Each expedition feature appears only in worlds born with the version that introduced it, so no
+ * structure is ever generated half in old chunks and half in new ones.
+ */
 final class ExpeditionWorldOrigin extends SavedData {
     private static final String KEY = "yggdrasil_world_origin";
+    /** First versions that generate each feature. */
+    static final int LANDINGS = code(0, 9, 1), JOURNALS = code(0, 9, 2), CANOPY = code(0, 9, 3);
     private static final Factory<ExpeditionWorldOrigin> FACTORY = new Factory<>(
-        () -> new ExpeditionWorldOrigin("0.9.3"), (tag, registries) -> new ExpeditionWorldOrigin(tag.getString("version")));
-    private static volatile ServerLevel eligibleLevel;
-    private static volatile ServerLevel journalLevel;
+        () -> new ExpeditionWorldOrigin(Yggdrasil.VERSION), (tag, registries) -> new ExpeditionWorldOrigin(tag.getString("version")));
+
+    /** The loaded Overworld and its birth version, swapped together so a reader never sees one without the other. */
+    private record Loaded(ServerLevel level, int origin) {}
+    private static volatile Loaded current;
     private final String version;
 
     private ExpeditionWorldOrigin(String version) { this.version = version; }
 
-    static void loaded(ServerLevel level) {
-        var origin = level.getDataStorage().get(FACTORY, KEY);
-        journalLevel = origin != null && (origin.version.equals("0.9.2") || origin.version.equals("0.9.3")) ? level : null;
-        eligibleLevel = origin != null && origin.version.startsWith("0.9.") ? level : null;
+    static int code(int major, int minor, int patch) { return major * 1_000_000 + minor * 1_000 + patch; }
+
+    /** "major.minor.patch" as a comparable number, or -1 when it is not one. */
+    static int parse(String version) {
+        String[] parts = version == null ? new String[0] : version.split("[.]", -1);
+        if (parts.length != 3) return -1;
+        int[] n = new int[3];
+        for (int i = 0; i < 3; i++) {
+            if (parts[i].isEmpty() || parts[i].length() > 3 || !parts[i].chars().allMatch(Character::isDigit)) return -1;
+            n[i] = Integer.parseInt(parts[i]);
+        }
+        return code(n[0], n[1], n[2]);
     }
 
-    static boolean journalEligible(ServerLevel level) { return journalLevel == level; }
-    static boolean eligible(ServerLevel level) { return eligibleLevel == level; }
+    /** Whether a world born with this version (parsed) generates the feature introduced at featureVersion. */
+    static boolean has(int origin, int featureVersion) { return origin >= 0 && origin >= featureVersion; }
+
+    static void loaded(ServerLevel level) {
+        var origin = level.getDataStorage().get(FACTORY, KEY);
+        current = new Loaded(level, origin == null ? -1 : parse(origin.version));
+    }
+
+    private static boolean at(ServerLevel level, int feature) {
+        Loaded c = current;
+        return c != null && c.level == level && has(c.origin, feature);
+    }
+
+    static boolean landings(ServerLevel level) { return at(level, LANDINGS); }
+    static boolean journals(ServerLevel level) { return at(level, JOURNALS); }
+    static boolean canopy(ServerLevel level) { return at(level, CANOPY); }
 
     static void unloaded(LevelEvent.Unload event) {
-        if (event.getLevel() instanceof ServerLevel level) {
-            if (eligibleLevel == level) eligibleLevel = null;
-            if (journalLevel == level) journalLevel = null;
-        }
+        Loaded c = current;
+        if (c != null && event.getLevel() == c.level) current = null;
     }
 
     static void initialSpawn(LevelEvent.CreateSpawnPosition event) {
         if (event.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD) {
-            var origin = new ExpeditionWorldOrigin("0.9.3");
+            var origin = new ExpeditionWorldOrigin(Yggdrasil.VERSION);
             origin.setDirty();
             level.getDataStorage().set(KEY, origin);
-            journalLevel = level;
-            eligibleLevel = level;
+            current = new Loaded(level, parse(Yggdrasil.VERSION));
         }
     }
 

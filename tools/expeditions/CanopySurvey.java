@@ -8,7 +8,10 @@ import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.ChunkPos;
 
-/** Check final per-chunk writes, including clearances, chunk ownership and floor connectivity. */
+/**
+ * Check final per-chunk writes, including clearances, chunk ownership and floor connectivity.
+ * With the argument "wide" it runs 24 further seeds (600 basins), reports every failure and does not require coverage.
+ */
 public class CanopySurvey {
     // Top heights in half blocks at the exit/entry face of a straight stair.
     private static int edge(BlockPos p, BlockState state, Direction face) {
@@ -20,12 +23,17 @@ public class CanopySurvey {
         net.neoforged.fml.loading.LoadingModList.of(List.of(),List.of(),List.of(),List.of(),Map.of());
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
+        boolean wide=args.length>0 && args[0].equals("wide");
+        long[] seeds=wide ? new java.util.Random(77).longs(24).toArray() : new long[]{12345,42,9876,2715643205197661502L};
+        strongholdReach();
         Set<String> covered=new TreeSet<>();
-        int count=0;
+        int count=0, basins=0, failures=0, widest=0;
         List<Long> planningTimes=new ArrayList<>();
-        for(long seed:new long[]{12345,42,9876,2715643205197661502L}) {
+        for(long seed:seeds) {
             BasinLayout.useBiomes(seed,Preview.fakeBiomes(seed));
             for(int x=-2;x<=2;x++) for(int z=-2;z<=2;z++) {
+                basins++;
+                try {
                 BasinLayout l=Basin.cell(seed,x,z).layout(seed);
                 l.village();
                 var tree=l.tree();
@@ -45,6 +53,9 @@ public class CanopySurvey {
                     blocks.put(p,e.getValue());
                 }));
                 if(blocks.isEmpty()) continue;
+                int treeChunkX=((int)Math.floor(l.treeX))>>4, treeChunkZ=((int)Math.floor(l.treeZ))>>4;
+                for(var p:blocks.keySet())
+                    widest=Math.max(widest,Math.max(Math.abs((p.getX()>>4)-treeChunkX),Math.abs((p.getZ()>>4)-treeChunkZ)));
                 Set<BlockPos> floors=new HashSet<>();
                 blocks.forEach((p,b)->{
                     if ((b.is(Blocks.DARK_OAK_PLANKS)||b.is(Blocks.DARK_OAK_STAIRS))
@@ -54,6 +65,13 @@ public class CanopySurvey {
                 var queue=new ArrayDeque<BlockPos>();
                 var start=walk.entryFloor;
                 if(!floors.contains(start) || !floors.contains(walk.lookoutFloor)) throw new AssertionError("Missing route endpoint");
+                // One walk level per column: a lower lap must never run under an upper one within head height.
+                Map<Long,List<Integer>> levels=new HashMap<>();
+                for(var f:floors) levels.computeIfAbsent(ChunkPos.asLong(f.getX(),f.getZ()),k -> new ArrayList<>()).add(f.getY());
+                for(var ys:levels.values()) {
+                    Collections.sort(ys);
+                    for(int i=1;i<ys.size();i++) if(ys.get(i)-ys.get(i-1)<=3) throw new AssertionError("Stacked floors "+ys);
+                }
                 Terrain.Column ground=new Terrain.Column();
                 Terrain.plan(l,start.getX(),start.getZ(),64,63,ground);
                 if(ground.water!=Terrain.NONE || start.getY()!=ground.y) throw new AssertionError("Entry above ground");
@@ -77,12 +95,34 @@ public class CanopySurvey {
                     if(!reverse.equals(blocks)) throw new AssertionError("Chunk replay differs");
                 }
                 count++;
+                } catch(AssertionError e) {
+                    if(!wide) throw e;
+                    failures++;
+                    System.out.println("FAIL seed "+seed+" cell "+x+","+z+": "+e.getMessage());
+                }
             }
         }
-        System.out.println("Walks "+count+"/100; coverage "+covered);
+        System.out.println("Walks "+count+"/"+basins+"; coverage "+covered);
+        System.out.println("Widest write "+widest+" chunks from the trunk chunk (stronghold rule allows "
+            +(CanopyWalk.STRONGHOLD_CHUNKS-RiverJournal.LANDING_CHUNKS)+")");
+        if(widest>CanopyWalk.STRONGHOLD_CHUNKS-RiverJournal.LANDING_CHUNKS) throw new AssertionError("Walk wider than the stronghold margin");
         Collections.sort(planningTimes);
         System.out.printf("New plan with tree and village prepared: median %d ms, p95 %d ms, max %d ms%n",
-            planningTimes.get(50),planningTimes.get(94),planningTimes.get(99));
-        if(covered.size()!=6) throw new AssertionError("Missing coverage");
+            planningTimes.get(planningTimes.size()/2),planningTimes.get(planningTimes.size()*95/100-1),planningTimes.get(planningTimes.size()-1));
+        if(wide) {
+            System.out.println("Wide failures "+failures);
+            if(failures>0) throw new AssertionError(failures+" basins failed");
+        } else if(covered.size()!=6) throw new AssertionError("Missing coverage");
+    }
+
+    /** A stronghold start at the margin drops the walk; one chunk further out keeps it. */
+    private static void strongholdReach() {
+        int x=-1000, z=2000, n=CanopyWalk.STRONGHOLD_CHUNKS;
+        for(int[] d:new int[][]{{1,0},{-1,0},{0,1},{0,-1},{1,1}}) {
+            var edge=new ChunkPos((x>>4)+d[0]*n,(z>>4)+d[1]*n);
+            var beyond=new ChunkPos((x>>4)+d[0]*(n+1),(z>>4)+d[1]*(n+1));
+            if(RiverJournal.clearOfStarts(List.of(edge),x,z,n) || !RiverJournal.clearOfStarts(List.of(beyond),x,z,n)
+                || !RiverJournal.clearOfStarts(List.of(),x,z,n)) throw new AssertionError("Stronghold margin");
+        }
     }
 }

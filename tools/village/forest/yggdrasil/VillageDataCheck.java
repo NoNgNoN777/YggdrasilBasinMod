@@ -303,10 +303,79 @@ public class VillageDataCheck {
         System.out.println("loot tables " + tables + " item entries " + items + " translation keys " + keys.size() + " banner blocks " + banners);
     }
 
+    /** The mod version constant, the world-origin feature gates and the journal text keys. */
+    static void expeditionRules(Path repo) throws Exception {
+        var toml = Files.readString(repo.resolve("src/main/resources/META-INF/neoforge.mods.toml"));
+        var m = java.util.regex.Pattern.compile("(?m)^version\\s*=\\s*\"([^\"]+)\"").matcher(toml);
+        check(m.find() && m.group(1).equals(Yggdrasil.VERSION), "Yggdrasil.VERSION " + Yggdrasil.VERSION + " matches neoforge.mods.toml");
+        // origin -> {landings, journals, canopy}
+        Map<String, boolean[]> expected = new LinkedHashMap<>();
+        expected.put("0.8.2", new boolean[] {false, false, false});
+        expected.put("0.9.0", new boolean[] {false, false, false});
+        expected.put("0.9.1", new boolean[] {true, false, false});
+        expected.put("0.9.2", new boolean[] {true, true, false});
+        expected.put("0.9.3", new boolean[] {true, true, true});
+        expected.put("0.9.10", new boolean[] {true, true, true});
+        expected.put("1.0.0", new boolean[] {true, true, true});
+        expected.put("", new boolean[] {false, false, false});
+        expected.put("abc", new boolean[] {false, false, false});
+        expected.put("0.9", new boolean[] {false, false, false});
+        expected.put("0.9.3.1", new boolean[] {false, false, false});
+        expected.put("0.9.-3", new boolean[] {false, false, false});
+        expected.forEach((version, want) -> {
+            int origin = ExpeditionWorldOrigin.parse(version);
+            boolean[] got = {ExpeditionWorldOrigin.has(origin, ExpeditionWorldOrigin.LANDINGS),
+                ExpeditionWorldOrigin.has(origin, ExpeditionWorldOrigin.JOURNALS), ExpeditionWorldOrigin.has(origin, ExpeditionWorldOrigin.CANOPY)};
+            check(Arrays.equals(got, want), "origin '" + version + "' features " + Arrays.toString(got));
+        });
+        check(ExpeditionWorldOrigin.parse("0.9.10") > ExpeditionWorldOrigin.parse("0.9.3"), "0.9.10 after 0.9.3");
+        check(ExpeditionWorldOrigin.parse(Yggdrasil.VERSION) >= ExpeditionWorldOrigin.CANOPY, "current version has every feature");
+        // Every key RiverJournal.book can ask for, in both languages.
+        List<String> keys = new ArrayList<>(List.of("title", "ledger", "start", "cargo", "lamp", "end"));
+        for (var turn : OldLandingPlan.Turn.values()) {
+            String name = turn.name().toLowerCase(Locale.ROOT);
+            keys.add(name);
+            if (turn != OldLandingPlan.Turn.LANDMARK) keys.add(name + "_later");
+        }
+        for (String code : List.of("en_us", "th_th")) {
+            var lang = com.google.gson.JsonParser.parseString(Files.readString(repo.resolve("src/main/resources/assets/yggdrasil/lang/" + code + ".json"))).getAsJsonObject();
+            for (String key : keys) check(lang.has("journal.yggdrasil." + key), code + " lacks journal.yggdrasil." + key);
+        }
+        System.out.println("expedition rules: " + expected.size() + " origin versions, " + keys.size() + " journal keys");
+    }
+
     static int count(String text, String part) {
         int n = 0;
         for (int i = text.indexOf(part); i >= 0; i = text.indexOf(part, i + 1)) n++;
         return n;
+    }
+
+    /** How many canopy walks and old landings the stronghold rule removes, with the seed's real stronghold rings. */
+    static void expeditionStrongholds(int radius, long seed, RegistryAccess access, NoiseBasedChunkGenerator noise, RandomState random) {
+        var set = access.registryOrThrow(Registries.STRUCTURE_SET).get(ResourceLocation.withDefaultNamespace("strongholds"));
+        var ring = noise.createState(access.lookupOrThrow(Registries.STRUCTURE_SET), random, seed)
+            .getRingPositionsFor((net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement) set.placement());
+        check(ring != null && !ring.isEmpty(), "stronghold rings known");
+        int basins = 0, walks = 0, walksDropped = 0, landings = 0, landingsDropped = 0;
+        for (int gx = -radius; gx <= radius; gx++) for (int gz = -radius; gz <= radius; gz++) {
+            basins++;
+            BasinLayout l = Basin.cell(seed, gx, gz).layout(seed);
+            if (!new CanopyWalk(l, l.tree()).chunks.isEmpty()) {
+                walks++;
+                if (!RiverJournal.clearOfStarts(ring, (int) Math.floor(l.treeX), (int) Math.floor(l.treeZ), CanopyWalk.STRONGHOLD_CHUNKS)) {
+                    walksDropped++;
+                    System.out.printf(Locale.ROOT, "STRONGHOLD RULE drops the canopy walk of cell %d,%d (tree %d, %d)%n", gx, gz, Math.round(l.treeX), Math.round(l.treeZ));
+                }
+            }
+            VillageSite v = l.village();
+            var landing = v == null ? null : v.landing(l).landing();
+            if (landing != null) {
+                landings++;
+                if (!RiverJournal.clearOfStarts(ring, landing)) landingsDropped++;
+            }
+        }
+        System.out.printf(Locale.ROOT, "STRONGHOLD RULE seed %d basins %d: canopy walks %d, dropped %d; old landings %d, dropped %d%n",
+            seed, basins, walks, walksDropped, landings, landingsDropped);
     }
 
     static void rate(int radius, long seed, RegistryAccess access, Structure village, ChunkGenerator generator, NoiseBasedChunkGenerator noise,
@@ -419,6 +488,7 @@ public class VillageDataCheck {
 
         templates(repo);
         rewardData(access, repo);
+        expeditionRules(repo);
 
         // Real jigsaw assembly on village basins.
         var presets = access.registryOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST);
@@ -460,6 +530,7 @@ public class VillageDataCheck {
 
         if (a[1].startsWith("rate:")) {
             rate(Integer.parseInt(a[1].substring(5)), seed, access, village, generator, noise, source, random, templates, heights);
+            expeditionStrongholds(Integer.parseInt(a[1].substring(5)), seed, access, noise, random);
             System.out.println(failures == 0 ? "CHECK OK" : "CHECK FAILED " + failures);
             storage.close();
             System.exit(failures == 0 ? 0 : 1);

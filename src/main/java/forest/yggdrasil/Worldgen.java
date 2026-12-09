@@ -9,6 +9,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.StructureTags;
@@ -257,9 +258,10 @@ public final class Worldgen {
         }
         var rooms = portalRooms(structures, chunk.getPos());
         WorldTree.draw(region, chunk, tree, rooms);
-        if (ExpeditionWorldOrigin.eligible(region.getLevel()) && region.getLevel().getServer().getWorldData().worldGenOptions().generateStructures())
-            CanopyWalk.draw(layout, chunk, rooms);
-        if (ExpeditionWorldOrigin.eligible(region.getLevel()) && layout.touchesChunk(x0,z0)) {
+        ServerLevel level = region.getLevel();
+        if (ExpeditionWorldOrigin.canopy(level) && level.getServer().getWorldData().worldGenOptions().generateStructures())
+            CanopyWalk.draw(level, layout, chunk);
+        if (ExpeditionWorldOrigin.landings(level) && layout.touchesChunk(x0,z0)) {
             var village = layout.village();
             if (village != null) {
                 var plan = village.landing(layout);
