@@ -25,7 +25,7 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 @Mod("yggdrasil")
 public final class Yggdrasil {
     /** Mod version; must equal version in META-INF/neoforge.mods.toml (the offline data check compares them). */
-    static final String VERSION = "0.9.3";
+    static final String VERSION = "0.9.4";
 
     static final DeferredRegister.Blocks BLOCKS =
         DeferredRegister.createBlocks("yggdrasil");
@@ -88,7 +88,7 @@ public final class Yggdrasil {
                 + "  Z " + Math.round(layout.treeZ) + "   |   View: ").append(view), false);
             VillageSite village = layout.village();
             if (village != null)
-                source.sendSuccess(() -> Component.literal("Rootbank village: X " + (int) village.x + "  Y " + (village.padY + 1)
+                source.sendSuccess(() -> Component.literal("Rootbank " + village.size.name().toLowerCase(java.util.Locale.ROOT) + " town: X " + (int) village.x + "  Y " + (village.padY + 1)
                     + "  Z " + (int) village.z + (village.dock == null ? "" : "   |   Dock: X " + village.dock.x() + "  Z " + village.dock.z())), false);
             int[] bridge = layout.bridgeAt();
             if (bridge != null)

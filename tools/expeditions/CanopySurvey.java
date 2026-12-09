@@ -24,6 +24,7 @@ public class CanopySurvey {
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
         boolean wide=args.length>0 && args[0].equals("wide");
+        BasinLayout.useRules(VillageSite.Rules.fromProperty());
         long[] seeds=wide ? new java.util.Random(77).longs(24).toArray() : new long[]{12345,42,9876,2715643205197661502L};
         strongholdReach();
         Set<String> covered=new TreeSet<>();
@@ -102,7 +103,7 @@ public class CanopySurvey {
                 }
             }
         }
-        System.out.println("Walks "+count+"/"+basins+"; coverage "+covered);
+        System.out.println("Walks "+count+"/"+basins+" with town rules "+BasinLayout.rules().id()+"; coverage "+covered);
         System.out.println("Widest write "+widest+" chunks from the trunk chunk (stronghold rule allows "
             +(CanopyWalk.STRONGHOLD_CHUNKS-RiverJournal.LANDING_CHUNKS)+")");
         if(widest>CanopyWalk.STRONGHOLD_CHUNKS-RiverJournal.LANDING_CHUNKS) throw new AssertionError("Walk wider than the stronghold margin");
