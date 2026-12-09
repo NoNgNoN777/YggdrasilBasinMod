@@ -2,7 +2,7 @@
 <html lang="th">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>แอ่งอิกดราซิลแบบใหม่</title>
+<title>Yggdrasil Basin · ภาพรวมและคอนเซ็ปต์</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;800&display=swap" rel="stylesheet">
@@ -69,11 +69,56 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
 .variant-preview p{margin:.25em 0}
 #local-map-legend span{display:inline-flex;align-items:center;gap:.35em}
 #local-map-legend .sw{width:1em;height:1em;flex:0 0 1em;margin:0}
-.sections{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.sections a{color:white;text-decoration:none;border:1px solid #ffffff70;border-radius:8px;padding:7px 14px}.sections a[aria-current]{background:#fff;color:#205326}.chapter[hidden]{display:none!important}
+.site-nav{position:sticky;top:0;z-index:10;background:var(--card);border-bottom:1px solid var(--line);padding-block:8px}
+.sections{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin}
+.sections a{flex:none;white-space:nowrap;color:var(--ink);text-decoration:none;border-radius:7px;padding:8px 12px;border:1px solid transparent}
+.sections a:hover{border-color:var(--line)}
+.sections a[aria-current]{background:var(--forest);color:#fff}
+.sections a:focus-visible,.overview a:focus-visible{outline:2px solid var(--water);outline-offset:-2px}
+.chapter[hidden]{display:none!important}
+.chapter [id]{scroll-margin-top:72px}
+.overview-status,.overview-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:18px 0}
+.overview-status article,.overview-links a{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.overview-status h3,.overview-links strong{display:block;margin:0 0 4px;font-size:18px}
+.overview-status p,.overview-links span,.section-index{margin:0;color:var(--soft);font-size:15px}
+.overview-links a{color:var(--ink);text-decoration:none}
+.overview-links a:hover{border-color:var(--forest2)}
+.overview-links span{display:block}
+.section-index{display:flex;flex-wrap:wrap;gap:8px 18px;margin:12px 0 20px}
+.section-index a{color:inherit;text-underline-offset:3px}
 .exp-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px;margin:18px 0}.exp-figures figure{margin:0}.exp-figures img{width:100%;height:auto;display:block;border-radius:8px}.exp-figures figcaption{margin-top:6px}#expeditions li{margin-block:.48em}#expeditions details{overflow-x:auto}#expeditions th,#expeditions td{padding:.35em .65em;text-align:left}</style>
 
-<header class="band top"><div class="wrap"><h1>Yggdrasil Basin</h1><nav aria-label="หมวดเนื้อหา" class="sections"><a href="#expeditions">แผน 0.9.x</a><a href="#updates">แผนอัปเดต</a><a href="#released">มีในมอด</a><a href="#design">คอนเซ็ปต์</a><a href="#village">หมู่บ้าน</a><a href="#tools">เครื่องมือ</a></nav></div></header><div id="expeditions" class="chapter" aria-label="แผนสำรวจ 0.9.x">
-<section class="band"><div class="wrap"><h2>Rootbank Expeditions · แผน 0.9.x</h2>
+<header class="band top"><div class="wrap">
+  <h1>Yggdrasil Basin</h1>
+  <p>แอ่งใต้ต้นอิกดราซิล · ดูสถานะมอด แบบแอ่ง หมู่บ้าน Rootbank และแผนที่จาก seed</p>
+</div></header>
+<nav class="band site-nav" aria-label="หมวดเนื้อหา"><div class="wrap sections">
+  <a href="#overview">ภาพรวม</a>
+  <a href="#released">ในมอด</a>
+  <a href="#expeditions">งาน 0.9.x</a>
+  <a href="#village">หมู่บ้าน</a>
+  <a href="#design">ภาพคอนเซ็ปต์</a>
+  <a href="#tools">เครื่องมือ Seed</a>
+  <a href="#updates">บันทึกรุ่นเก่า</a>
+</div></nav>
+<section id="overview" class="band chapter overview" aria-labelledby="overview-title"><div class="wrap">
+  <h2 id="overview-title">สถานะโครงการ</h2>
+  <div class="overview-status">
+    <article><h3>0.8.2 · JAR ในโฟลเดอร์ release</h3><p>รุ่นสำหรับ Minecraft Java 1.21.1 และ NeoForge</p><a href="../release/yggdrasil-basin-0.8.2.jar" download>ดาวน์โหลด JAR 0.8.2</a></article>
+    <article><h3>0.9.3 · ผ่านชุดตรวจนอกเกม</h3><p>แผนที่นักทำแผนที่ ท่าเก่า สมุดคนเรือ และชานบนต้น งานแก้ F1–F7 บันทึกผลแล้ว</p><a href="#expedition-review">ผลทดสอบและพิกัดลองเล่น</a></article>
+    <article><h3>0.9.4 · กำลังพัฒนา</h3><p>ขยายเมือง Rootbank เป็นสามขนาด พร้อมเป้าเพิ่มอัตราเกิดเมืองและท่าเก่า</p><a href="#rootbank-expansion">ดูขนาดเมืองและเป้าหมาย</a></article>
+  </div>
+  <h2>ไปยังเนื้อหา</h2>
+  <div class="overview-links">
+    <a href="#finder"><strong>ดูแอ่งจาก seed</strong><span>หาแอ่งใกล้พิกัด เลื่อนและซูมดูไบโอมรอบข้าง</span></a>
+    <a href="#mixer-sec"><strong>ลองผังแอ่ง</strong><span>เลือกหรือสุ่ม 28 รูปแบบ</span></a>
+    <a href="#gallery"><strong>ดูภาพคอนเซ็ปต์</strong><span>เทียบภาพต้นแบบกับภาพจากผังจริง</span></a>
+    <a href="#village"><strong>สำรวจหมู่บ้าน Rootbank</strong><span>ดูอาคาร ตลาด ท่าเรือ และรางวัล</span></a>
+  </div>
+</div></section>
+<div id="expeditions" class="chapter" aria-label="แผนสำรวจ 0.9.x">
+<section class="band"><div class="wrap"><h2>Rootbank Expeditions · งาน 0.9.x</h2>
+<nav class="section-index" aria-label="หัวข้อในงาน 0.9.x"><a href="#expedition-review">ผลรีวิวและพิกัด</a><a href="#rootbank-expansion">แผนขยายเมือง</a><a href="#expedition-concepts">ภาพแนวคิดการสำรวจ</a><a href="#expedition-playtest">รายการลองเล่น</a></nav>
 <p>รอบนี้เปลี่ยนการไปหาต้นอิกดราซิลให้เป็นการเดินทางหนึ่งครั้งเต็ม ๆ ผู้เล่นซื้อแผนที่จากนักทำแผนที่ในหมู่บ้านไหนก็ได้ เดินตามหมุดไปจนเห็นต้นจากขอบผา ลงไปที่เมือง Rootbank อ่านสมุดของคนเรือแล้วพายไปหาท่าเก่าใต้ราก ก่อนปิดท้ายด้วยการปีนขึ้นชานบนต้นเพื่อมองย้อนเส้นทางที่เพิ่งผ่านมา แอ่งที่ไม่มีเมืองก็ยังมีต้นไม้ให้ตามหาและมีทางขึ้นชานเหมือนกัน</p>
 <figure style="margin:1em 0"><a href="v090/expedition-board.jpg"><img src="v090/expedition-board.jpg" alt="ภาพร่างสี่มุมของแผนที่ ท่าเก่า เส้นทางเรือ และชานบนยอดไม้" style="width:100%;max-width:1050px;border-radius:10px"></a><figcaption class="cap">ภาพแนวคิด · บนซ้าย แผนที่ · บนขวา ท่าใต้ราก · ล่างซ้าย หลักนำทาง · ล่างขวา ชานชมวิว · รูปทรง ระยะ และแสงยังเป็นข้อเสนอ</figcaption></figure>
 <h3>ลำดับงาน</h3>
@@ -82,12 +127,37 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
 <li><b>0.9.1 ท่าเก่าใต้ราก</b> · ผังผ่านเกณฑ์ทางเรือ 8 จาก 44 เมืองที่ตรวจด้วยไบโอมจริง (18.2%) ก่อนกรองบริเวณใกล้ Stronghold · <a href="v090/landing-survey.svg">ดูผังลำธารที่เลือกใน seed 12345</a></li>
 <li><b>0.9.2 สมุดคนเรือ</b> · แท่นบนฝั่งมีสมุดไทย/อังกฤษ ธงคู่และหลักโคมอ้างอิงจากแนวเรือที่ตรวจผ่าน เมืองที่ยืนยันปลายทางไม่ได้ใช้บัญชีสินค้า</li>
 <li><b>0.9.3 ชานบนต้น</b> · บิลด์แล้ว · บันไดขึ้นจากพื้นแห้งไปถึงชานที่ง่ามกิ่ง เว้นร่องเรือ ลานกลับเรือและโกดัง มีค้ำยันและชานพักตรงมุมเลี้ยว เลือกง่ามโดยประเมินวิวไปยังท่าเรือหรือน้ำตก พบทางขึ้น 59 จาก 100 แอ่งในชุดทดสอบไบโอมจำลอง ครบทั้งสามทรงต้น มีได้ทั้งในแอ่งที่มีเมืองและไม่มีเมือง รอลองเดินจริงที่บ้าน</li>
+<li><b>0.9.3 · ผลหลังแก้ F1–F7</b> · ตรวจรุ่นกำเนิดโลก ชาน สมุด และแผนที่นอกเกมแล้ว ผลรวม 4 seed ยังได้ท่าเก่า 8 จาก 44 เมือง · <a href="../docs/FIX-PLAN-0.9.3.md">แผนแก้หลังรีวิว</a></li>
 <li><b>0.9.4 · แผนขยาย Rootbank</b> · ทดลองเมืองสามขนาด เพิ่มตรอกช่าง อู่เรือ และทางเดินวนกลับตลาด ตั้งเป้าเมืองอย่างน้อย 60% ท่าเก่าในครึ่งหนึ่งของเมือง และท่าเก่ารวมครึ่งหนึ่งของแอ่ง โดยเพิ่มท่าร้างในแอ่งไร้เมือง · <a href="../docs/ROOTBANK-0.9.4-PLAN.md">อ่านแผนและเกณฑ์ทดสอบ</a></li>
 <li><b>รวมรุ่น</b> · สร้าง JAR เดียวให้ลองเล่นทีเดียวตอนจบ ระหว่างทางตรวจนอกเกมเท่านั้น</li>
 </ol>
+<details id="expedition-review">
+<summary>ผลรีวิวขั้น 1–5 และพิกัดทดสอบ 0.9.3</summary>
+<ul>
+<li>ฐาน 0.8.2 ตรงครบ 100 แอ่ง และตรวจหมุดแผนที่กับการอ่านข้อเสนอซื้อขายกลับผ่าน 48 กรณี</li>
+<li>ชุดไบโอมจริง 4 seed พบเมือง 44 จาก 100 แอ่ง และผังท่าเก่าผ่าน 8 แห่งก่อนกรอง Stronghold คิดเป็น 18.2% ของเมืองหรือ 8% ของแอ่งทั้งหมด</li>
+<li>หลังแก้ขอบชังก์ พบทางขึ้นชาน 59 จาก 100 แอ่งในชุดไบโอมจำลอง ครบทั้งสามทรงต้น ชุดขยาย 24 seed ได้ทางขึ้น 376 จาก 600 แอ่ง และเวลาวางผังชานสูงสุดที่รายงาน 228 ms</li>
+<li>แก้การอ้างอิงโลกหลังออกจากเกม จองพื้นที่ทางเรือร่วมกับบันได และใช้เกณฑ์ Stronghold เดียวกันกับโกดังและสมุด ทางเลี้ยวซ้าย ขวา และวกกลับผ่านชุดทดสอบจำลอง</li>
+</ul>
+<p>สำหรับลองเล่นในโลกใหม่ ใช้ seed <code>12345</code> เปิด Generate Structures พิกัด X, Z จากผังออฟไลน์เรียงจากแท่นสมุด (2813, −15917) ลงท่าเมือง (2815, −15919) ไปท่าเก่า (3210, −16247) แล้วเดินถึงต้น (3304, −16311) การเกิดท่าเก่าขึ้นกับตัวกรอง Stronghold</p>
+<p class="cap"><a href="../docs/REVIEW-0.9-STEPS-1-5.md">อ่านรายงานเต็ม ผลราย seed และวิธีตรวจซ้ำ</a></p>
+</details>
+<details id="rootbank-expansion">
+<summary>แผน 0.9.4 · เมืองสามขนาดและท่าเก่า</summary>
+<p>ขนาดด้านล่างเป็นความกว้างลานตามแกนสำหรับทดลอง รูปแบบเมืองขยายตามพื้นที่ตลิ่ง</p>
+<table>
+<thead><tr><th scope="col">ผังเมือง</th><th scope="col">ความกว้างลาน</th><th scope="col">สิ่งที่เพิ่ม</th></tr></thead>
+<tbody>
+<tr><th scope="row">ตลาดริมน้ำ</th><td>104 บล็อก</td><td>แผงขายของและจุดพักริมทาง</td></tr>
+<tr><th scope="row">เมืองช่าง</th><td>128 บล็อก</td><td>บ้านเพิ่ม 3–5 หลัง ตรอกช่าง และทางเดินวนกลับตลาด</td></tr>
+<tr><th scope="row">เมืองท่า</th><td>152 บล็อก</td><td>บ้านเพิ่ม 6–9 หลัง อู่ซ่อมเรือ หอสัญญาณ และทางเลียบฝั่ง</td></tr>
+</tbody></table>
+<p>เป้าหมายคือเมืองอย่างน้อย 60% ท่าเก่าใน 50% ของเมือง และท่าเก่ารวม 50% ของทุกแอ่ง ตัวอย่างต่อ 100 แอ่งมีเมือง 64 แห่ง ในจำนวนนี้มีท่าเก่า 32 แห่ง และมีท่าร้างอีก 18 แห่งในแอ่งไร้เมือง แผนจะวัดผลด้วยไบโอมจริงอย่างน้อย 500 แอ่ง</p>
+<p class="cap"><a href="../docs/ROOTBANK-0.9.4-PLAN.md">อ่านแผนขยายเมืองและเกณฑ์ตรวจ</a></p>
+</details>
 <p class="vs"><b>กติกาที่ใช้ทุกข้อ</b> · ผลต้องมาจาก seed กับเซลล์ของแอ่งอย่างเดียว ไม่ขึ้นกับลำดับที่ชังก์ถูกสร้าง · ตำแหน่งเมือง ท่า และความถี่ของ 0.8.2 ต้องไม่ขยับ (เทียบกับ CSV ฐานอ้างอิงทุกขั้น) · โลกที่ปิด Generate Structures ยังขายแผนที่ได้ แต่ไม่มีท่าเก่า สมุด และชานบนต้น · ของใหม่ทุกอย่างเกิดเฉพาะโลกที่สร้างด้วย 0.9.x ขึ้นไป · เวลาวางผังที่เพิ่มต่อแอ่งต้องไม่เกิน 0.5 วินาทีในกรณีแย่สุด</p>
 </div></section>
-<article class="band concept"><div class="wrap"><h3>0.9.0 · แผนที่สู่อิกดราซิล</h3><p>นักทำแผนที่ระดับ Journeyman มีโอกาสขายแผนที่ใบหนึ่งที่มีหมุดชี้ต้นอิกดราซิลที่ใกล้ที่สุด ผู้เล่นเดินตามหมุดไปเรื่อย ๆ จนขึ้นถึงขอบผาแล้วเห็นต้นจริงตั้งอยู่ตรงจุดที่หมุดบอก ใช้ได้ทุกแอ่ง ไม่ว่าแอ่งนั้นจะมีเมืองหรือไม่</p><div class="exp-figures"><figure><a href="v090/map-iso.png"><img loading="lazy" width="680" height="470" src="v090/map-iso.png" alt="โต๊ะนักทำแผนที่ · แบบจำลองไอเทมที่ผู้เล่นรับจากการค้า"></a><figcaption class="cap">โต๊ะนักทำแผนที่ · แบบจำลองไอเทมที่ผู้เล่นรับจากการค้า</figcaption></figure><figure><a href="v090/map-plan.png"><img loading="lazy" width="680" height="470" src="v090/map-plan.png" alt="ผังจากโค้ด seed 12345 เซลล์ (−2, −1) · TREE ต้นจริง, CELL จุดอ้างอิงแอ่ง, PIER ท่าเมือง · น้ำเงินคือแนวลำธาร จุดน้ำตาลคือซุ้มราก ไบโอมจำลอง"></a><figcaption class="cap">ผังจากโค้ด seed 12345 เซลล์ (−2, −1) · TREE ต้นจริง, CELL จุดอ้างอิงแอ่ง, PIER ท่าเมือง · น้ำเงินคือแนวลำธาร จุดน้ำตาลคือซุ้มราก ไบโอมจำลอง</figcaption></figure></div><p class="vs"><b>ตัดสินไว้ก่อน</b> · แลกเข็มทิศหนึ่งอันกับมรกต 14 เม็ด ซื้อได้ 12 ครั้งก่อนต้อง restock เหมือนแผนที่สำรวจของเกม · หมุดปักที่ <b>ตำแหน่งต้น</b> ไม่ใช่จุดกลางเซลล์ เพราะสองจุดนี้ห่างกันได้ถึง 857 บล็อก · ใช้มาตราส่วนระดับ 3 (กว้าง 1,024 บล็อก) ซึ่งเห็นลำต้น ราก และลำธารรอบต้น ส่วนขอบผาทั้งวงกว้างเกินแผนที่ใบเดียว · รุ่นแรกใช้หมุดเป้าหมายของเกมไปก่อน และตั้งชื่อแผนที่ว่า “แผนที่สู่อิกดราซิล” ส่วนหมุดรูปต้นไม้ค่อยทำเมื่อมีภาพฝั่ง client</p><p><b>ถือว่าเสร็จเมื่อ</b> · หมุดตรงกับตำแหน่งต้นทั้งที่พิกัดบวก พิกัดลบ และแอ่งที่อยู่ติดรอยต่อเซลล์ · ซื้อซ้ำจากพ่อค้าคนเดิมได้แผนที่ชี้จุดเดิม · บันทึกโลกแล้วเปิดใหม่ รายการค้าและหมุดยังอยู่ครบ · การสร้างรายการค้าไม่ค้นทำเลเมือง และไม่โหลดชังก์เพิ่ม</p><details><summary>สำหรับคนทำ · จุดในโค้ดและข้อควรระวัง</summary><ol><li>เพิ่ม <code>ItemListing</code> ระดับ 3 ให้อาชีพนักทำแผนที่ผ่าน <code>VillagerTradesEvent</code> (ตรวจด้วย javap ใน JAR 21.1.268 แล้วว่ามี <code>getTrades</code>/<code>getType</code>) ตัวแผนที่สร้างใน <code>getOffer</code> จากตำแหน่งของพ่อค้าใน Overworld และตรวจว่าเป็นตัวสร้างโลกแบบเดียวกับที่ <code>Worldgen.decorate</code> ใช้ จากนั้นผูก ItemStack ที่สร้างเสร็จแล้วไว้กับข้อเสนอ</li><li>หาแอ่งด้วย <code>Basin.nearest</code> แล้วอ่าน <code>layout.treeX/treeZ</code> แบบเดียวกับคำสั่ง <code>/yggdrasil locate</code> <b>ห้ามเรียก</b> <code>layout.village()</code> ในจังหวะนี้ เพราะการค้นทำเลเมืองช้าที่สุดราว 1.7 วินาที วัดเวลาสร้าง layout ตอนยังไม่มีแคช (ตัวพรีวิวใช้ราว 35–45 ms ต่อแอ่ง)</li><li>ใช้ <code>MapItem.create</code> และ <code>MapItemSavedData.addTargetDecoration</code> ตรวจตำแหน่งหมุดหลังเกมจัดกึ่งกลางแผนที่ตามกริด และตรวจว่าผู้เล่นที่ยืนอยู่นอกขอบแผนที่ยังเห็นหมุดบอกทิศที่ขอบ · <code>renderBiomePreviewMap</code> ให้วัดเวลาบนเซิร์ฟเวอร์ก่อนตัดสินใจใช้</li><li>ตรวจ restock, trade rebalance แบบทดลอง, datapack ที่แก้รายการค้า และการโหลดเซฟซ้ำ</li></ol><p class="cap">ไฟล์ที่เกี่ยวข้อง · <a href="../src/main/java/forest/yggdrasil/Basin.java">Basin.java</a> · <a href="../src/main/java/forest/yggdrasil/BasinLayout.java">BasinLayout.java</a> · <a href="../src/main/java/forest/yggdrasil/Yggdrasil.java">Yggdrasil.java</a></p></details></div></article>
+<article id="expedition-concepts" class="band concept"><div class="wrap"><h3>0.9.0 · แผนที่สู่อิกดราซิล</h3><p>นักทำแผนที่ระดับ Journeyman มีโอกาสขายแผนที่ใบหนึ่งที่มีหมุดชี้ต้นอิกดราซิลที่ใกล้ที่สุด ผู้เล่นเดินตามหมุดไปเรื่อย ๆ จนขึ้นถึงขอบผาแล้วเห็นต้นจริงตั้งอยู่ตรงจุดที่หมุดบอก ใช้ได้ทุกแอ่ง ไม่ว่าแอ่งนั้นจะมีเมืองหรือไม่</p><div class="exp-figures"><figure><a href="v090/map-iso.png"><img loading="lazy" width="680" height="470" src="v090/map-iso.png" alt="โต๊ะนักทำแผนที่ · แบบจำลองไอเทมที่ผู้เล่นรับจากการค้า"></a><figcaption class="cap">โต๊ะนักทำแผนที่ · แบบจำลองไอเทมที่ผู้เล่นรับจากการค้า</figcaption></figure><figure><a href="v090/map-plan.png"><img loading="lazy" width="680" height="470" src="v090/map-plan.png" alt="ผังจากโค้ด seed 12345 เซลล์ (−2, −1) · TREE ต้นจริง, CELL จุดอ้างอิงแอ่ง, PIER ท่าเมือง · น้ำเงินคือแนวลำธาร จุดน้ำตาลคือซุ้มราก ไบโอมจำลอง"></a><figcaption class="cap">ผังจากโค้ด seed 12345 เซลล์ (−2, −1) · TREE ต้นจริง, CELL จุดอ้างอิงแอ่ง, PIER ท่าเมือง · น้ำเงินคือแนวลำธาร จุดน้ำตาลคือซุ้มราก ไบโอมจำลอง</figcaption></figure></div><p class="vs"><b>ตัดสินไว้ก่อน</b> · แลกเข็มทิศหนึ่งอันกับมรกต 14 เม็ด ซื้อได้ 12 ครั้งก่อนต้อง restock เหมือนแผนที่สำรวจของเกม · หมุดปักที่ <b>ตำแหน่งต้น</b> ไม่ใช่จุดกลางเซลล์ เพราะสองจุดนี้ห่างกันได้ถึง 857 บล็อก · ใช้มาตราส่วนระดับ 3 (กว้าง 1,024 บล็อก) ซึ่งเห็นลำต้น ราก และลำธารรอบต้น ส่วนขอบผาทั้งวงกว้างเกินแผนที่ใบเดียว · รุ่นแรกใช้หมุดเป้าหมายของเกมไปก่อน และตั้งชื่อแผนที่ว่า “แผนที่สู่อิกดราซิล” ส่วนหมุดรูปต้นไม้ค่อยทำเมื่อมีภาพฝั่ง client</p><p><b>ถือว่าเสร็จเมื่อ</b> · หมุดตรงกับตำแหน่งต้นทั้งที่พิกัดบวก พิกัดลบ และแอ่งที่อยู่ติดรอยต่อเซลล์ · ซื้อซ้ำจากพ่อค้าคนเดิมได้แผนที่ชี้จุดเดิม · บันทึกโลกแล้วเปิดใหม่ รายการค้าและหมุดยังอยู่ครบ · การสร้างรายการค้าไม่ค้นทำเลเมือง และไม่โหลดชังก์เพิ่ม</p><details><summary>สำหรับคนทำ · จุดในโค้ดและข้อควรระวัง</summary><ol><li>เพิ่ม <code>ItemListing</code> ระดับ 3 ให้อาชีพนักทำแผนที่ผ่าน <code>VillagerTradesEvent</code> (ตรวจด้วย javap ใน JAR 21.1.268 แล้วว่ามี <code>getTrades</code>/<code>getType</code>) ตัวแผนที่สร้างใน <code>getOffer</code> จากตำแหน่งของพ่อค้าใน Overworld และตรวจว่าเป็นตัวสร้างโลกแบบเดียวกับที่ <code>Worldgen.decorate</code> ใช้ จากนั้นผูก ItemStack ที่สร้างเสร็จแล้วไว้กับข้อเสนอ</li><li>หาแอ่งด้วย <code>Basin.nearest</code> แล้วอ่าน <code>layout.treeX/treeZ</code> แบบเดียวกับคำสั่ง <code>/yggdrasil locate</code> <b>ห้ามเรียก</b> <code>layout.village()</code> ในจังหวะนี้ เพราะการค้นทำเลเมืองช้าที่สุดราว 1.7 วินาที วัดเวลาสร้าง layout ตอนยังไม่มีแคช (ตัวพรีวิวใช้ราว 35–45 ms ต่อแอ่ง)</li><li>ใช้ <code>MapItem.create</code> และ <code>MapItemSavedData.addTargetDecoration</code> ตรวจตำแหน่งหมุดหลังเกมจัดกึ่งกลางแผนที่ตามกริด และตรวจว่าผู้เล่นที่ยืนอยู่นอกขอบแผนที่ยังเห็นหมุดบอกทิศที่ขอบ · <code>renderBiomePreviewMap</code> ให้วัดเวลาบนเซิร์ฟเวอร์ก่อนตัดสินใจใช้</li><li>ตรวจ restock, trade rebalance แบบทดลอง, datapack ที่แก้รายการค้า และการโหลดเซฟซ้ำ</li></ol><p class="cap">ไฟล์ที่เกี่ยวข้อง · <a href="../src/main/java/forest/yggdrasil/Basin.java">Basin.java</a> · <a href="../src/main/java/forest/yggdrasil/BasinLayout.java">BasinLayout.java</a> · <a href="../src/main/java/forest/yggdrasil/Yggdrasil.java">Yggdrasil.java</a></p></details></div></article>
 <article class="band concept"><div class="wrap"><h3>0.9.1 · ท่าเก่าใต้ราก</h3><p>พายเรือออกจากท่าเมือง ตามลำธารเข้าไปใต้ร่มราก จะเห็นเสาผูกเรือคู่ก่อนเห็นหลังคา ท่าไม้เตี้ยหลบอยู่ใต้ซุ้มราก มีที่เทียบเรือด้านข้างและบันไดขึ้นโกดังเล็ก ในหีบมีธงสมาคมรุ่นเก่ากับบันทึกเที่ยวเรือเที่ยวแรก</p><div class="exp-figures"><figure><a href="v090/port-iso.png"><img loading="lazy" width="680" height="470" src="v090/port-iso.png" alt="แบบตัดโกดังเปิดด้านหน้าและท่าไม้ใต้ซุ้มราก · ขนาดสำหรับลองจัดบล็อก"></a><figcaption class="cap">แบบตัดโกดังเปิดด้านหน้าและท่าไม้ใต้ซุ้มราก · ขนาดสำหรับลองจัดบล็อก</figcaption></figure><figure><a href="v090/port-plan.png"><img loading="lazy" width="680" height="470" src="v090/port-plan.png" alt="ผังเสนอ · กริดขาวคือพื้นที่น้ำกลับเรือ 36 ช่องติดท่า สีน้ำตาลคือโกดัง เส้นโค้งคือแนวกลับลำ"></a><figcaption class="cap">ผังเสนอ · กริดขาวคือพื้นที่น้ำกลับเรือ 36 ช่องติดท่า สีน้ำตาลคือโกดัง เส้นโค้งคือแนวกลับลำ</figcaption></figure></div><p class="vs"><b>ตัดสินไว้ก่อน</b> · ใช้ลำธารที่มีอยู่แล้ว ไม่ขุดคลองใหม่ในรุ่นนี้ · ถ้าเมืองไหนไม่มีเส้นทางที่พายได้จริง ก็ไม่มีท่าเก่า เมืองยังอยู่ที่เดิม · ท่าเปิดให้เห็นเสาคู่และหลังคาจากผิวน้ำ ส่วนหีบเก็บไว้ในโกดังใต้เงาราก ต้องจอดเรือแล้วเดินขึ้นไป · หีบใช้ loot table ใหม่ แยกจากงบรางวัล 4 ใบของเมือง</p><p><b>ถือว่าเสร็จเมื่อ</b> · ทุกเส้นทางที่ผ่าน กว้างพอสำหรับเรือ น้ำลึกพอ มีช่องเหนือหัวเมื่อลอดสะพานหรือราก และมีพื้นที่กลับลำ 6×6 ครบ 36 ช่องทั้งที่ท่าเมืองและท่าเก่า · สร้างชังก์คนละลำดับแล้วได้บล็อกชุดเดิม · หีบเกิดครั้งเดียว · ไม่ทับห้องประตู stronghold · ตำแหน่งเมืองตรงกับ CSV ฐานอ้างอิง</p><details><summary>สำหรับคนทำ · จุดในโค้ดและข้อควรระวัง</summary><ol><li><b>ด่านตัดสินใจ</b> · ก่อนสร้างของจริง ให้เขียนตัววัดเส้นทางแล้วรันด้วยไบโอมจริง รายงานว่าตกเพราะอะไร (ลำธารขาด ตื้น แคบ สะพานเตี้ย รากขวาง) พร้อมผัง ถ้าผ่าน ≥25% ของเมือง ทำต่อได้เลย · 10–25% ทำได้โดยถือเป็นของหายาก · ต่ำกว่า 10% ให้หยุดแล้วนำผังมาคุย โดยตัวเลือกแรกคือย้ายท่าเก่าไปไว้ปลายรากด้านนอก ก่อนคิดเรื่องแก้ภูมิประเทศ (ฐาน 0.8.2 ไบโอมจำลองมีเมืองที่ลำธารผ่านห่างซุ้มรากไม่เกิน 16 บล็อก 16 จาก 45 เมือง ซึ่งเป็นแค่ระยะแนวราบ ยังบอกไม่ได้ว่าพายถึงกี่เมือง)</li><li>ใช้ลำธารเส้นเดียวกับ harbour ของเมือง <code>VillageSite.port</code> รู้อยู่แล้วว่าเลือกลำธารเส้นไหนและช่วงไหน ให้เก็บเลขลำธารกับดัชนีช่วงไว้ใน <code>Port</code> แทนการเดาจากท่าที่ใกล้ที่สุด</li><li>วางแผนเส้นทางหลังจาก <code>village()</code> ค้นเสร็จแล้ว เพราะระหว่างค้น <code>villageSearching</code> จะคืน null และ <code>Terrain.plan</code> ใช้ <code>trialHarbour</code> ถ้าคำนวณตรงนั้นจะได้ผลว่างแล้วถูกเก็บไว้ถาวร ใช้ความสูงจาก <code>Terrain.plan</code> และปริมาตรไม้จาก <code>TreeShape</code> ตรวจทีละบล็อก</li><li><code>Worldgen.decorate</code> วางท่า (<code>dock</code>) ก่อน <code>WorldTree.draw</code> ซุ้มรากจึงเขียนทับท่าที่วางก่อนได้ ให้จองกรอบและตรวจไม่ให้ชนไม้หรือใบ แล้ววางส่วนของท่าเก่าหลังวาดต้นในชังก์นั้น ตรวจ <code>portalRooms</code> แยกสำหรับของที่เพิ่ม และตรวจ block entity ของหีบหลังโหลดซ้ำ</li><li>สิ่งที่ขวางเรือได้ คือสะพานไม้ของทางเดิน กิ่งหักพาดลำธาร และราก ทั้งหมดต้องอยู่ในตัววัดเส้นทาง · เวลาวางแผนเส้นทางรวมอยู่ในงบ 0.5 วินาทีต่อแอ่ง</li></ol><p class="cap">ไฟล์ที่เกี่ยวข้อง · <a href="../src/main/java/forest/yggdrasil/VillageSite.java">VillageSite.java</a> · <a href="../src/main/java/forest/yggdrasil/Terrain.java">Terrain.java</a> · <a href="../src/main/java/forest/yggdrasil/Worldgen.java">Worldgen.java</a> · <a href="../src/main/java/forest/yggdrasil/TreeShape.java">TreeShape.java</a></p></details></div></article>
 <article class="band concept"><div class="wrap"><h3>0.9.2 · บันทึกคนเดินเรือ</h3><p>ที่ท่าเมืองมีแท่นวางสมุดเล่มหนึ่ง เขียนเหมือนคนเรือจดไว้ให้กันอ่าน เช่น “พ้นท่าแล้วชิดฝั่งซ้าย เลี้ยวที่ธงคู่ แล้วมองหาโคมสีอำพันใต้ราก” ตามทางมีเสาธงก่อนถึงทางแยกและหลักโคมบนตลิ่ง ดูออกได้จากบนเรือทั้งสีและรูปทรง</p><div class="exp-figures"><figure><a href="v090/journal-iso.png"><img loading="lazy" width="680" height="470" src="v090/journal-iso.png" alt="แบบจำลองแท่นสมุด ธงคู่ และหลักโคมริมตลิ่ง · เว้นแนวน้ำตรงกลาง"></a><figcaption class="cap">แบบจำลองแท่นสมุด ธงคู่ และหลักโคมริมตลิ่ง · เว้นแนวน้ำตรงกลาง</figcaption></figure><figure><a href="v090/journal-plan.png"><img loading="lazy" width="680" height="470" src="v090/journal-plan.png" alt="ผังเสนอ · 1 อ่านสมุดที่ท่า 2 สังเกตธงก่อนถึงแยก 3 เข้าเทียบท่าเก่า เส้นเหลืองคือทิศเดินเรือ"></a><figcaption class="cap">ผังเสนอ · 1 อ่านสมุดที่ท่า 2 สังเกตธงก่อนถึงแยก 3 เข้าเทียบท่าเก่า เส้นเหลืองคือทิศเดินเรือ</figcaption></figure></div><p class="vs"><b>ตัดสินไว้ก่อน</b> · ทั้งเส้นทางเขียนให้จบในหน้าเดียว บอกเฉพาะทางแยกที่เลือกได้จริงกับจุดสังเกตหลัก ถ้าหน้าเดียวไม่พอ ให้ตัดเหลือแค่จุดสังเกต · เมืองที่ไม่มีท่าเก่าได้สมุดบัญชีสินค้าแทนสมุดนำทาง · ข้อความมีทั้งไทยและอังกฤษ แสดงตามภาษาของผู้อ่าน</p><p><b>ถือว่าเสร็จเมื่อ</b> · คำบอกทางทุกคำตรงกับเส้นทางจริง ทั้งทางตรง ทางแยก และช่วงที่แม่น้ำวกกลับ (ซ้าย/ขวาต้องคิดจากทิศที่เรือหันอยู่) · ไม่มีสมุดไหนชี้ไปท่าที่สร้างไม่ได้ · ป้ายไม่ขวางทางเรือและไม่บังทางแยก · ของบนแท่นยังอยู่หลังบันทึกโลก · เอาสมุดไปแล้วไม่มีเล่มใหม่เกิดซ้ำ</p><details><summary>สำหรับคนทำ · จุดในโค้ดและข้อควรระวัง</summary><ol><li>สร้างรายการจุดเลี้ยวชุดเดียวจากเส้นทางของ 0.9.1 แล้วให้ทั้งสมุด เสาธง และหลักโคมอ่านจากชุดนี้ ตัดทางแยกที่ไม่มีทางเลือกจริงออก</li><li>รูปแบบหนังสือกับคำแปลดูตัวอย่างได้ที่ <code>tools/village/rewards.py</code> แต่หน้าในสมุดนำทางต้องสร้างตอนวางท่า จากเส้นทางของแอ่งนั้น</li><li><code>Worldgen.dock</code> วางถังกับ composter ที่ช่องแรกและโคมที่ปลายสะพาน ให้วางแท่นบนตลิ่งนอกทางเดินและนอกพื้นที่กลับลำ ใช้ <code>LecternBlockEntity.setBook</code> (มีใน JAR แล้ว) ตั้ง <code>HAS_BOOK</code> และบันทึกลงชังก์ที่แท่นอยู่</li><li>โลกที่สร้างจากรุ่นเก่า · เก็บรุ่นที่ใช้สร้างโลกไว้ใน SavedData ของ Overworld ถ้าโลกถูกสร้างก่อน 0.9.x จะไม่มีสมุดนำทาง เพราะยืนยันไม่ได้ว่าชังก์ปลายทางมีท่าเก่า</li></ol><p class="cap">ไฟล์ที่เกี่ยวข้อง · <a href="../src/main/java/forest/yggdrasil/Worldgen.java">Worldgen.java</a> · <a href="../tools/village/rewards.py">rewards.py</a></p></details></div></article>
 <article class="band concept"><div class="wrap"><h3>0.9.3 · ทางเดินบนเรือนยอด</h3><p>เริ่มจากชานเตี้ยที่เห็นได้ตั้งแต่พื้นแอ่ง เดินบันไดวนรอบผิวลำต้นขึ้นไป ข้ามสะพานสั้นตรงง่ามกิ่ง แล้วไปถึงชานชมวิว แอ่งที่มีเมืองจะมองเห็นท่าและเส้นทางเรือ ส่วนแอ่งที่ไม่มีเมืองจะเห็นน้ำตกหรือขอบผา</p><div class="exp-figures"><figure><a href="v090/canopy-iso.png"><img loading="lazy" width="680" height="470" src="v090/canopy-iso.png" alt="แบบตัดช่วงบันไดสุดท้ายและชานชมวิว ราวเปิดด้านทางเข้า · ย่อช่วงลำต้นเพื่อดูชิ้นงาน"></a><figcaption class="cap">แบบตัดช่วงบันไดสุดท้ายและชานชมวิว ราวเปิดด้านทางเข้า · ย่อช่วงลำต้นเพื่อดูชิ้นงาน</figcaption></figure><figure><a href="v090/canopy-plan.png"><img loading="lazy" width="680" height="470" src="v090/canopy-plan.png" alt="ภาพฉายกิ่งจากผังจริง seed 12345 ตัวอย่างเดียวกับแผนที่ · แกนตั้งเป็น Y แกนนอนเป็นระยะจากแกนต้น กิ่งต่างทิศซ้อนกันได้ เสาตั้งแทนแกนต้น"></a><figcaption class="cap">ภาพฉายกิ่งจากผังจริง seed 12345 ตัวอย่างเดียวกับแผนที่ · แกนตั้งเป็น Y แกนนอนเป็นระยะจากแกนต้น กิ่งต่างทิศซ้อนกันได้ เสาตั้งแทนแกนต้น</figcaption></figure></div><p class="vs"><b>ตัดสินไว้ก่อน</b> · รุ่นแรกทำชานที่ความสูงกลางต้น ปีนไม่นานและยังเห็นเมืองชัด ส่วนชานใกล้ยอดเก็บไว้ทำทีหลัง · ทางกว้าง 2 บล็อก มีราวด้านที่ติดอากาศ · ถ้าต้นไหนไม่มีง่ามที่เหมาะ ให้ลดระดับชาน และถ้ายังไม่ได้ก็ไม่ต้องมีชานในต้นนั้น · ไม่ตัดกิ่งหลัก</p><p><b>ถือว่าเสร็จเมื่อ</b> · ขึ้นและลงได้ทุกขั้นโดยไม่ต้องวางบล็อก ทุกขั้นมีช่องเหนือหัว 2 บล็อก · ชานกับสะพานมีพื้นรองรับ ราวต่อกันไม่ขาด · ผ่านครบทั้งทรง TIERED, SPREADING, TWIN ทั้งแอ่งที่มีเมืองและไม่มีเมือง · ไม่เกินเพดานโลก · สร้างชังก์คนละลำดับแล้วได้บล็อกชุดเดิม</p><details><summary>สำหรับคนทำ · จุดในโค้ดและข้อควรระวัง</summary><ol><li><code>TreeShape.Limb</code> ให้แค่แกนกิ่ง รัศมีโคน–ปลาย และกรอบ XYZ ส่วน <code>WorldTree.draw</code> วางใบก่อนแล้วจึงวางไม้ตามระยะจากแกน การวางบันไดจึงต้องหาผิวไม้รอบแกนเอง และตรวจที่วางเท้ากับช่องเหนือหัวเทียบกับไม้และใบจริง</li><li>ทรง TWIN แตกสองแขนแล้วหยุดที่ระดับ 6 ส่วน TIERED กับ SPREADING แตกกิ่งคนละระดับ จึงห้ามผูกชานกับหมายเลขกิ่งตายตัว ให้จัดอันดับง่ามจากพื้นที่วางชาน แนวที่มองเห็น และความยาวบันได</li><li>คำนวณแผนครั้งเดียวต่อแอ่งแล้วตัดแบ่งตามชังก์ 16×16 ราวและบันไดใช้ทิศจากแผนเดียวกัน · ยอดต้นอยู่ที่ <code>TOP_Y = 316</code> ส่วนบล็อกสูงสุดที่วางได้คือ Y 319 เหลือที่สำหรับราวและตัวผู้เล่นน้อยมาก ชานจึงต้องอยู่ต่ำกว่ายอดพอสมควร · วัดเวลากับหน่วยความจำทั้งตอนยังไม่มีแคชและหลังแคชถูกล้าง</li></ol><p class="cap">ไฟล์ที่เกี่ยวข้อง · <a href="../src/main/java/forest/yggdrasil/TreeShape.java">TreeShape.java</a> · <a href="../src/main/java/forest/yggdrasil/WorldTree.java">WorldTree.java</a></p></details></div></article>
@@ -99,7 +169,7 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
 <p>16 จาก 45 เมืองผ่านเกณฑ์ระยะเบื้องต้นนี้ ตัวเลขนี้วัดแค่ระยะแนวราบจากแกนลำธารถึงซุ้มราก ยังไม่ได้ตรวจว่าน้ำต่อกัน ลึกพอ หรือลอดได้ จึงยังใช้บอกไม่ได้ว่าพายถึงกี่เมือง ต้องรอตัววัดของ 0.9.1 ที่ใช้ไบโอมจริง</p>
 <p><b>ตัวอย่างไว้ดูผัง</b> · seed 2715643205197661502 เซลล์ (0, −1) ไม่มีเมือง · (−1, 0) มีเมือง ท่าอยู่ X −3555 Z 2239 · (1, 0) มีเมือง ท่าอยู่ X 20788 Z 4367 และลำธารผ่านใกล้ซุ้มราก</p>
 <p class="cap"><a href="../tools/expeditions/baseline-0.8.2.csv" download>พิกัดทั้ง 100 แอ่ง (CSV)</a> · <a href="../tools/expeditions/check-baseline.ps1">สคริปต์เทียบกับฐาน</a> · <a href="../tools/expeditions/RouteSurvey.java">ตัวสำรวจ</a> · <a href="../tools/expeditions/plates.py">ต้นฉบับภาพและผัง</a></p>
-<h3>รอบลองเล่นตอนจบ</h3>
+<h3 id="expedition-playtest">รายการลองเล่น</h3>
 <p>เจ้าของลองเล่นครั้งเดียวหลังรวมรุ่น ใน Survival ตั้งแต่ซื้อแผนที่จนขึ้นถึงชาน ลองพายไปกลับและอ่านป้ายตอนค่ำ เปิดโลกเดิมซ้ำบน dedicated server ให้สองคนออกเดินทางจากคนละฝั่ง และดูต้นผ่าน Distant Horizons ทั้งจากขอบผาและตอนเดินเข้าใกล้ แล้วถ่ายภาพมุมเดียวกับภาพแนวคิดด้านบนไว้เทียบ</p>
 <p class="cap">ดูประกอบ · <a href="#village">แบบหมู่บ้านเดิม</a> · <a href="#tools">ตัวหาแอ่งจาก seed</a> · <a href="../docs/TESTING.md">รายการทดสอบของมอด</a> · <a href="../docs/HANDOFF-0.9.md">ขั้นตอนทำงานและสถานะ</a></p></div></section></div><div id="updates" class="chapter" aria-label="แผนอัปเดต"><section class="band concept"><div class="wrap"><h2>รุ่น 0.7.0–0.7.3 · stronghold น้ำตกยักษ์ หมู่บ้านท่าเรือ</h2><ul><li><b>stronghold (0.7.0):</b> ชุดที่อยู่ใต้พื้นที่แอ่งขุดจะเลื่อนลงทั้งชุดครั้งเดียว ให้มีหินคลุมอย่างน้อย 6 บล็อก Eye of Ender ชี้จุดเดิม พบน้อย: ตรวจ 3 seed เลื่อน 2 ชุด</li><li><b>น้ำตกยักษ์ (0.7.1):</b> แอ่งที่มีน้ำตกทะเลจะกว้าง 40–96 บล็อกตามความยาวชายฝั่ง (ส่วนใหญ่ได้ 96) มีโขดหินแบ่งม่าน 1–2 ก้อน บ่อรับตลอดแนว</li><li><b>หมู่บ้านท่าเรือ (0.7.2):</b> แอ่งได้หมู่บ้านเฉพาะเมื่อเดินจากลานถึงท่าได้ ราวหนึ่งต่อ 7–8 แอ่ง</li><li><b>หน้าท่า (0.7.3):</b> ลำธารผายกว้าง 16 บล็อกช่วง 60 บล็อก ลึกกลางร่อง 3 บล็อก มีที่กลับเรือ ผิวน้ำเท่าเดิม</li></ul><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px"><figure style="margin:0"><a href="v070/sea-fall-wide.jpg"><img src="v070/sea-fall-wide.jpg" alt="น้ำตกจากทะเลกว้างตกลงผาแดง มีโขดหินแบ่งม่าน ลงบ่อยาวแล้วไหลเป็นแม่น้ำ" loading="lazy" style="display:block;width:100%;border-radius:10px"></a><figcaption class="cap"><b>น้ำตกยักษ์จากทะเล</b> · วาดจากผังของโค้ด seed 12345 ไบโอมจำลอง ไม่มีต้นไม้และพืช</figcaption></figure><figure style="margin:0"><a href="v070/river-port.png"><img src="v070/river-port.png" alt="แผนที่มองจากด้านบน ลานหมู่บ้าน ทางเดินลงท่า และลำธารที่ผายออกหน้าท่า" loading="lazy" style="display:block;width:100%;border-radius:10px"></a><figcaption class="cap"><b>หมู่บ้านท่าเรือ</b> · มองจากด้านบน · กรอบขาวคือลานและขอบลาด สี่เหลี่ยมเหลืองคือระฆัง จุดแดงคือท่า ลำธารผายออกหน้าท่าแล้วสอบกลับ</figcaption></figure></div><p class="cap">พร้อมทดสอบในโลกใหม่ ยังไม่ได้เปิดเกม · <a href="../docs/archive/PLAN-0.7.md">แผนและผลวัด</a> · <a href="../docs/TESTING.md">รายการทดสอบ</a> · <a href="../release/yggdrasil-basin-0.8.2.jar" download>ดาวน์โหลดมอด 0.8.2 (รวมของ 0.7.x)</a></p></div></section><section class="band"><div class="wrap"><h2>รุ่น 0.6.0–0.6.3 · หมู่บ้าน Rootbank</h2><ul><li><b>0.6.0:</b> ราวหนึ่งต่อ 6 แอ่ง มีลานเรียบบนพื้นแอ่งพร้อมหมู่บ้านต่อชิ้นของเกม รอทดสอบชาวบ้าน golem การบุก และ <code>/locate structure</code> ในเกม</li><li><b>0.6.1:</b> แบบ Rootbank: โครง Dark Oak ฐานหินมีมอส พุ่มใบ Yggdrasil เสาไฟ Shroomlight หมู่บ้านวานิลลานอกแอ่งไม่เปลี่ยน</li><li><b>0.6.2:</b> ทางดินต่อถึงทางเดิน สะพานไม้ข้ามลำธาร และท่าเรือเล็กเมื่อมีน้ำกว้างใกล้ลาน</li><li><b>0.6.3</b> สะพานตามระดับตลิ่ง เว้นระยะถึงมุมลาน และข้ามหมู่บ้านเมื่อปิด Generate Structures</li></ul><p class="cap">พร้อมทดสอบในโลกใหม่ · ดู<a href="#village">แท็บหมู่บ้าน</a></p></div></section><section class="band"><div class="wrap"><h2>รุ่น 0.5.0–0.5.1 · แสงราก กิ่งพาดลำธาร ดอกไม้ หินมอส</h2><ul><li><b>แสงตามราก (0.5.0):</b> เส้น Shroomlight จากลำต้นไล่ลงทุกราก กว้างที่โคน ขาดเป็นช่วงตอนใกล้ปลาย ติดเฉพาะเปลือกที่โผล่พ้นดิน</li><li><b>กิ่งหักพาดลำธาร (0.5.0):</b> ราว 1 ใน 3 ของแอ่ง กิ่ง Dark Oak 3 แถวพาดข้ามลำธารใกล้ทางเดิน ขึ้นจากตลิ่งได้ทีละบล็อก น้ำไหลลอดได้</li><li><b>ดอกไม้ตามความชื้น (0.5.1):</b> ริมน้ำเป็นเฟิร์น มอส และบลูออร์คิด ที่แห้งเป็นดอกทุ่ง ขึ้นเป็นหย่อม หย่อมละหนึ่งชนิดหลัก</li><li><b>หินมอสข้างราก (0.5.1):</b> ราว 30% ของแอ่ง หินกลม 1–3 ก้อนจมดินครึ่งหนึ่ง และรากวาดทับบางส่วน</li></ul><p class="cap">ผังแอ่งเหมือน 0.4.1 ทุกค่าในตัวพรีวิว 3 seed · หมู่บ้านรุ่น 0.6.x อยู่ใน<a href="#village">แท็บหมู่บ้าน</a></p></div></section><section class="band"><div class="wrap"><h2>รุ่น 0.4.1 · ทางเดินในทุ่งเปิด</h2>
 <p class="tag">รุ่นนี้ขยายระยะค้นหาทางเดินจาก 16 เป็น 32 บล็อก ทำให้ตอนสร้างทุ่งเปิด มอดเว้นจุดปลูกต้นไม้เล็กที่อยู่ห่างทางเดินน้อยกว่า 28 บล็อกได้ครบระยะ ลองเดินจากคอเขาเข้าหาต้นยักษ์ในพื้นที่สร้างใหม่เพื่อดูแนวสายตาจริง · <a href="../release/yggdrasil-basin-0.8.2.jar" download>ดาวน์โหลดมอดล่าสุด 0.8.2</a></p>
@@ -116,8 +186,44 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
 <p class="cap">ผลตรวจนอกเกม 3 seed × 441 แอ่ง (ไบโอมจำลอง): น้ำรั่ว 0 · ลำธารขาด 0 · น้ำตกที่ไหลไม่ถึงบ่อ 0 (รวมน้ำตกทะเล) · จุดบนขอบแอ่ง 184,958 จุด ได้เนินเต็ม 61–62% จางลงเพราะใกล้น้ำ 38% ถูกตัดเพราะชิดขอบพื้นที่ 0% สันสูงสุด Y=90 · น้ำตกทะเล 72–81 แอ่งต่อ 441 และร่องเปิดสู่ทะเลครบทุกอัน · ขอนไม้ริมลำธาร 1,600–1,850 ท่อน กิ่ง Yggdrasil 122–157 แอ่ง · กับไบโอมจริงของ seed 12345 และ 9876 แอ่งใกล้จุดเกิด 49 แอ่ง ได้น้ำตกทะเล 11 และ 14 แอ่ง</p><p class="cap">แนวคิดสำหรับเครื่องมือรอบถัดไป · กรองแอ่งตามชนิดทุ่งและทรงต้นไม้ หรือเลือกสามแอ่งเพื่อเทียบเรือนยอดทั้งสามทรง</p>
 </div></section></div>
 <div id="released" class="chapter" aria-label="มีในมอด"><section class="band concept" id="plan" style="background:color-mix(in srgb,var(--glow) 12%,var(--bg))"><div class="wrap">
-<h2>Yggdrasil Basin 0.4.1 · ทุ่งเปิด เนินขอบแอ่ง และน้ำตกทะเล</h2>
-<p class="tag" style="max-width:76ch">รุ่นล่าสุด 0.4.1 · Minecraft Java 1.21.1 / NeoForge 21.1.268 · ใช้โลกใหม่เพื่อทดสอบการวางต้นไม้ · แต่ละพื้นที่ 12,288 × 12,288 บล็อกมีหนึ่งแอ่ง · <a href="#finder">ดูตำแหน่งแอ่งใน seed ของคุณ</a></p>
+<h2>ฟีเจอร์ในมอด · ถึง 0.9.3</h2>
+<p class="tag">Minecraft Java 1.21.1 · NeoForge 21.1.268+ (สาย 21.1.x) · ใช้โลกใหม่และเปิด Generate Structures เพื่อลองเมือง ท่า และชาน</p>
+<nav class="section-index" aria-label="ฟีเจอร์ตามรุ่น"><a href="#features-093">รุ่นทดสอบ 0.9.3</a><a href="#features-082">ไฟล์ Beta 0.8.2</a><a href="#features-earlier">รุ่น 0.5–0.7</a><a href="#mix">ผังแอ่ง 28 แบบ</a></nav>
+<div class="overview-status">
+  <article id="features-093">
+    <h3>0.9.0–0.9.3 · เส้นทางสำรวจ Rootbank</h3>
+    <ul>
+      <li><b>0.9.0</b> แผนที่ปักหมุดต้น Yggdrasil มีโอกาสสุ่มเป็นรายการค้าของนักทำแผนที่ระดับ 3</li>
+      <li><b>0.9.1</b> ท่าเก่าใต้รากและโกดังสำหรับเมืองที่ตรวจแล้วว่ามีเส้นทางพายถึง</li>
+      <li><b>0.9.2</b> สมุดคนเรือไทยและอังกฤษ ธงคู่และโคมนำทาง เมืองที่ยืนยันปลายทางไม่ได้ใช้บัญชีสินค้า</li>
+      <li><b>0.9.3</b> บันไดและชานชมวิวกลางต้น มีได้ทั้งในแอ่งที่มีเมืองและไม่มีเมือง</li>
+    </ul>
+    <p>ผ่านชุดตรวจนอกเกมและแก้ F1–F7 แล้ว รอลองเล่นในเกม</p>
+    <a href="#expedition-review">ผลตรวจและพิกัดลองเล่น</a>
+  </article>
+  <article id="features-082">
+    <h3>0.8.0–0.8.2 · เมืองท่า Rootbank</h3>
+    <ul>
+      <li><b>0.8.0</b> เมืองท่าริมแม่น้ำ มีบ้าน 16–20 หลัง ตลาด ศาลาการค้า และโกดัง</li>
+      <li><b>0.8.1</b> คฤหาสน์พ่อค้าหรือหอจดหมายเหตุ ธงสมาคม ภาชนะรางวัล และหนังสือเรื่องราวไทยและอังกฤษ</li>
+      <li><b>0.8.2</b> เพิ่มแสงชั้นบนศาลาการค้า และกำหนดสิทธิ์ระดับ 2 สำหรับ <code>/yggdrasil locate</code></li>
+    </ul>
+    <p>JAR Beta ที่จัดไว้ในโฟลเดอร์ release ของ repo</p>
+    <a href="../release/yggdrasil-basin-0.8.2.jar" download>ดาวน์โหลด 0.8.2</a> · <a href="#village">ดูเมืองและอาคาร</a>
+  </article>
+  <article id="features-earlier">
+    <h3>0.5–0.7 · ธรรมชาติ หมู่บ้าน และทางน้ำ</h3>
+    <ul>
+      <li><b>0.5.x</b> แสงไหลตามแนวราก กิ่งยักษ์พาดลำธาร หย่อมดอกไม้ตามความชื้น และหินมอส</li>
+      <li><b>0.6.x</b> หมู่บ้าน Rootbank แบบ Jigsaw พร้อมทางเชื่อมและท่าเรือ</li>
+      <li><b>0.7.x</b> ลดระดับ Stronghold ใต้พื้นแอ่ง ขยายน้ำตกทะเลในแนวชายฝั่งที่เหมาะ และเพิ่มพื้นที่กลับเรือหน้าท่าเมือง</li>
+    </ul>
+  </article>
+</div>
+<p class="cap">0.9.4 อยู่ระหว่างพัฒนา · <a href="#rootbank-expansion">ดูแผนเมืองสามขนาดและเป้าอัตราเกิด</a></p>
+<details>
+<summary>พื้นฐานแอ่ง 0.3–0.4.1 · ทุ่งเปิด เนินขอบแอ่ง และน้ำตกทะเล</summary>
+<p class="tag">รายละเอียดและผลตรวจช่วงที่พัฒนาผังแอ่งชุดแรก</p>
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))">
 <div class="vs"><h3>สิ่งที่พบในแอ่ง</h3><ul>
 <li><b>0.4.1 ทุ่งเปิด:</b> เว้นจุดปลูกต้นไม้เล็กตลอดระยะ 28 บล็อกจากทางเดิน · <a href="../docs/TESTING.md">คู่มือทดสอบที่บ้าน</a></li>
@@ -141,7 +247,7 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
 <li>พืชบนพื้นที่เดิมเป็นทะเล · Ocean Monument ที่ขอบแอ่ง</li>
 <li>แสงบนทางเดินใต้ราก · เดินจากปากทางลาดลงถึงพื้นได้จริง</li>
 <li>Stronghold ยังยกเว้นไว้ จึงซ้อนกับแอ่งได้ ตั้งใจให้ลูกตาเอนเดอร์ยังใช้ได้</li><li>0.4.0: เดินขึ้นเนินได้ไม่ต้องกระโดด · น้ำตกทะเลหลังโหลดชังก์ซ้ำ · หมู่บ้านบนเนินไม่จมดิน · ขอนไม้วางบนพื้นพอดี</li><li>เข็มทิศหรือคำสั่งหาไบโอม yggdrasil:basin น่าจะเจอเฉพาะชังก์ที่สร้างแล้ว เพราะไบโอมแอ่งเขียนลงชังก์ตอนสร้างภูมิประเทศ</li></ul></div>
-</div></div></section>
+</div></details></div></section>
 <section class="band concept" id="mix"><div class="wrap">
 <h2>ผสมกันได้ 28 รูปแบบ ทำในมอดครบแล้ว</h2>
 <p class="tag" style="max-width:74ch">แยกเป็น 3 ชั้น: รูปทรงแบบไบโอมกำหนดขอบ, คอนเซ็ปต์ 1–5 กำหนดใจกลางรอบต้นไม้, ภาพของ GPT กำหนดแบบผาและของตกแต่ง seed เลือกหนึ่งตัวจากแต่ละชั้น แล้วสุ่มขอบ ขนาด น้ำตก และทางลาดต่อ ทุกแอ่งจึงไม่ซ้ำกัน</p>
@@ -770,7 +876,12 @@ find();
      if (link.hash === '#' + active.id) link.setAttribute('aria-current','page');
      else link.removeAttribute('aria-current');
    }
-   if (target && target !== active) target.scrollIntoView();
+   if (target && target !== active) {
+     for (let section = target.closest('details'); section; section = section.parentElement.closest('details')) {
+       section.open = true;
+     }
+     target.scrollIntoView();
+   }
    else window.scrollTo(0, 0);
  }
  window.addEventListener('hashchange', select);
