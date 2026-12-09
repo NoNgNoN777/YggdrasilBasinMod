@@ -38,7 +38,7 @@ final class CanopyWalk {
         CanopyWalk plan;
         synchronized (tree) {
             plan = CACHE.get(tree);
-            if (plan == null) { plan = new CanopyWalk(layout,tree); CACHE.put(tree,plan); }
+            if (plan == null) { plan = new CanopyWalk(layout,tree,ExpeditionWorldOrigin.spiral(level)); CACHE.put(tree,plan); }
         }
         var blocks = plan.chunks.get(chunk.getPos().toLong());
         if (blocks == null) return;
@@ -49,6 +49,11 @@ final class CanopyWalk {
     }
 
     CanopyWalk(BasinLayout layout, TreeShape tree) {
+        this(layout,tree,true);
+    }
+
+    private CanopyWalk(BasinLayout layout, TreeShape tree, boolean modern) {
+        if(modern) { spiral(layout,tree); return; }
         List<Lookout> candidates=new ArrayList<>();
         var town=layout.village();
         List<double[]> targets=town==null ? layout.waterfallPoints()
@@ -80,7 +85,160 @@ final class CanopyWalk {
         }
     }
 
-    boolean overlaps(OldLandingPlan.Result river) {
+        // Sweep a two-by-two footprint. Only the two leading cells are new.
+    private record Step(Column origin, Direction dir, boolean rise, double score) {}
+    private static Column leading(Column origin, Direction d, int lane) {
+        return new Column(origin.x+(d.getStepX()==0?lane:Math.max(0,d.getStepX())),
+                          origin.z+(d.getStepZ()==0?lane:Math.max(0,d.getStepZ())));
+    }
+
+    private static boolean wood(TreeShape tree, Column c, int y) {
+        for(var limb:tree.limbs) if(limb.contains(c.x,y,c.z)) return true;
+        return false;
+    }
+
+    private static boolean clear(TreeShape tree, Column c, int y) {
+        for(var l:tree.limbs) {
+            if(c.x<l.minX() || c.x>l.maxX() || c.z<l.minZ() || c.z>l.maxZ() || y>l.maxY() || y+3<l.minY()) continue;
+            for(int h=y;h<=y+3;h++) if(l.contains(c.x,h,c.z)) return false;
+        }
+        return true;
+    }
+
+    private static Column inward(BasinLayout l, Column p, int n) {
+        double dx=l.treeX-p.x-.5, dz=l.treeZ-p.z-.5, r=Math.max(1,Math.hypot(dx,dz));
+        return new Column(p.x+(int)Math.round(dx*n/r),p.z+(int)Math.round(dz*n/r));
+    }
+
+    private void spiral(BasinLayout l,TreeShape tree) {
+        var town=l.village();
+        var river=town==null?l.abandoned():town.landing(l);
+        Terrain.Column ground=new Terrain.Column();
+        int attempts=0;
+        for(int i=0;i<96 && attempts<32;i++) {
+            double a=l.treeAngle+i*2.39996323;
+            for(int radius=55;radius<=73;radius+=3) {
+                Column p=new Column((int)Math.floor(l.treeX+radius*Math.cos(a)),(int)Math.floor(l.treeZ+radius*Math.sin(a)));
+                Terrain.plan(l,p.x,p.z,64,63,ground);
+                if(ground.water!=Terrain.NONE || ground.kind!=Terrain.Kind.FLOOR || l.waterEdge(p.x,p.z,null)<3) continue;
+                boolean ok=true;
+                for(int u=0;u<2;u++) for(int v=0;v<2;v++)
+                    if(!clear(tree,new Column(p.x+u,p.z+v),ground.y)) ok=false;
+                if(!ok) continue;
+                attempts++;
+                for(int sign:new int[]{1,-1}) {
+                    if(!climb(l,tree,p,ground.y,sign)) continue;
+                    if(river==null || !overlaps(river)) return;
+                    chunks.clear();
+                    entryFloor=lookoutFloor=null;
+                }
+                break;
+            }
+        }
+    }
+
+    private boolean climb(BasinLayout l, TreeShape tree, Column start,int base,int sign) {
+        Map<Column,Tile> path=new LinkedHashMap<>();
+        Column p=start;
+        for(int u=0;u<2;u++) for(int v=0;v<2;v++)
+            path.put(new Column(p.x+u,p.z+v),new Tile(base,null));
+        int y=base;
+        Direction last=null;
+        boolean stair=false;
+        int run=0, flats=2;
+        for(int i=0;i<420;i++) {
+            double dx=p.x+1-l.treeX,dz=p.z+1-l.treeZ,r=Math.hypot(dx,dz);
+            Step best=null;
+            for(Direction d:Direction.Plane.HORIZONTAL) {
+                if(stair && d!=last) continue;
+                double along=sign*(dx*d.getStepZ()-dz*d.getStepX())/r;
+                if(along<-.95) continue;
+                Column q=p.move(d,1);
+                boolean rise=(flats>=2 || last==d) && i>2 && run<3 && i%32>2 && y<tree.baseY+108;
+                Column ahead=q.move(d,1);
+                if(rise && (!clear(tree,leading(ahead,d,0),y+1) || !clear(tree,leading(ahead,d,1),y+1))) rise=false;
+                int h=y+(rise?1:0);
+                Column c=leading(q,d,0), b=leading(q,d,1);
+                if(path.containsKey(c)||path.containsKey(b)||!clear(tree,c,h)||!clear(tree,b,h)) continue;
+                int gap=1;
+                while(gap<=12 && !wood(tree,inward(l,c,gap),h) && !wood(tree,inward(l,b,gap),h)) gap++;
+                double nr=Math.hypot(q.x+1-l.treeX,q.z+1-l.treeZ);
+                if(nr>79 || (h>tree.baseY+78 && gap>8)) continue;
+                double score=along*2.2+(d==last?.25:0)-.85*Math.abs(gap-2)-(h>tree.baseY+47?1.6:.65)*(nr-r);
+                if(best==null || score>best.score) best=new Step(q,d,rise,score);
+            }
+            if(best==null) return false;
+            p=best.origin;
+            last=best.dir;
+            stair=best.rise;
+            run=stair?run+1:0;
+            flats=stair?0:flats+1;
+            if(stair) y++;
+            for(int lane=0;lane<2;lane++)
+                path.put(leading(p,last,lane),new Tile(y,stair?last:null));
+            if(flats>=2 && y>=tree.baseY+100) {
+                Column center=inward(l,p,-1);
+                boolean fits=true;
+                for(int u=-1;u<=2;u++) for(int v=-1;v<=2;v++) {
+                    Column c=new Column(center.x+u,center.z+v);
+                    if((path.containsKey(c) && path.get(c).ascent!=null) || !free(path,c,new Tile(y,null)) || !clear(tree,c,y)) fits=false;
+                }
+                if(!fits || !wood(tree,inward(l,p,7),y)) continue;
+                for(int u=-1;u<=2;u++) for(int v=-1;v<=2;v++)
+                    path.put(new Column(center.x+u,center.z+v),new Tile(y,null));
+                entryFloor=new BlockPos(start.x,base,start.z);
+                lookoutFloor=new BlockPos(p.x,y,p.z);
+                buildSpiral(l,tree,path,start);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void buildSpiral(BasinLayout l,TreeShape tree,Map<Column,Tile> path,Column start) {
+        Map<Column,Integer> rails=new LinkedHashMap<>();
+        int index=0;
+        for(var e:path.entrySet()) {
+            Column c=e.getKey(); Tile t=e.getValue();
+            put(c,t.y,t.ascent==null?Blocks.DARK_OAK_PLANKS.defaultBlockState():
+                Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,t.ascent));
+            for(int k=1;k<=3;k++) put(c,t.y+k,Blocks.AIR.defaultBlockState());
+            if(index++%8==0) support(l,tree,c,t.y-1,path);
+            for(Direction d:Direction.Plane.HORIZONTAL) {
+                Column edge=c.move(d,1);
+                if(!path.containsKey(edge) && Math.abs(edge.x-start.x)+Math.abs(edge.z-start.z)>3)
+                    rails.merge(edge,t.y,Math::max);
+            }
+        }
+        int lights=0;
+        for(var e:rails.entrySet()) {
+            Column c=e.getKey(); int y=e.getValue();
+            if(!wood(tree,c,y)) put(c,y,Blocks.DARK_OAK_PLANKS.defaultBlockState());
+            if(!wood(tree,c,y+1)) {
+                put(c,y+1,Blocks.STRIPPED_DARK_OAK_LOG.defaultBlockState());
+                if(lights++%32==0 && !wood(tree,c,y+2)) put(c,y+2,Blocks.LANTERN.defaultBlockState());
+            }
+        }
+    }
+
+    private void support(BasinLayout l,TreeShape tree,Column from,int y,Map<Column,Tile> path) {
+        List<Column> beam=new ArrayList<>();
+        Column c=from;
+        for(int i=0;i<=9;i++) {
+            if(wood(tree,c,y)) {
+                for(Column b:beam) put(b,y,Blocks.DARK_OAK_LOG.defaultBlockState());
+                return;
+            }
+            Tile crossing=path.get(c);
+            if(crossing!=null && crossing.y<=y) return;
+            beam.add(c);
+            double dx=l.treeX-c.x-.5, dz=l.treeZ-c.z-.5;
+            c=c.move(Math.abs(dx)>Math.abs(dz)?(dx>0?Direction.EAST:Direction.WEST)
+                :(dz>0?Direction.SOUTH:Direction.NORTH),1);
+        }
+    }
+
+boolean overlaps(OldLandingPlan.Result river) {
         for(var writes:chunks.values()) for(var write:writes) {
             BlockPos p=write.getKey();
             if(river.reserved(p.getX(),p.getY(),p.getZ())) return true;

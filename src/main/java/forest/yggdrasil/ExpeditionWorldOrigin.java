@@ -56,6 +56,7 @@ final class ExpeditionWorldOrigin extends SavedData {
 
     static boolean landings(ServerLevel level) { return at(level, LANDINGS); }
     static boolean journals(ServerLevel level) { return at(level, JOURNALS); }
+    static boolean spiral(ServerLevel level) { return at(level, code(0,9,5)); }
     static boolean canopy(ServerLevel level) { return at(level, CANOPY); }
 
     /** Town rules for a world born with this version: the 0.9.4 sizes and frequency, or the 0.8.x towns. */
