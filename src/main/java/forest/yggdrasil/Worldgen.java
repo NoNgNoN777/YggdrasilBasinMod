@@ -375,7 +375,7 @@ public final class Worldgen {
             double cx = x + .5, cz = z + .5;
             VillageSite village = layout.village();
             if (layout.walkDistance(cx, cz) < 2.5
-                || village != null && (village.pad(cx, cz) < VillageSite.A || village.pathDistance(cx, cz) < 2.5)) continue;
+                || village != null && (village.pad(cx, cz) < village.a || village.pathDistance(cx, cz) < 2.5)) continue;
             layout.shape(cx, cz, shape);
             if (shape.u < layout.band(cx, cz, shape.hw) + 3) continue;
             double wet = layout.waterEdge(cx, cz, null);
@@ -472,7 +472,7 @@ public final class Worldgen {
         // The Rootbank village stands only where its basin planned it, whatever the structure placement proposed.
         if (start.isValid() && isVillage(access, structure))
             return generator instanceof NoiseBasedChunkGenerator && (overworld == null || generator == overworld)
-                && villageStart(seed, start.getChunkPos().x, start.getChunkPos().z);
+                && villageStart(seed, start.getChunkPos().x, start.getChunkPos().z, townSize(access, structure));
         // Basins only exist where the noise terrain hook runs, so flat and other generators keep every structure.
         if (!start.isValid() || generator != overworld || !(generator instanceof NoiseBasedChunkGenerator)
             || keep(access, structure)) return true;
@@ -488,23 +488,29 @@ public final class Worldgen {
 
     /** Same answer for /locate and explorer maps before the chunk exists: no starts inside a basin. */
     public static boolean blockedStart(RegistryAccess access, long seed, Structure structure, ChunkPos pos) {
-        if (isVillage(access, structure)) return !villageStart(seed, pos.x, pos.z);
+        if (isVillage(access, structure)) return !villageStart(seed, pos.x, pos.z, townSize(access, structure));
         int x = pos.getMiddleBlockX(), z = pos.getMiddleBlockZ();
         Basin basin = Basin.at(seed, x, z);
         if (!basin.reaches(x, z, 10) || keep(access, structure)) return false;
         return basin.layout(seed).structureZone(x, z, 8);
     }
 
-    private static final ResourceLocation VILLAGE = ResourceLocation.fromNamespaceAndPath("yggdrasil", "rootbank_village");
-
+    /** The Rootbank structure of each town size; one structure set offers all three and only the planned one stays. */
     private static boolean isVillage(RegistryAccess access, Structure structure) {
-        return VILLAGE.equals(access.registryOrThrow(Registries.STRUCTURE).getKey(structure));
+        return townSize(access, structure) != null;
+    }
+
+    static VillageSite.Size townSize(RegistryAccess access, Structure structure) {
+        ResourceLocation id = access.registryOrThrow(Registries.STRUCTURE).getKey(structure);
+        if (id == null || !id.getNamespace().equals("yggdrasil")) return null;
+        for (VillageSite.Size size : VillageSite.Size.values()) if (size.structure.equals(id.getPath())) return size;
+        return null;
     }
 
     /** The planned village of the 12,288-block region holding chunk (cx,cz), or null. Cheap when the seed rolled none. */
     static VillageSite villageIn(long seed, int cx, int cz) {
         Basin basin = Basin.at(seed, cx * 16, cz * 16);
-        return VillageSite.rolls(seed, basin) ? basin.layout(seed).village() : null;
+        return VillageSite.rolls(seed, basin, BasinLayout.rules()) ? basin.layout(seed).village() : null;
     }
 
     static boolean villageStart(long seed, int cx, int cz) {
@@ -512,6 +518,12 @@ public final class Worldgen {
         if (!basin.reaches(cx * 16, cz * 16, 0)) return false;
         VillageSite v = villageIn(seed, cx, cz);
         return v != null && v.chunkX == cx && v.chunkZ == cz;
+    }
+
+    /** The planned start chunk, and the planned town size is this one. */
+    static boolean villageStart(long seed, int cx, int cz, VillageSite.Size size) {
+        if (!villageStart(seed, cx, cz)) return false;
+        return villageIn(seed, cx, cz).size == size;
     }
 
     // ------------------------------------------------------------------ base height (structures, /locate)

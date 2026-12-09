@@ -230,7 +230,7 @@ public class VillageDataCheck {
         String special = names.stream().anyMatch(n -> n.contains("rootbank/manor")) ? "manor" : "archive";
         check(t.chests.stream().sorted().toList().equals(List.of("cargo", "cargo", special, "trade_hall").stream().sorted().toList()),
             "reward containers " + t.chests);
-        check(t.far <= VillageSite.A + 1e-6, "pieces on the pad, farthest " + t.far);
+        check(t.far <= v.a + 1e-6, "pieces on the pad, farthest " + t.far);
         for (int i = 0; i < lots.size(); i++) for (int j = i + 1; j < lots.size(); j++)
             check(!lots.get(i).intersects(lots.get(j)), "buildings overlap " + names.get(i) + " " + names.get(j));
         return t;
@@ -385,7 +385,7 @@ public class VillageDataCheck {
         StringBuilder table = new StringBuilder();
         for (int gx = -radius; gx <= radius; gx++) for (int gz = -radius; gz <= radius; gz++) {
             basins++;
-            if (VillageSite.rolls(seed, Basin.cell(seed, gx, gz))) rolled++;
+            if (VillageSite.rolls(seed, Basin.cell(seed, gx, gz), BasinLayout.rules())) rolled++;
             long t0 = System.nanoTime();
             VillageSite v = Worldgen.villageIn(seed, gx * 768 + 1, gz * 768 + 1);
             long spent = System.nanoTime() - t0;
@@ -568,7 +568,7 @@ public class VillageDataCheck {
                     minDwellings = Math.min(minDwellings, t.dwellings);
                     maxDwellings = Math.max(maxDwellings, t.dwellings);
                     System.out.printf(Locale.ROOT, "village %d,%d at %d,%d padY %d: pieces %d dwellings %d beds %d villagers %d, floors rel pad %d..%d, farthest corner %.1f of %.1f%n",
-                        gx, gz, v.chunkX * 16, v.chunkZ * 16, v.padY, start.getPieces().size(), t.dwellings, t.beds, t.villagers, t.low, t.high, t.far, VillageSite.A);
+                        gx, gz, v.chunkX * 16, v.chunkZ * 16, v.padY, start.getPieces().size(), t.dwellings, t.beds, t.villagers, t.low, t.high, t.far, v.a);
                 }
         check(found == wanted, "found " + found + " of " + wanted + " villages");
         // A world with Generate Structures off: no site, so no pad, paths, dock or locate line either.

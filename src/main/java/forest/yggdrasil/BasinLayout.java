@@ -30,6 +30,20 @@ public final class BasinLayout {
     private static volatile long biomeSeed;
 
     /** Called when the Overworld loads. Clears cached layouts so none were built without the biome map. */
+    private static volatile VillageSite.Rules worldRules = VillageSite.Rules.LEGACY;
+
+    /** Called when the Overworld loads and when a new world records its origin: how this world places towns. */
+    public static void useRules(VillageSite.Rules r) {
+        if (worldRules != r) {
+            worldRules = r;
+            CACHE.clear();
+        }
+    }
+
+    static VillageSite.Rules rules() {
+        return worldRules;
+    }
+
     public static void useBiomes(long seed, Biomes source) {
         biomeSeed = seed;
         biomes = source;
@@ -97,15 +111,16 @@ public final class BasinLayout {
     /** Shape sample: inside distance in blocks (positive inside) and the local half-width of the open ground. */
     static final class Shape { double u, hw; }
 
-    private record Key(long seed, int gx, int gz) {}
+    private record Key(long seed, int gx, int gz, VillageSite.Rules rules) {}
     private static final Map<Key, BasinLayout> CACHE = new ConcurrentHashMap<>();
 
     public static BasinLayout of(long seed, Basin basin) {
-        Key key = new Key(seed, basin.gridX(), basin.gridZ());
+        VillageSite.Rules r = worldRules;
+        Key key = new Key(seed, basin.gridX(), basin.gridZ(), r);
         BasinLayout layout = CACHE.get(key);
         if (layout != null) return layout;
         if (CACHE.size() > 64) CACHE.clear();
-        return CACHE.computeIfAbsent(key, k -> new BasinLayout(seed, basin));
+        return CACHE.computeIfAbsent(key, k -> new BasinLayout(seed, basin, r));
     }
 
     public final Basin basin;
@@ -145,6 +160,10 @@ public final class BasinLayout {
     private volatile List<Log> logs;
     private volatile List<Boulder> boulders;
     private final boolean villageRoll;
+    /** The town rules this layout was planned with. */
+    final VillageSite.Rules rules;
+    /** The world seed (the field seed is a mix of it). */
+    final long worldSeed;
     private volatile VillageSite village;
     private volatile boolean villageSearched;
 
@@ -162,11 +181,13 @@ public final class BasinLayout {
     final List<Pool> seaPools = new ArrayList<>();
     final double regionX0, regionZ0;
 
-    private BasinLayout(long worldSeed, Basin basin) {
+    private BasinLayout(long worldSeed, Basin basin, VillageSite.Rules rules) {
         this.basin = basin;
+        this.rules = rules;
+        this.worldSeed = worldSeed;
         openMeadow = Noise.hash(worldSeed ^ 0x4D4541444F57L, basin.gridX(), basin.gridZ()) < 0;
         this.seed = Noise.mix(worldSeed ^ 0x5947474452L);
-        villageRoll = VillageSite.rolls(worldSeed, basin);
+        villageRoll = VillageSite.rolls(worldSeed, basin, rules);
         Random r = new Random(Noise.hash(worldSeed ^ 0x4C41594FL, basin.gridX(), basin.gridZ()));
         type = Archetype.values()[(int) (Noise.unit(Noise.hash(worldSeed ^ 0x54595045L, basin.gridX(), basin.gridZ())) * 3)];
         style = Noise.unit(Noise.hash(worldSeed ^ 0x434C4946L, basin.gridX(), basin.gridZ())) < .5 ? CliffStyle.STONE : CliffStyle.TERRACOTTA;

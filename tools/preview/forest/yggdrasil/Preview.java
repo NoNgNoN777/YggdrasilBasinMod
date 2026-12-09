@@ -23,6 +23,7 @@ public final class Preview {
         File out = new File(args[1]);
         out.mkdirs();
         FAKE = fakeBiomes(seed);
+        BasinLayout.useRules(VillageSite.Rules.fromProperty());
         BasinLayout.useBiomes(seed, FAKE);
         if (args[2].equals("stats")) { stats(seed); return; }
         if (args[2].equals("at")) { at(seed, Integer.parseInt(args[3]), Integer.parseInt(args[4]), out); return; }
@@ -73,6 +74,7 @@ public final class Preview {
         int n = 0, leaks = 0, badFalls = 0, fewFalls = 0, fewRamps = 0, badView = 0, brokenCreeks = 0, creekCount = 0, creekOnRamp = 0;
         double worstOut = 0;
         Map<Integer, Integer> seaWidths = new TreeMap<>();
+        Map<String, Integer> sizes = new TreeMap<>();
         int portDry = 0, portShallow = 0, portDrowned = 0, walkInSeaPool = 0, cutOff = 0, seaFalls = 0, seaFallsOpen = 0, logs = 0, limbs = 0, bridges = 0, boulders = 0, boulderBasins = 0, villages = 0, padBad = 0, decorInPad = 0, boxOutside = 0, villageRelief = 0, links = 0, pathGaps = 0, pathSteps = 0, docks = 0, dockDry = 0, rimPts = 0, rimFull = 0, rimWet = 0, rimCapped = 0, rimHigh = 0;
         double crestMax = 0;
         for (int gx = -10; gx <= 10; gx++) for (int gz = -10; gz <= 10; gz++) {
@@ -131,10 +133,11 @@ public final class Preview {
             if (v != null) {
                 villages++;
                 villageRelief += v.relief;
-                int lim = (int) (VillageSite.A) + 1;
+                sizes.merge(v.size.name(), 1, Integer::sum);
+                int lim = (int) (v.a) + 1;
                 for (int dx = -lim; dx <= lim; dx += 2) for (int dz = -lim; dz <= lim; dz += 2) {
                     int px = (int) v.x + dx, pz = (int) v.z + dz;
-                    if (v.pad(px + .5, pz + .5) > VillageSite.A) continue;
+                    if (v.pad(px + .5, pz + .5) > v.a) continue;
                     Terrain.plan(l, px, pz, fakeTop(l.seed, px, pz, false), 63, c);
                     if (c.kind != Terrain.Kind.FLOOR || c.y != v.padY || c.water != Terrain.NONE) padBad++;
                 }
@@ -156,7 +159,7 @@ public final class Preview {
                     // The dock path ends on the dock deck.
                     int lastX = Integer.MIN_VALUE, lastZ = 0, last = Terrain.NONE;
                     double ex = path.x[path.n - 1], ez = path.z[path.n - 1];
-                    double[] gate = VillageSite.gate(v.x, v.z, ex, ez);
+                    double[] gate = v.gate(ex, ez);
                     // Bell to gate along the arm street, then gate to the end.
                     double[][] legs = {{v.x + .5, v.z + .5, gate[0], gate[1]}, {gate[0], gate[1], ex, ez}};
                     for (double[] leg : legs) for (double d = 0, len = Math.hypot(leg[2] - leg[0], leg[3] - leg[1]); ; d = Math.min(len, d + .25)) {
@@ -206,7 +209,7 @@ public final class Preview {
                 }
                 // The jigsaw box round a first piece up to 6 blocks off the corner must stay on the pad.
                 for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2)
-                    if (VillageSite.measure(sx * (VillageSite.REACH_ALONG + 1), sz * (VillageSite.REACH_ACROSS + 1)) > VillageSite.A) boxOutside++;
+                    if (VillageSite.measure(sx * (v.size.reachAlong + 1), sz * (v.size.reachAcross + 1)) > v.a) boxOutside++;
             }
             boulders += l.boulders().size();
             if (!l.boulders().isEmpty()) boulderBasins++;
@@ -233,6 +236,7 @@ public final class Preview {
                 + "  fallsNotReachingPond=%d (water-only side-by-side walk from each plunge pool)%n"
                 + "  seaFalls=%d (channel ends in sea %d)  creekLogs=%d  limbs=%d  bridges=%d  boulders=%d in %d basins%n  villages=%d padColumnsBad=%d decorInPad=%d layoutCornersOffPad=%d meanRelief=%.1f%n  villageLinks=%d pathGaps=%d pathSteps=%d docks=%d dockColumnsWithoutWater=%d%n"
                 + "  portDryColumns=" + portDry + " portShallowTurning=" + portShallow + " walkwaysDrownedByPort=" + portDrowned + "%n"
+                + "  rules=" + BasinLayout.rules().id() + " townSizes=" + sizes + "%n"
                 + "  seaFallWidths=" + seaWidths + "  walkwayPointsDrownedByCurtainPools=" + walkInSeaPool + "%n"
                 + "  rim points=%d: full ridge %.1f%%, faded by water %.1f%%, cut by region edge %.2f%%, ground already high %.1f%%, highest crest Y=%.0f%n",
             seed, n, kinds, minArea, maxArea, maxExtent, BasinLayout.MAX_EXTENT, maxTree, Basin.MARGIN, leaks, badFalls, fewFalls, fewRamps, badView, ms / n,

@@ -15,7 +15,7 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 final class ExpeditionWorldOrigin extends SavedData {
     private static final String KEY = "yggdrasil_world_origin";
     /** First versions that generate each feature. */
-    static final int LANDINGS = code(0, 9, 1), JOURNALS = code(0, 9, 2), CANOPY = code(0, 9, 3);
+    static final int LANDINGS = code(0, 9, 1), JOURNALS = code(0, 9, 2), CANOPY = code(0, 9, 3), TOWNS = code(0, 9, 4);
     private static final Factory<ExpeditionWorldOrigin> FACTORY = new Factory<>(
         () -> new ExpeditionWorldOrigin(Yggdrasil.VERSION), (tag, registries) -> new ExpeditionWorldOrigin(tag.getString("version")));
 
@@ -46,6 +46,7 @@ final class ExpeditionWorldOrigin extends SavedData {
     static void loaded(ServerLevel level) {
         var origin = level.getDataStorage().get(FACTORY, KEY);
         current = new Loaded(level, origin == null ? -1 : parse(origin.version));
+        BasinLayout.useRules(rules(current.origin));
     }
 
     private static boolean at(ServerLevel level, int feature) {
@@ -56,6 +57,9 @@ final class ExpeditionWorldOrigin extends SavedData {
     static boolean landings(ServerLevel level) { return at(level, LANDINGS); }
     static boolean journals(ServerLevel level) { return at(level, JOURNALS); }
     static boolean canopy(ServerLevel level) { return at(level, CANOPY); }
+
+    /** Town rules for a world born with this version: the 0.9.4 sizes and frequency, or the 0.8.x towns. */
+    static VillageSite.Rules rules(int origin) { return has(origin, TOWNS) ? VillageSite.Rules.TOWNS : VillageSite.Rules.LEGACY; }
 
     static void unloaded(LevelEvent.Unload event) {
         Loaded c = current;
@@ -68,6 +72,8 @@ final class ExpeditionWorldOrigin extends SavedData {
             origin.setDirty();
             level.getDataStorage().set(KEY, origin);
             current = new Loaded(level, parse(Yggdrasil.VERSION));
+            // A new world: nothing has been generated yet, so its basins are planned with this version's rules.
+            BasinLayout.useRules(rules(current.origin));
         }
     }
 
