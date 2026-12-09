@@ -1,12 +1,22 @@
-# Release candidate
+# ไฟล์มอดสำหรับติดตั้ง
 
-Upload **yggdrasil-basin-0.8.2.jar** as the mod file, not the repository ZIP.
+## 0.9.4 สำหรับทดสอบที่บ้าน
 
-- Minecraft: Java 1.21.1
-- Loader: NeoForge 21.1.268+ within 21.1.x
-- Java: 21
-- Suggested release type: **Beta**
-- Checksum: [SHA256SUMS.txt](SHA256SUMS.txt)
-- [File changelog](../CHANGELOG.md) · [Publishing checklist](../docs/PUBLISHING.md)
+ดาวน์โหลด [yggdrasil-basin-0.9.4.jar](yggdrasil-basin-0.9.4.jar) แล้วใส่ในโฟลเดอร์ `mods` ของชุดเล่น Minecraft
 
-This is a prepared candidate, not confirmation of a CurseForge publication. Full gameplay testing is pending. Probe JARs, saved worlds and build dependencies must not be uploaded with it.
+- Minecraft Java 1.21.1
+- NeoForge 21.1.268 ขึ้นไปในสาย 21.1.x
+- Java 21 ขึ้นไปที่เข้ากับชุดติดตั้ง
+- บิลด์จาก source บน main commit `45ca666` เมื่อ 9 ธันวาคม 2026
+- Build ผ่าน ยังไม่ได้เปิดเกมทดสอบ JAR นี้
+- [พิกัดและผลตรวจ 0.9.4](../docs/ROOTBANK-0.9.4-PLAN.md)
+
+นำ Yggdrasil Basin รุ่นเดิมออกจากชุดเล่นก่อน ใส่ไฟล์ของมอดนี้เพียงรุ่นเดียว และสำรองโลกเดิม แนะนำสร้างโลกใหม่เพื่อทดสอบฟีเจอร์ทั้งหมดของ 0.9.4 โลกที่สร้างด้วยมอดรุ่นเก่ายังคงกฎตามรุ่นกำเนิดโลก
+
+มีเมืองสามขนาด ท่าเก่า/ท่าร้าง แผนที่สำรวจ สมุดนำทาง และชานต้นไม้ รวมการแก้รอยต่อสะพานล่าสุด ตรวจการเดิน เรือ แสง NPC แผนที่ และโหลดชังก์ซ้ำที่บ้าน
+
+## 0.8.2 เดิม
+
+เก็บ [yggdrasil-basin-0.8.2.jar](yggdrasil-basin-0.8.2.jar) ไว้อ้างอิง ไม่ควรย้อนเปิดเซฟที่อัปเกรดแล้วโดยไม่ใช้สำเนาสำรอง
+
+ตรวจ checksum ได้ที่ [SHA256SUMS.txt](SHA256SUMS.txt) ไฟล์ในโฟลเดอร์นี้ไม่ใช่การยืนยันว่าเผยแพร่บน CurseForge แล้ว ใช้ JAR เป็นไฟล์มอด ไม่ใช้ ZIP ของ repo และไม่ต้องนำ probe หรือ dependency สำหรับบิลด์ไปติดตั้งด้วย
