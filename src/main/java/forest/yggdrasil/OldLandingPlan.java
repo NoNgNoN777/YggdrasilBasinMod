@@ -73,7 +73,7 @@ final class OldLandingPlan {
             water.sort(Comparator.comparingDouble(Spot::gap).thenComparingInt(s -> s.cell().x).thenComparingInt(s -> s.cell().z));
             for(var spot:water) for(int[] dir:DIRECTIONS) {
                 var landing=new Landing(spot.cell().x,spot.cell().z,dir[0],dir[1],layout.waterY+1);
-                if(channel.fits(landing)) return new Result("abandoned",landing,null,List.of(),Set.of());
+                if(channel.fits(landing) && channel.walkIn(landing)) return new Result("abandoned",landing,null,List.of(),Set.of());
             }
         }
         return null;
@@ -137,6 +137,8 @@ final class OldLandingPlan {
         }
 
         int clearance(int x, int z) {
+            // An abandoned landing (site == null) never routes a boat; only fits and walkIn are used for it.
+            if (site == null) throw new IllegalStateException("No boat route without a town");
             return depth.computeIfAbsent(new Cell(x,z), p -> {
                 if (network) {
                     // Only columns that are, or border, water: dry ground never needs a terrain plan.
@@ -266,6 +268,18 @@ final class OldLandingPlan {
             }
             return null;
         }
+        /**
+         * An abandoned landing is entered on foot through its open back: the column just behind it must be dry ground
+         * no more than a block above or below the floor, with room to stand.
+         */
+        boolean walkIn(Landing d) {
+            int x=d.x+8*d.ax, z=d.z+8*d.az;
+            Terrain.plan(layout,x,z,70,63,column);
+            if(column.water!=Terrain.NONE || column.deck!=Terrain.NONE) return false;
+            int top=column.walkTop();
+            return Math.abs(top-d.y)<=1 && !obstructed(x,z,top+1,top+2);
+        }
+
         boolean fits(Landing d) {
             for(int a=0;a<=7;a++) for(int w=-2;w<=2;w++){
                 int x=d.x+a*d.ax-w*d.az,z=d.z+a*d.az+w*d.ax;

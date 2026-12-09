@@ -22,6 +22,11 @@ final class LandingSurvey {
             throw new AssertionError("An abandoned landing has no book, signs or route");
         if (layout.village() != null) throw new AssertionError("Abandoned landing in a town basin");
         checkBlocks(d, true);
+        // The way in: dry ground behind the open back, within a block of the floor.
+        var behind = new Terrain.Column();
+        Terrain.plan(layout, d.x() + 8 * d.ax(), d.z() + 8 * d.az(), 70, 63, behind);
+        if (behind.water != Terrain.NONE || behind.deck != Terrain.NONE || Math.abs(behind.walkTop() - d.y()) > 1)
+            throw new AssertionError("No dry way in behind the abandoned landing at " + d);
         var walk = new CanopyWalk(layout, layout.tree());
         if (walk.overlaps(result)) throw new AssertionError("Walk covers an abandoned landing");
         ruins++;
