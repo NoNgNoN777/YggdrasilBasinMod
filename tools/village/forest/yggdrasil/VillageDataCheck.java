@@ -159,7 +159,7 @@ public class VillageDataCheck {
     }
 
     static final class Town {
-        int dwellings, beds, villagers, buildings, enterable, low = 999, high = -999;
+        int dwellings, beds, villagers, buildings, doored, low = 999, high = -999;
         double far;
         Map<String, Integer> kinds = new TreeMap<>();
         List<String> chests = new ArrayList<>();
@@ -210,7 +210,7 @@ public class VillageDataCheck {
                 lots.add(box);
                 names.add(name);
                 if (dwelling(name)) t.dwellings++;
-                if (hasDoor((PoolElementStructurePiece) piece)) t.enterable++;
+                if (hasDoor((PoolElementStructurePiece) piece)) t.doored++;
                 String kind = name.replaceAll(".*(rootbank/[a-z_]+|village/plains/houses/[a-z_0-9]+).*", "$1");
                 t.kinds.merge(kind, 1, Integer::sum);
                 var element = (PoolElementStructurePiece) piece;
@@ -253,8 +253,12 @@ public class VillageDataCheck {
      * Whether the template has a door, which is what makes a lot building a place to walk into. Farms, market stalls,
      * the boat shed, the net rack and the cargo yard have none and count as yards.
      */
+    static String templateId(PoolElementStructurePiece piece) {
+        return piece.getElement().toString().replaceAll(".*Left\\[([a-z0-9_.:/-]+)\\].*", "$1");
+    }
+
     static boolean hasDoor(PoolElementStructurePiece piece) {
-        String id = piece.getElement().toString().replaceAll(".*Left\\[([a-z0-9_.:/-]+)\\].*", "$1");
+        String id = templateId(piece);
         return DOORED.computeIfAbsent(id, k -> {
             var template = manager.getOrCreate(ResourceLocation.parse(k));
             for (Block block : BuiltInRegistries.BLOCK)
@@ -280,7 +284,7 @@ public class VillageDataCheck {
     }
 
     static int beds(PoolElementStructurePiece piece) {
-        String id = piece.getElement().toString().replaceAll(".*Left\\[([a-z0-9_.:/-]+)\\].*", "$1");
+        String id = templateId(piece);
         var template = manager.getOrCreate(ResourceLocation.parse(id));
         int n = 0;
         for (var block : List.of(Blocks.WHITE_BED, Blocks.YELLOW_BED, Blocks.RED_BED, Blocks.GREEN_BED, Blocks.BROWN_BED, Blocks.BLACK_BED))
@@ -291,7 +295,7 @@ public class VillageDataCheck {
 
     /** The mod loot tables named by the containers of a piece. */
     static List<String> rewards(PoolElementStructurePiece piece) {
-        String id = piece.getElement().toString().replaceAll(".*Left\\[([a-z0-9_.:/-]+)\\].*", "$1");
+        String id = templateId(piece);
         var template = manager.getOrCreate(ResourceLocation.parse(id));
         List<String> out = new ArrayList<>();
         for (var block : List.of(Blocks.CHEST, Blocks.BARREL))
@@ -427,12 +431,13 @@ public class VillageDataCheck {
         int basins = 0, rolled = 0, sites = 0, built = 0, links = 0, manors = 0;
         // Landings the plan passes, and those the game builds once it has dropped the ones near a stronghold.
         int townPlanned = 0, townBuilt = 0, ruinPlanned = 0, ruinBuilt = 0;
-        Map<String, List<Integer>> enterableBySize = new TreeMap<>(), yardsBySize = new TreeMap<>();
-        List<Integer> enterableAll = new ArrayList<>();
+        Map<String, List<Integer>> dooredBySize = new TreeMap<>(), yardsBySize = new TreeMap<>();
+        List<Integer> dooredAll = new ArrayList<>();
         Map<String, Integer> sizes = new TreeMap<>();
         List<Integer> buildings = new ArrayList<>();
         long worst = 0, total = 0, worstLayout = 0;
         StringBuilder table = new StringBuilder();
+        var stops = new java.util.StringJoiner(",", "{", "}");
         for (int gx = -radius; gx <= radius; gx++) for (int gz = -radius; gz <= radius; gz++) {
             basins++;
             if (VillageSite.rolls(seed, Basin.cell(seed, gx, gz), BasinLayout.rules())) rolled++;
@@ -454,7 +459,10 @@ public class VillageDataCheck {
                 BasinLayout bare = Basin.cell(seed, gx, gz).layout(seed);
                 if (LandingSurvey.measureAbandoned(bare)) {
                     ruinPlanned++;
-                    if (RiverJournal.clearOfStarts(ring, bare.abandoned().landing())) ruinBuilt++;
+                    if (RiverJournal.clearOfStarts(ring, bare.abandoned().landing())) {
+                        ruinBuilt++;
+                        stops.add(String.format(Locale.ROOT, "\"%d,%d\":\"ruin\"", gx, gz));
+                    }
                 }
                 continue;
             }
@@ -476,15 +484,18 @@ public class VillageDataCheck {
             if (failures != before) continue;
             built++;
             buildings.add(t.buildings);
-            enterableBySize.computeIfAbsent(v.size.name(), k -> new ArrayList<>()).add(t.enterable);
-            yardsBySize.computeIfAbsent(v.size.name(), k -> new ArrayList<>()).add(t.buildings - t.enterable);
-            enterableAll.add(t.enterable);
+            dooredBySize.computeIfAbsent(v.size.name(), k -> new ArrayList<>()).add(t.doored);
+            yardsBySize.computeIfAbsent(v.size.name(), k -> new ArrayList<>()).add(t.buildings - t.doored);
+            dooredAll.add(t.doored);
             BasinLayout home = Basin.cell(seed, gx, gz).layout(seed);
             LandingSurvey.measure(seed, gx, gz, home, v, access);
             var townLanding = v.landing(home).landing();
             if (townLanding != null) {
                 townPlanned++;
-                if (RiverJournal.clearOfStarts(ring, townLanding)) townBuilt++;
+                if (RiverJournal.clearOfStarts(ring, townLanding)) {
+                    townBuilt++;
+                    stops.add(String.format(Locale.ROOT, "\"%d,%d\":\"town\"", gx, gz));
+                }
             }
             if (t.kinds.containsKey("rootbank/manor")) manors++;
             if (v.link != null) links++;
@@ -496,13 +507,15 @@ public class VillageDataCheck {
         System.out.printf(Locale.ROOT, "RATE seed %d basins %d rolled %d sites %d built %d = %.1f%% of basins (links %d, manors %d, archives %d), town search per basin avg %.0f ms worst %.0f ms, layout worst %.0f ms%n",
             seed, basins, rolled, sites, built, 100.0 * built / basins, links, manors, built - manors, total / 1e6 / basins, worst / 1e6, worstLayout / 1e6);
         Collections.sort(buildings);
+        System.out.println("SCAN " + seed + " " + BasinLayout.rules().id() + " " + stops);
+        System.out.println("DOORS " + dooredAll);
         // "built" is what the game generates: a landing within the stronghold margin is dropped, so it is not counted.
         System.out.printf(Locale.ROOT, "LANDINGS seed %d basins %d towns %d: town landings planned %d built %d, abandoned planned %d built %d, "
                 + "built together %.1f%% of basins, %.1f%% of towns; planned together %.1f%%%n",
             seed, basins, built, townPlanned, townBuilt, ruinPlanned, ruinBuilt, 100.0 * (townBuilt + ruinBuilt) / basins,
             built == 0 ? 0 : 100.0 * townBuilt / built, 100.0 * (townPlanned + ruinPlanned) / basins);
         // Doored buildings against open yards, per town: the raw lists let several seeds be pooled.
-        enterableBySize.forEach((size, list) -> System.out.println("ENTERABLE seed " + seed + " " + size + " " + list
+        dooredBySize.forEach((size, list) -> System.out.println("DOORED seed " + seed + " " + size + " " + list
             + " yards " + yardsBySize.get(size)));
         System.out.println("SIZES seed " + seed + " rules " + BasinLayout.rules().id() + " " + sizes + " lot buildings per town median "
             + (buildings.isEmpty() ? 0 : buildings.get(buildings.size() / 2)) + " range " + (buildings.isEmpty() ? "-" : buildings.getFirst() + ".." + buildings.getLast()));

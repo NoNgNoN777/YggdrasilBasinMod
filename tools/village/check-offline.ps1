@@ -27,7 +27,7 @@ try {
         & "$JdkBin/java.exe" -Xmx3G $(if ($Rules) { "-Dyggdrasil.rules=$Rules" }) -cp "build/offline-review;build/classes;src/main/resources;$cp;$extra" forest.yggdrasil.VillageDataCheck "$seed" $count $repo *> "build/offline-review/seed-$seed.log"
         $code = $LASTEXITCODE
         if ($Radius -gt 0 -and $code -eq 0) {
-            Get-Content "build/offline-review/seed-$seed.log" | Select-String -Pattern '^(RATE |DETAIL |CHECK OK$)' | ForEach-Object { $_.Line }
+            Get-Content "build/offline-review/seed-$seed.log" | Select-String -Pattern '^(SCAN |LANDINGS |RATE |DETAIL |CHECK OK$)' | ForEach-Object { $_.Line }
         } else {
             Get-Content "build/offline-review/seed-$seed.log" -Tail 5
         }

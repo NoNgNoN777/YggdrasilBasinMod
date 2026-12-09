@@ -106,7 +106,7 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
   <div class="overview-status">
     <article><h3>0.8.2 · JAR ในโฟลเดอร์ release</h3><p>รุ่นสำหรับ Minecraft Java 1.21.1 และ NeoForge</p><a href="../release/yggdrasil-basin-0.8.2.jar" download>ดาวน์โหลด JAR 0.8.2</a></article>
     <article><h3>0.9.3 · ผ่านชุดตรวจนอกเกม</h3><p>แผนที่นักทำแผนที่ ท่าเก่า สมุดคนเรือ และชานบนต้น งานแก้ F1–F7 บันทึกผลแล้ว</p><a href="#expedition-review">ผลทดสอบและพิกัดลองเล่น</a></article>
-    <article><h3>0.9.4 · กำลังพัฒนา</h3><p>ขยายเมือง Rootbank เป็นสามขนาด พร้อมเป้าเพิ่มอัตราเกิดเมืองและท่าเก่า</p><a href="#rootbank-expansion">ดูขนาดเมืองและเป้าหมาย</a></article>
+    <article><h3>0.9.4 · กำลังพัฒนา</h3><p>ตรวจ 675 แอ่ง พบเมือง 58.4% จากเป้า 60% · ท่าเก่า 50.3% ของเมือง · รวมท่าร้าง 51.7% ของแอ่ง</p><a href="#rootbank-expansion">ดูขนาดเมืองและเป้าหมาย</a></article>
   </div>
   <h2>ไปยังเนื้อหา</h2>
   <div class="overview-links">
@@ -323,15 +323,15 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
 <p class="cap">หมู่บ้าน Rootbank สำหรับ Overworld ปกติของมอด 0.8.2 ที่เปิด Generate Structures · พิกัดคือจุดยืนบนลานหมู่บ้าน · <strong>ผลจากผัง</strong> ใช้ตัวคำนวณผังมอดกับตัวอ่านไบโอมของหน้าเว็บ ยังไม่ได้ตรวจว่าต่อโครงสร้างสำเร็จ · <strong>ยังไม่ยืนยัน</strong> หมายถึงไม่มีผลตรวจทำเล</p>
 <details style="margin:12px 0">
  <summary>ตรวจ seed เพิ่มให้ขึ้นว่ามีหรือไม่มีหมู่บ้าน</summary>
- <p>รันจากโฟลเดอร์มอดบน Windows ด้วย PowerShell 7 และชุดติดตั้ง NeoForge ที่ใช้บิลด์ แล้วนำผลตรวจที่มี <code>RATE</code>, <code>DETAIL</code> และ <code>CHECK OK</code> มาวางด้านล่าง ไม่ต้องเปิดเกม</p>
- <p>รุ่น 0.9.4 ขึ้นไปยังไม่มีตารางทำเลที่ตรวจไว้ล่วงหน้า ต้องรันคำสั่งด้านล่างแล้ววางผล ท่าร้างและท่าของเมืองก็มาจากคำสั่งนี้เท่านั้น</p>
+ <p>รันจากโฟลเดอร์มอดบน Windows ด้วย PowerShell 7 และชุดติดตั้ง NeoForge ที่ใช้บิลด์ แล้วนำผลตรวจที่มี <code>SCAN</code>, <code>RATE</code>, <code>DETAIL</code> และ <code>CHECK OK</code> มาวางด้านล่าง ไม่ต้องเปิดเกม</p>
+ <p>รุ่น 0.9.4 มีผลตรวจ seed 12345 รัศมี 3 รวมเมืองและท่าหลังกรอง Stronghold แล้ว สำหรับ seed อื่นให้วางผลตรวจทั้งชุดจากคำสั่งด้านล่าง เลือกรุ่นที่ใช้สร้างโลกก่อนรันเสมอ</p>
  <p><code id="finder-scan-command">&amp; ./tools/village/check-offline.ps1 -Seeds @(12345L) -Radius 2</code></p>
  <label for="finder-scan-log">ผลตรวจหมู่บ้านจากมอดรุ่นนี้</label><br>
  <textarea id="finder-scan-log" rows="4" style="width:min(100%,720px);max-width:100%;font:inherit" spellcheck="false"></textarea><br>
  <button class="btn" type="button" id="finder-scan-load">ใช้ผลตรวจ</button>
  <p id="finder-scan-status" role="status" class="cap"></p>
 </details>
-<p class="cap">ถ้าจะหาในเกมเลย ใช้ <code>/locate structure yggdrasil:rootbank_village</code> ใน Overworld ต้องมีสิทธิ์ใช้คำสั่ง</p>
+<p class="cap">ถ้าจะหาในเกมเลย สำหรับมอด 0.9.4 ใช้ <code>/locate structure #yggdrasil:rootbank</code> ใน Overworld ต้องมีสิทธิ์ใช้คำสั่ง</p>
 <p id="finder-note" class="cap" role="status"></p>
 <section id="local-map" class="vs" hidden>
  <h3 id="local-map-title"></h3>
@@ -750,6 +750,8 @@ const TYPES = ['LOBED', 'WINDING', 'PATCH'];
 const CENTERS = {LOBED: ['MEADOW', 'LAKE', 'TERRACE', 'CENOTE', 'HORSESHOE'], PATCH: ['MEADOW', 'LAKE', 'TERRACE', 'CENOTE', 'HORSESHOE'], WINDING: ['MEADOW', 'LAKE', 'TERRACE', 'GORGE']};
 // Valid structure starts from VillageDataCheck, standard Overworld, region radius 3.
  // The 0.8.2 trade-hall lighting change does not affect the 0.8.1 locations below.
+const rootbankSites094 = {"12345": {"-3,-2":[-32176,7,-21696,"craft"],"-3,-1":[-26144,9,-8800,"port"],"-3,0":[-27808,9,10032,"craft"],"-3,1":[-26992,7,21440,"port"],"-3,2":[-34448,8,35296,"market"],"-3,3":[-26784,9,46064,"craft"],"-2,-1":[-22960,6,-7104,"craft"],"-2,1":[-14128,7,16976,"port"],"-2,2":[-14832,8,27296,"port"],"-1,-3":[-1312,6,-33744,"craft"],"-1,-2":[-8368,7,-14352,"craft"],"-1,-1":[-10880,9,-2864,"market"],"-1,1":[-8128,6,17056,"port"],"-1,2":[-8336,7,28512,"market"],"-1,3":[-2816,7,39008,"port"],"0,-3":[2240,8,-28320,"port"],"0,-2":[2768,6,-16064,"market"],"0,-1":[8960,7,-9552,"craft"],"0,1":[10224,7,20928,"craft"],"0,3":[2256,7,39152,"craft"],"1,-2":[16464,7,-15248,"market"],"1,-1":[15344,6,-9984,"port"],"1,0":[15280,9,4304,"craft"],"1,1":[14080,8,20672,"craft"],"1,3":[21088,8,40624,"market"],"2,-2":[35312,9,-20976,"craft"],"2,0":[32880,6,10240,"market"],"2,1":[34144,9,15840,"market"],"2,2":[33760,8,28880,"port"],"2,3":[27504,9,46624,"market"],"3,-2":[40496,8,-16944,"market"],"3,-1":[47248,8,-4528,"market"],"3,0":[45696,9,9136,"craft"],"3,1":[45776,6,16224,"port"],"3,2":[39968,7,29024,"craft"]}};
+const rootbankStops094 = {"12345": {"-3,-2":"town","-3,0":"town","-3,1":"town","-3,2":"town","-2,-3":"ruin","-2,-1":"town","-2,0":"ruin","-2,1":"town","-2,2":"town","-2,3":"ruin","-1,-1":"town","-1,1":"town","-1,2":"town","0,-3":"town","0,-2":"town","0,2":"ruin","1,-2":"town","1,0":"town","1,1":"town","2,-3":"ruin","2,-1":"ruin","2,0":"town","2,2":"town","3,-3":"ruin","3,-1":"town","3,0":"town","3,1":"town","3,2":"town","3,3":"ruin"}};
 const rootbankSites = {
   "12345": {"-3,-2":[-32176,6,-21664],"-3,0":[-27776,9,10032],"-3,1":[-27056,7,21472],"-3,2":[-34448,8,35296],"-3,3":[-26784,9,46064],"-2,-1":[-22992,6,-7072],"-2,1":[-14128,8,16944],"-2,2":[-14832,8,27296],"-1,-3":[-1312,6,-33744],"-1,-2":[-8368,7,-14352],"-1,-1":[-10880,9,-2864],"-1,1":[-8128,6,17024],"-1,3":[-2848,7,39008],"0,-3":[2208,8,-28352],"0,-2":[2768,6,-16064],"0,3":[2224,8,39088],"1,-2":[16464,7,-15248],"1,-1":[14704,6,-9568],"1,0":[15664,9,3312],"1,1":[14880,9,20480],"2,-2":[35312,9,-20976],"2,0":[32880,6,10240],"2,2":[33760,8,28816],"2,3":[27504,9,46624],"3,-2":[40496,8,-16944],"3,-1":[47248,8,-4528],"3,0":[45696,9,9136],"3,1":[44624,6,16064],"3,2":[39968,7,29024]},
   "42": {"-2,-2":[-20368,9,-15904],"-2,0":[-14528,8,2176],"-1,-2":[-9184,9,-22576],"0,-3":[10656,8,-29088],"0,-2":[8224,6,-14432],"0,3":[2480,8,40640],"1,3":[22352,6,39360],"2,-1":[27792,6,-2240],"2,0":[32560,7,9200],"2,1":[33248,7,14224],"3,-2":[39840,9,-15776],"3,0":[45456,7,8448],"3,2":[39456,7,28176],"3,3":[40192,8,47920]},
@@ -769,6 +771,10 @@ try { const v = localStorage.getItem('finder-rules'); if (v === '0.8.2' || v ===
 const scanKey = seed => finderRules + ':' + seed;
 function parseRootbankScan(log, seed) {
   const lines = log.split(/\r?\n/).map(line => line.trim());
+  const scans = lines.filter(line => line.startsWith('SCAN '));
+  const scan = scans.length === 1 && /^SCAN (-?\d+) (\S+) (\{.*\})$/.exec(scans[0]);
+  if (!scan || scan[1] !== String(seed) || scan[2] !== finderRules)
+    throw new Error('ผลตรวจขาด SCAN หรือ seed และรุ่นโลกไม่ตรงกัน กรุณารันคำสั่งใหม่');
   const rates = lines.filter(line => line.startsWith('RATE '));
   const details = lines.filter(line => line.startsWith('DETAIL '));
   if (rates.length !== 1 || details.length !== 1 ||
@@ -792,7 +798,16 @@ function parseRootbankScan(log, seed) {
       pos.slice(0, 3).some(v => !Number.isSafeInteger(v) || Math.abs(v) > 30000000) ||
       pos[0] % 16 || pos[2] % 16 || pos[1] < -64 || pos[1] > 320;
   })) throw new Error('พิกัดหรือจำนวนหมู่บ้านในผลตรวจไม่ครบ');
-  return {radius, locations:new Map(villages.map(([key, pos]) => [key, pos.slice(0, 3).concat(pos[3] ? [pos[3]] : [])]))};
+  const locations = new Map(villages);
+  const stops = new Map(Object.entries(JSON.parse(scan[3])));
+  for (const [key, kind] of stops) {
+    if (!/^-?[0-3],-?[0-3]$/.test(key) || key.split(',').some(v => String(+v) !== v || Math.abs(+v) > radius) ||
+        kind !== (locations.has(key) ? 'town' : 'ruin') || (finderRules === '0.8.2' && kind === 'ruin'))
+      throw new Error('ตำแหน่งท่าไม่ตรงกับข้อมูลเมือง');
+  }
+  if (finderRules === '0.8.2' && villages.some(([,p]) => p[3] && p[3] !== 'market'))
+    throw new Error('ขนาดเมืองไม่ตรงกับรุ่นโลก');
+  return {radius, locations, stops};
 }
 function basinCell(seed, regionX, regionZ) {
   const pick = Number(yHash(BigInt(seed) ^ 0x52415245n, regionX, regionZ) & 3n);
@@ -810,7 +825,7 @@ function basinCell(seed, regionX, regionZ) {
   // 0.4.0: one basin in four may open a sea waterfall; it only appears when the rim really comes near the sea.
   const seaRoll = yUnit(yHash(seed ^ 0x5345414641n, gx, gz)) < .25;
   const key = [regionX, regionZ].join(',');
-  const sites = finderRules === '0.8.2' ? rootbankSites[String(seed)] : undefined;
+  const sites = finderRules === '0.8.2' ? rootbankSites[String(seed)] : rootbankSites094[String(seed)];
   const imported = importedRootbankScans.get(scanKey(seed));
   const distance = Math.max(Math.abs(regionX), Math.abs(regionZ));
   const inImport = imported && distance <= imported.radius;
@@ -821,7 +836,9 @@ function basinCell(seed, regionX, regionZ) {
   const inPlan = !verified && rolled && plan && distance <= plan.radius;
   const plannedSite = inPlan && plan.locations[key];
   const xyz = p => 'X ' + p[0] + ' Y ' + p[1] + ' Z ' + p[2];
-  const village = site ? (site[3] === 'port' ? 'มีเมืองท่า · ' : site[3] === 'craft' ? 'มีเมืองช่าง · ' : site[3] === 'market' ? 'มีตลาด · ' : 'มีหมู่บ้าน · ') + xyz(site)
+  const stop = inImport ? imported.stops.get(key) : finderRules === '0.9.4' && rootbankStops094[String(seed)]?.[key];
+  const village = site ? (site[3] === 'port' ? 'มีเมืองท่า · ' : site[3] === 'craft' ? 'มีเมืองช่าง · ' : site[3] === 'market' ? 'มีตลาด · ' : 'มีหมู่บ้าน · ') + xyz(site) + (stop === 'town' && finderRules === '0.9.4' ? ' · มีท่าเก่า' : '')
+    : stop === 'ruin' ? 'ท่าร้าง · ไม่มีหมู่บ้าน'
     : verified ? 'ไม่มีหมู่บ้าน · ตรวจแล้ว'
     : !rolled ? 'ไม่มีหมู่บ้าน · ไม่ผ่านการสุ่ม'
     : plannedSite ? 'ผลจากผัง: พบทำเล · ' + xyz(plannedSite)
