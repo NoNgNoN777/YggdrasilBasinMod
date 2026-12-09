@@ -1,1 +1,2 @@
 6a7c325d7a1f34ac68c9031c0ed6e384af8d459fb93eb871fcb4cb2cf7bd382e  yggdrasil-basin-0.8.2.jar
+17e72ee43d4dcfcbcb8707337d26cc42da1734ca490fe0b5ebb8ff6a5cc5fbf3  yggdrasil-basin-0.9.4.jar
