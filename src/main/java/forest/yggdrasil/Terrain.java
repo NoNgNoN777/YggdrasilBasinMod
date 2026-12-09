@@ -149,7 +149,8 @@ final class Terrain {
                     || port < 0;   // a walkway that waded the creek crosses the deeper port on a boardwalk
                 if (layout.center == BasinLayout.Center.GORGE && dry - y > 3) {
                     c.deck = (int) Math.round(dry);   // plank bridge across the gorge at meadow height
-                } else if (kind == Kind.WATER && still) {
+                } else if (kind == Kind.WATER && (still || layout.rules.riverNetwork())) {
+                    // Keep the deck continuous where a lake or harbour joins a shallow creek (0.9.4).
                     c.deck = layout.waterY + 1 + boatRise(layout, e);   // boardwalk above the lake, water keeps flowing underneath
                 } else if (kind == Kind.WATER && !c.pool) {
                     // Creeks are one block deep and waded; no stones, so nothing ever cuts the water off.
