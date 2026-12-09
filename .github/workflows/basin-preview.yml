@@ -37,9 +37,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/basin-classes"
           javac --release 21 -encoding UTF-8 -d "$RUNNER_TEMP/basin-classes" \
             src/main/java/forest/yggdrasil/{Noise,Basin,BasinLayout,TreeShape,Terrain,RootLightPaths,VillageSite,OldLandingPlan}.java \
-            tools/preview/forest/yggdrasil/Preview.java tools/expeditions/BoardwalkCheck.java
-      - name: Check lake and creek boardwalk continuity
-        run: java -cp "$RUNNER_TEMP/basin-classes" forest.yggdrasil.BoardwalkCheck
+            tools/preview/forest/yggdrasil/Preview.java tools/expeditions/BoatPassageCheck.java
+      - name: Check that walkways leave creeks open to boats (both rule sets)
+        if: matrix.rules == '0.9.4'
+        run: java -cp "$RUNNER_TEMP/basin-classes" forest.yggdrasil.BoatPassageCheck
       - name: Check terrain and village planning across three seeds
         shell: bash
         run: |
