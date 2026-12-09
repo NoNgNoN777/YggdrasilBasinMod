@@ -318,11 +318,13 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
 <form id="finder-form" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px">
  <label style="display:grid;gap:4px;font-size:15px">Seed<input id="finder-seed" value="12345" style="font:16px inherit;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:16em"></label>
  <label style="display:grid;gap:4px;font-size:15px">รัศมีค้นหา<select id="finder-range" style="font:16px inherit;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><option value="1">9 แอ่ง (รอบละ 12,288)</option><option value="2" selected>25 แอ่ง</option><option value="3">49 แอ่ง</option></select></label>
+ <label style="display:grid;gap:4px;font-size:15px">โลกสร้างด้วยมอดรุ่น<select id="finder-rules" style="font:16px inherit;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><option value="0.9.4">0.9.4 ขึ้นไป (มีเมืองใหญ่ แม่น้ำสาขา)</option><option value="0.8.2">ก่อน 0.9.4 (ผังหมู่บ้านเดิม)</option></select></label>
  <button class="btn" type="submit" style="margin:0">คำนวณ</button></form>
 <p class="cap">หมู่บ้าน Rootbank สำหรับ Overworld ปกติของมอด 0.8.2 ที่เปิด Generate Structures · พิกัดคือจุดยืนบนลานหมู่บ้าน · <strong>ผลจากผัง</strong> ใช้ตัวคำนวณผังมอดกับตัวอ่านไบโอมของหน้าเว็บ ยังไม่ได้ตรวจว่าต่อโครงสร้างสำเร็จ · <strong>ยังไม่ยืนยัน</strong> หมายถึงไม่มีผลตรวจทำเล</p>
 <details style="margin:12px 0">
  <summary>ตรวจ seed เพิ่มให้ขึ้นว่ามีหรือไม่มีหมู่บ้าน</summary>
  <p>รันจากโฟลเดอร์มอดบน Windows ด้วย PowerShell 7 และชุดติดตั้ง NeoForge ที่ใช้บิลด์ แล้วนำผลตรวจที่มี <code>RATE</code>, <code>DETAIL</code> และ <code>CHECK OK</code> มาวางด้านล่าง ไม่ต้องเปิดเกม</p>
+ <p>รุ่น 0.9.4 ขึ้นไปยังไม่มีตารางทำเลที่ตรวจไว้ล่วงหน้า ต้องรันคำสั่งด้านล่างแล้ววางผล ท่าร้างและท่าของเมืองก็มาจากคำสั่งนี้เท่านั้น</p>
  <p><code id="finder-scan-command">&amp; ./tools/village/check-offline.ps1 -Seeds @(12345L) -Radius 2</code></p>
  <label for="finder-scan-log">ผลตรวจหมู่บ้านจากมอดรุ่นนี้</label><br>
  <textarea id="finder-scan-log" rows="4" style="width:min(100%,720px);max-width:100%;font:inherit" spellcheck="false"></textarea><br>
@@ -762,6 +764,9 @@ const rootbankPlanned = {
 };
 // A checked rate scan covers a complete square of region cells; outside it stays unknown.
 const importedRootbankScans = new Map();
+let finderRules = '0.9.4';
+try { const v = localStorage.getItem('finder-rules'); if (v === '0.8.2' || v === '0.9.4') finderRules = v; } catch (e) {}
+const scanKey = seed => finderRules + ':' + seed;
 function parseRootbankScan(log, seed) {
   const lines = log.split(/\r?\n/).map(line => line.trim());
   const rates = lines.filter(line => line.startsWith('RATE '));
@@ -783,11 +788,11 @@ function parseRootbankScan(log, seed) {
     const match = /^(-?[0-3]),(-?[0-3])$/.exec(key);
     return !match || Number(match[1]) + ',' + Number(match[2]) !== key ||
       Math.max(Math.abs(Number(match[1])), Math.abs(Number(match[2]))) > radius ||
-      !Array.isArray(pos) || pos.length !== 3 ||
-      pos.some(v => !Number.isSafeInteger(v) || Math.abs(v) > 30000000) ||
+      !Array.isArray(pos) || (pos.length !== 3 && !(pos.length === 4 && ['market','craft','port'].includes(pos[3]))) ||
+      pos.slice(0, 3).some(v => !Number.isSafeInteger(v) || Math.abs(v) > 30000000) ||
       pos[0] % 16 || pos[2] % 16 || pos[1] < -64 || pos[1] > 320;
   })) throw new Error('พิกัดหรือจำนวนหมู่บ้านในผลตรวจไม่ครบ');
-  return {radius, locations:new Map(villages)};
+  return {radius, locations:new Map(villages.map(([key, pos]) => [key, pos.slice(0, 3).concat(pos[3] ? [pos[3]] : [])]))};
 }
 function basinCell(seed, regionX, regionZ) {
   const pick = Number(yHash(BigInt(seed) ^ 0x52415245n, regionX, regionZ) & 3n);
@@ -805,18 +810,18 @@ function basinCell(seed, regionX, regionZ) {
   // 0.4.0: one basin in four may open a sea waterfall; it only appears when the rim really comes near the sea.
   const seaRoll = yUnit(yHash(seed ^ 0x5345414641n, gx, gz)) < .25;
   const key = [regionX, regionZ].join(',');
-  const sites = rootbankSites[String(seed)];
-  const imported = importedRootbankScans.get(String(seed));
+  const sites = finderRules === '0.8.2' ? rootbankSites[String(seed)] : undefined;
+  const imported = importedRootbankScans.get(scanKey(seed));
   const distance = Math.max(Math.abs(regionX), Math.abs(regionZ));
   const inImport = imported && distance <= imported.radius;
   const verified = inImport || (sites && distance <= 3);
   const site = inImport ? imported.locations.get(key) : verified && sites[key];
-  const rolled = yUnit(yHash(seed ^ 0x56494C4Cn, gx, gz)) < .65;
-  const plan = rootbankPlanned[String(seed)];
+  const rolled = yUnit(yHash(seed ^ 0x56494C4Cn, gx, gz)) < (finderRules === '0.9.4' ? .90 : .65);
+  const plan = finderRules === '0.8.2' ? rootbankPlanned[String(seed)] : undefined;
   const inPlan = !verified && rolled && plan && distance <= plan.radius;
   const plannedSite = inPlan && plan.locations[key];
   const xyz = p => 'X ' + p[0] + ' Y ' + p[1] + ' Z ' + p[2];
-  const village = site ? 'มีหมู่บ้าน · ' + xyz(site)
+  const village = site ? (site[3] === 'port' ? 'มีเมืองท่า · ' : site[3] === 'craft' ? 'มีเมืองช่าง · ' : site[3] === 'market' ? 'มีตลาด · ' : 'มีหมู่บ้าน · ') + xyz(site)
     : verified ? 'ไม่มีหมู่บ้าน · ตรวจแล้ว'
     : !rolled ? 'ไม่มีหมู่บ้าน · ไม่ผ่านการสุ่ม'
     : plannedSite ? 'ผลจากผัง: พบทำเล · ' + xyz(plannedSite)
@@ -832,7 +837,7 @@ let found=[];
 function find(){const raw=document.getElementById('finder-seed').value,seed=toSeed(raw),r=+document.getElementById('finder-range').value,out=[];
  window.basinSeedMap.reset();
  if(!raw.trim()){found=[];document.getElementById('finder-note').textContent='กรอก seed ของโลกก่อนค้นหา';document.getElementById('finder-scan-command').textContent='กรอก seed ก่อน';document.getElementById('finder-rows').replaceChildren();return}
- document.getElementById('finder-scan-command').textContent='& ./tools/village/check-offline.ps1 -Seeds @('+seed+'L) -Radius '+r;
+ document.getElementById('finder-scan-command').textContent='& ./tools/village/check-offline.ps1 -Seeds @('+seed+'L) -Radius '+r+(finderRules==='0.9.4'?' -Rules 0.9.4':'');
  for(let gx=-r;gx<=r;gx++)for(let gz=-r;gz<=r;gz++)out.push(basinCell(seed,gx,gz));
  out.forEach(b=>b.d=Math.hypot(b.x,b.z));out.sort((a,b)=>a.d-b.d);
  found=out.map(b=>({...b,seed:String(seed),label:[TN[b.type],CN[b.center],SN[b.style],b.grove,b.crown,b.sea,b.village].filter(Boolean).join(' · ')}));
@@ -843,6 +848,8 @@ function find(){const raw=document.getElementById('finder-seed').value,seed=toSe
   return `<tr style="border-bottom:1px solid var(--line)"><td data-l="ระยะจาก 0, 0" style="padding:8px;white-space:nowrap">${Math.round(b.d).toLocaleString()} บล็อก</td><td data-l="ศูนย์กลาง" style="white-space:nowrap">${b.x}, ${b.z}</td><td data-l="ทรงขอบ">${TN[b.type]}</td><td data-l="ใจกลาง">${CN[b.center]}</td><td data-l="ผา">${SN[b.style]}</td><td data-l="ทุ่งและทรงต้นไม้">${b.grove} · ${b.crown}${b.sea?`<br><small>${b.sea}</small>`:''}</td><td data-l="หมู่บ้าน Rootbank">${b.village}${b.villageUnknown ? `<details><summary>เช็กแอ่งนี้ในเกม</summary><code>/execute positioned ${b.x} 64 ${b.z} run yggdrasil locate</code><br><small>ถ้าขึ้น “Rootbank village” จะมีพิกัดลานให้ · ยืนยันโครงสร้างด้วย /locate structure</small></details>` : ''}</td><td data-l="ไบโอม"><button type="button" class="btn" data-map="${i}">ดูแผนที่</button> <a href="${url}" target="_blank" rel="noopener">เปิด Chunkbase</a></td></tr>`}).join('');
  window.basinSeedMap.open(found[0], false);}
 document.getElementById('finder-rows').addEventListener('click',event=>{const button=event.target.closest('button[data-map]');if(button)window.basinSeedMap.open(found[Number(button.dataset.map)])});
+const rulesBox=document.getElementById('finder-rules');rulesBox.value=finderRules;
+rulesBox.addEventListener('change',()=>{finderRules=rulesBox.value;try{localStorage.setItem('finder-rules',finderRules)}catch(e){}document.getElementById('finder-scan-status').textContent='';find()});
 document.getElementById('finder-form').addEventListener('submit',e=>{
  e.preventDefault();document.getElementById('finder-scan-status').textContent='';find();
 });
@@ -853,9 +860,9 @@ document.getElementById('finder-scan-load').addEventListener('click',()=>{
    if(!raw.trim())throw new Error('กรอก seed ของโลกก่อน');
    const seed=toSeed(raw);
    const scan=parseRootbankScan(document.getElementById('finder-scan-log').value,seed);
-   const old=importedRootbankScans.get(String(seed));
-   if(!old || scan.radius>=old.radius)importedRootbankScans.set(String(seed),scan);
-   const used=importedRootbankScans.get(String(seed));
+   const old=importedRootbankScans.get(scanKey(seed));
+   if(!old || scan.radius>=old.radius)importedRootbankScans.set(scanKey(seed),scan);
+   const used=importedRootbankScans.get(scanKey(seed));
    const range=document.getElementById('finder-range');
    if(+range.value<used.radius)range.value=String(used.radius);
    find();
