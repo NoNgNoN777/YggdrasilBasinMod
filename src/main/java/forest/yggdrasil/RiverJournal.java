@@ -38,17 +38,22 @@ final class RiverJournal {
     }
 
     // Avoid directions to a warehouse that the portal-room exclusion could suppress, without loading distant chunks.
-    private static boolean clearOfStrongholds(ServerLevel level,OldLandingPlan.Landing landing) {
+    static boolean clearOfStrongholds(ServerLevel level,OldLandingPlan.Landing landing) {
         var state=level.getChunkSource().getGeneratorState();
         var stronghold=level.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolderOrThrow(BuiltinStructures.STRONGHOLD);
         for(var placement:state.getPlacementsForStructure(stronghold)) {
             if(!(placement instanceof ConcentricRingsStructurePlacement rings)) return false;
             var starts=state.getRingPositionsFor(rings);
             if(starts==null) return false;
-            for(var start:starts) {
-                if(Math.abs(start.x-(landing.x()>>4))<=12 && Math.abs(start.z-(landing.z()>>4))<=12) return false;
-            }
+            if(!clearOfStarts(starts,landing)) return false;
         }
+        return true;
+    }
+
+    // All chunks of the warehouse and the upstream book must make the same decision.
+    static boolean clearOfStarts(List<ChunkPos> starts,OldLandingPlan.Landing landing) {
+        for(var start:starts)
+            if(Math.abs(start.x-(landing.x()>>4))<=12 && Math.abs(start.z-(landing.z()>>4))<=12) return false;
         return true;
     }
 

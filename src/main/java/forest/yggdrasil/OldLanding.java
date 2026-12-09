@@ -21,6 +21,8 @@ final class OldLanding {
 
     static void draw(WorldGenLevel level, ChunkPos chunk, List<BoundingBox> rooms, OldLandingPlan.Landing site) {
         if (site == null) return;
+        if (Math.abs(chunk.getMinBlockX()+8-site.x())>18 || Math.abs(chunk.getMinBlockZ()+8-site.z())>18) return;
+        if (!RiverJournal.clearOfStrongholds(level.getLevel(),site)) return;
         blocks(chunk, rooms, site, (pos, block) -> {
             if (block == Blocks.CHEST && level.getBlockState(pos).is(Blocks.CHEST)) return;
             level.setBlock(pos, block.defaultBlockState(), 2);

@@ -27,6 +27,13 @@ final class ExpeditionWorldOrigin extends SavedData {
     static boolean journalEligible(ServerLevel level) { return journalLevel == level; }
     static boolean eligible(ServerLevel level) { return eligibleLevel == level; }
 
+    static void unloaded(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            if (eligibleLevel == level) eligibleLevel = null;
+            if (journalLevel == level) journalLevel = null;
+        }
+    }
+
     static void initialSpawn(LevelEvent.CreateSpawnPosition event) {
         if (event.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD) {
             var origin = new ExpeditionWorldOrigin("0.9.3");

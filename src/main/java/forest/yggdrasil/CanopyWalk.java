@@ -62,9 +62,21 @@ final class CanopyWalk {
         candidates.sort(Comparator.comparingDouble(Lookout::obstruction).thenComparingInt(Lookout::height));
         for(var candidate:candidates) {
             for (int radius : new int[]{64,72,80,88,96}) for (boolean clockwise : new boolean[]{true,false}) {
-                if (tryRoute(layout,tree,candidate.fork,candidate.height,radius,clockwise)) return;
+                if (!tryRoute(layout,tree,candidate.fork,candidate.height,radius,clockwise)) continue;
+                if (town==null || !overlaps(town.landing(layout))) return;
+                chunks.clear();
+                entryFloor=null;
+                lookoutFloor=null;
             }
         }
+    }
+
+    boolean overlaps(OldLandingPlan.Result river) {
+        for(var writes:chunks.values()) for(var write:writes) {
+            BlockPos p=write.getKey();
+            if(river.reserved(p.getX(),p.getY(),p.getZ())) return true;
+        }
+        return false;
     }
 
     // Estimate the amount of tree between the lookout and the dock or nearest visible fall.

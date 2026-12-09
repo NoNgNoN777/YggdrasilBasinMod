@@ -17,6 +17,23 @@ final class LandingSurvey {
         long start = System.nanoTime();
         var result = site.landing(layout);
         long micros = (System.nanoTime()-start)/1000;
+        var walk=new CanopyWalk(layout,layout.tree());
+        if(walk.overlaps(result)) throw new AssertionError("Walk obstructs river expedition");
+        if(result.landing()!=null) {
+            var d=result.landing();
+            if(result.water().size()<36 || !result.reserved(d.x(),d.y(),d.z()))
+                throw new AssertionError("Missing river or warehouse reservation");
+            var near=new ChunkPos((d.x()>>4)-12,(d.z()>>4)+12);
+            if(RiverJournal.clearOfStarts(List.of(near),d) || !RiverJournal.clearOfStarts(List.of(),d))
+                throw new AssertionError("Inconsistent stronghold exclusion");
+            System.out.println("COMBINED landing="+d+" walk="+!walk.chunks.isEmpty());
+            // Force a support through the boat's headroom in this disposable survey plan.
+            var cell=result.water().iterator().next();
+            var obstruction=new BlockPos(cell.x(),layout.waterY+2,cell.z());
+            walk.chunks.computeIfAbsent(new ChunkPos(obstruction).toLong(),key -> new ArrayList<>())
+                .add(Map.entry(obstruction,Blocks.DARK_OAK_LOG.defaultBlockState()));
+            if(!walk.overlaps(result)) throw new AssertionError("Boat obstruction missed");
+        }
         for (var root : layout.tree().roots) {
             double gap = creek.distance(root.archX(), root.archZ(), null);
             if (closest == null || gap < nearest) {
@@ -63,6 +80,32 @@ final class LandingSurvey {
     }
 
     private static void checkBook(OldLandingPlan.Result result,net.minecraft.core.RegistryAccess access) {
+        for(var turn:OldLandingPlan.Turn.values()) {
+            var route=new ArrayList<OldLandingPlan.Cell>();
+            for(int i=-18;i<=24;i++) {
+                int x=i,z=0;
+                if(i>0) switch(turn) {
+                    case LEFT -> { x=0; z=-i; }
+                    case RIGHT -> { x=0; z=i; }
+                    case BACK -> { x=-Math.max(0,i-4); z=Math.min(4,i); }
+                    default -> {}
+                }
+                route.add(new OldLandingPlan.Cell(x,z));
+            }
+            var choice=OldLandingPlan.decision(route,i -> i==18);
+            if(choice.turn()!=turn || turn!=OldLandingPlan.Turn.LANDMARK && choice.flagAt()!=12
+                || OldLandingPlan.decision(route,i -> false).turn()!=OldLandingPlan.Turn.LANDMARK)
+                throw new AssertionError("Junction selection "+turn);
+            if(result.landing()!=null) {
+                var flag=new OldLandingPlan.Sign(result.lectern(),false,choice.turn());
+                var sample=new OldLandingPlan.Result("landing",result.landing(),result.lectern(),List.of(flag),result.water());
+                var guide=RiverJournal.book(sample,true);
+                var content=guide.get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
+                String page=net.minecraft.network.chat.Component.Serializer.toJson(content.pages().getFirst().raw(),access);
+                if(!page.contains("journal.yggdrasil."+turn.name().toLowerCase(Locale.ROOT)))
+                    throw new AssertionError("Wrong journal instruction "+turn);
+            }
+        }
         if(OldLandingPlan.bearing(0,-10,10,0)!=OldLandingPlan.Turn.RIGHT ||
             OldLandingPlan.bearing(0,10,10,0)!=OldLandingPlan.Turn.LEFT ||
             OldLandingPlan.bearing(10,0,-10,0)!=OldLandingPlan.Turn.BACK ||

@@ -14,7 +14,20 @@ final class OldLandingPlan {
     record Bank(int x, int y, int z) {}
     enum Turn { LANDMARK, LEFT, RIGHT, BACK }
     record Sign(Bank bank, boolean light, Turn turn) {}
-    record Result(String reason, Landing landing, Bank lectern, List<Sign> signs) {}
+    record Result(String reason, Landing landing, Bank lectern, List<Sign> signs, Set<Cell> water) {
+        boolean reserved(int x,int y,int z) {
+            if(landing!=null) {
+                if(y>=landing.y-7 && y<=landing.y+4 && landing.contains(x,z)) return true;
+                if(y>=landing.y-2 && y<=landing.y+1 && water.contains(new Cell(x,z))) return true;
+            }
+            if(lectern!=null && x==lectern.x && z==lectern.z && y>=lectern.y-1 && y<=lectern.y+1) return true;
+            for(var sign:signs) {
+                Bank b=sign.bank;
+                if(z==b.z && (x==b.x || !sign.light && x==b.x+1) && y>=b.y-1 && y<=b.y+2) return true;
+            }
+            return false;
+        }
+    }
     static Result survey(BasinLayout layout,VillageSite site){
         var channel=new Channel(layout,site);
         var goals=new HashSet<Cell>();
@@ -26,10 +39,10 @@ final class OldLandingPlan {
             channel.addLandings(root,goals);
         }
         Bank lectern = channel.lecternBank();
-        if(!near) return new Result("creek_outside_arch",null,lectern,List.of());
-        if(goals.isEmpty()) return new Result("no_clear_turn",null,lectern,List.of());
+        if(!near) return new Result("creek_outside_arch",null,lectern,List.of(),Set.of());
+        if(goals.isEmpty()) return new Result("no_clear_turn",null,lectern,List.of(),Set.of());
         Landing landing=channel.connect(goals);
-        return new Result(landing!=null?"landing":channel.reached?"no_warehouse_space":"channel_disconnected",landing,lectern,channel.signs);
+        return new Result(landing!=null?"landing":channel.reached?"no_warehouse_space":"channel_disconnected",landing,lectern,channel.signs,Set.copyOf(channel.water));
     }
     static Turn bearing(int dx,int dz,int nextX,int nextZ) {
         int dot=dx*nextX+dz*nextZ, cross=dx*nextZ-dz*nextX;
@@ -38,13 +51,28 @@ final class OldLandingPlan {
         return cross>0 ? Turn.RIGHT : Turn.LEFT;
     }
 
-    private record Cell(int x, int z) {}
+    record Cell(int x, int z) {}
+    record Decision(int flagAt, Turn turn) {}
+
+    static Decision decision(List<Cell> route, java.util.function.IntPredicate hasExit) {
+        for(int i=12;i<route.size()-16;i+=3) {
+            Cell p=route.get(i),before=route.get(i-10),after=route.get(i+10);
+            Turn candidate=bearing(p.x-before.x,p.z-before.z,after.x-p.x,after.z-p.z);
+            if(candidate!=Turn.LANDMARK && hasExit.test(i)) return new Decision(i-6,candidate);
+        }
+        return new Decision(route.size()/3,Turn.LANDMARK);
+    }
 
     /** Survey on the existing creek, admitting a 16-block bank margin at harbours and lakes. */
     private static final class Channel {
         final BasinLayout layout;
         final VillageSite site;
         final Map<Cell,Integer> depth = new HashMap<>();
+        final Set<Cell> water = new HashSet<>();
+
+        void reserve(int x,int z,int width) {
+            for(int i=0;i<width;i++) for(int j=0;j<width;j++) water.add(new Cell(x+i,z+j));
+        }
         final Terrain.Column column = new Terrain.Column();
 
         Channel(BasinLayout layout, VillageSite site) {
@@ -123,18 +151,10 @@ final class OldLandingPlan {
 
         List<Sign> signs(List<Cell> route, Landing landing) {
             if(route.size()<24) return List.of();
-            int flagAt=route.size()/3;
-            Turn turn=Turn.LANDMARK;
-            // Only describe a turn where a second creek provides a navigable exit away from this route.
-            for(int i=12;i<route.size()-16;i+=3) {
-                Cell p=route.get(i),before=route.get(i-10),after=route.get(i+10);
-                Turn candidate=bearing(p.x-before.x,p.z-before.z,after.x-p.x,after.z-p.z);
-                if(candidate!=Turn.LANDMARK && alternative(route,i)) {
-                    flagAt=i-6; turn=candidate; break;
-                }
-            }
+            Decision choice=decision(route,i -> alternative(route,i));
+            int flagAt=choice.flagAt;
             List<Sign> result=new ArrayList<>();
-            Sign flag=bankSign(route,flagAt,landing,false,turn);
+            Sign flag=bankSign(route,flagAt,landing,false,choice.turn);
             if(flag==null) {
                 // No bank beside this decision. Use an earlier landmark without issuing a turn there.
                 for(int i=flagAt-4;i>=12 && flag==null;i-=4) {
@@ -242,6 +262,9 @@ final class OldLandingPlan {
                             List<Cell> route = new ArrayList<>();
                             for (Cell q=p; q!=null; q=parent.get(q)) route.add(q);
                             Collections.reverse(route);
+                            reserve(x0,z0,6);
+                            reserve(p.x-2,p.z-2,6);
+                            for(Cell cell:route) reserve(cell.x,cell.z,2);
                             signs = signs(route,landing);
                             return landing;
                         }
