@@ -56,6 +56,7 @@ final class ExpeditionWorldOrigin extends SavedData {
 
     static boolean landings(ServerLevel level) { return at(level, LANDINGS); }
     static boolean journals(ServerLevel level) { return at(level, JOURNALS); }
+    static boolean rooted(ServerLevel level) { return at(level, code(0,9,6)); }
     static boolean spiral(ServerLevel level) { return at(level, code(0,9,5)); }
     static boolean canopy(ServerLevel level) { return at(level, CANOPY); }
 

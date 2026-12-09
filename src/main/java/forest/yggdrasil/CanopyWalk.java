@@ -16,6 +16,7 @@ final class CanopyWalk {
     }
     private record Tile(int y, Direction ascent) {}
     private record Lookout(Column fork, int height, double obstruction) {}
+    private final boolean rooted;
     BlockPos entryFloor, lookoutFloor;
     static boolean nearTree(BasinLayout layout, net.minecraft.world.level.ChunkPos chunk) {
         return chunk.getMaxBlockX() >= layout.treeX-110 && chunk.getMinBlockX() <= layout.treeX+110
@@ -38,7 +39,7 @@ final class CanopyWalk {
         CanopyWalk plan;
         synchronized (tree) {
             plan = CACHE.get(tree);
-            if (plan == null) { plan = new CanopyWalk(layout,tree,ExpeditionWorldOrigin.spiral(level)); CACHE.put(tree,plan); }
+            if (plan == null) { plan = new CanopyWalk(layout,tree,ExpeditionWorldOrigin.spiral(level),ExpeditionWorldOrigin.rooted(level)); CACHE.put(tree,plan); }
         }
         var blocks = plan.chunks.get(chunk.getPos().toLong());
         if (blocks == null) return;
@@ -49,10 +50,11 @@ final class CanopyWalk {
     }
 
     CanopyWalk(BasinLayout layout, TreeShape tree) {
-        this(layout,tree,true);
+        this(layout,tree,true,true);
     }
 
-    private CanopyWalk(BasinLayout layout, TreeShape tree, boolean modern) {
+    private CanopyWalk(BasinLayout layout, TreeShape tree, boolean modern, boolean rooted) {
+        this.rooted=rooted;
         if(modern) { spiral(layout,tree); return; }
         List<Lookout> candidates=new ArrayList<>();
         var town=layout.village();
@@ -86,7 +88,7 @@ final class CanopyWalk {
     }
 
         // Sweep a two-by-two footprint. Only the two leading cells are new.
-    private record Step(Column origin, Direction dir, boolean rise, double score) {}
+    private record Step(Column origin, Direction dir, boolean rise, double score, int distance) {}
     private static Column leading(Column origin, Direction d, int lane) {
         return new Column(origin.x+(d.getStepX()==0?lane:Math.max(0,d.getStepX())),
                           origin.z+(d.getStepZ()==0?lane:Math.max(0,d.getStepZ())));
@@ -127,7 +129,8 @@ final class CanopyWalk {
                 if(!ok) continue;
                 attempts++;
                 for(int sign:new int[]{1,-1}) {
-                    if(!climb(l,tree,p,ground.y,sign)) continue;
+                    if(!climb(l,tree,p,ground.y,sign,true)
+                        && (!rooted || !climb(l,tree,p,ground.y,sign,false))) continue;
                     if(river==null || !overlaps(river)) return;
                     chunks.clear();
                     entryFloor=lookoutFloor=null;
@@ -137,7 +140,7 @@ final class CanopyWalk {
         }
     }
 
-    private boolean climb(BasinLayout l, TreeShape tree, Column start,int base,int sign) {
+    private boolean climb(BasinLayout l, TreeShape tree, Column start,int base,int sign,boolean preferRoot) {
         Map<Column,Tile> path=new LinkedHashMap<>();
         Column p=start;
         for(int u=0;u<2;u++) for(int v=0;v<2;v++)
@@ -145,7 +148,7 @@ final class CanopyWalk {
         int y=base;
         Direction last=null;
         boolean stair=false;
-        int run=0, flats=2;
+        int run=0, flats=2, open=0;
         for(int i=0;i<420;i++) {
             double dx=p.x+1-l.treeX,dz=p.z+1-l.treeZ,r=Math.hypot(dx,dz);
             Step best=null;
@@ -164,10 +167,20 @@ final class CanopyWalk {
                 while(gap<=12 && !wood(tree,inward(l,c,gap),h) && !wood(tree,inward(l,b,gap),h)) gap++;
                 double nr=Math.hypot(q.x+1-l.treeX,q.z+1-l.treeZ);
                 if(nr>79 || (h>tree.baseY+78 && gap>8)) continue;
+                // Follow the shoulder of a root until the trunk comes within reach.
+                int distance=gap;
+                if(rooted && h<=tree.baseY+78) {
+                    for(int depth=1;depth<distance && depth<=8;depth++)
+                        if(wood(tree,c,h-depth)||wood(tree,b,h-depth)) distance=depth;
+                    if(distance>8 && open>=9) continue;
+                }
                 double score=along*2.2+(d==last?.25:0)-.85*Math.abs(gap-2)-(h>tree.baseY+47?1.6:.65)*(nr-r);
-                if(best==null || score>best.score) best=new Step(q,d,rise,score);
+                if(rooted && preferRoot && h<=tree.baseY+78)
+                    score+=.85*Math.abs(gap-2)-1.1*Math.abs(distance-2)-.8*(nr-r);
+                if(best==null || score>best.score) best=new Step(q,d,rise,score,distance);
             }
             if(best==null) return false;
+            open=best.distance>8?open+1:0;
             p=best.origin;
             last=best.dir;
             stair=best.rise;
@@ -177,14 +190,15 @@ final class CanopyWalk {
             for(int lane=0;lane<2;lane++)
                 path.put(leading(p,last,lane),new Tile(y,stair?last:null));
             if(flats>=2 && y>=tree.baseY+100) {
-                Column center=inward(l,p,-1);
+                Column center=inward(l,p,rooted?-2:-1);
+                int low=rooted?-2:-1, high=rooted?3:2;
                 boolean fits=true;
-                for(int u=-1;u<=2;u++) for(int v=-1;v<=2;v++) {
+                for(int u=low;u<=high;u++) for(int v=low;v<=high;v++) {
                     Column c=new Column(center.x+u,center.z+v);
                     if((path.containsKey(c) && path.get(c).ascent!=null) || !free(path,c,new Tile(y,null)) || !clear(tree,c,y)) fits=false;
                 }
                 if(!fits || !wood(tree,inward(l,p,7),y)) continue;
-                for(int u=-1;u<=2;u++) for(int v=-1;v<=2;v++)
+                for(int u=low;u<=high;u++) for(int v=low;v<=high;v++)
                     path.put(new Column(center.x+u,center.z+v),new Tile(y,null));
                 entryFloor=new BlockPos(start.x,base,start.z);
                 lookoutFloor=new BlockPos(p.x,y,p.z);
@@ -216,12 +230,20 @@ final class CanopyWalk {
             if(!wood(tree,c,y)) put(c,y,Blocks.DARK_OAK_PLANKS.defaultBlockState());
             if(!wood(tree,c,y+1)) {
                 put(c,y+1,Blocks.STRIPPED_DARK_OAK_LOG.defaultBlockState());
-                if(lights++%32==0 && !wood(tree,c,y+2)) put(c,y+2,Blocks.LANTERN.defaultBlockState());
+                if(rooted && lights%27==9 && !wood(tree,c,y) && !wood(tree,c,y-1) && y>tree.baseY+15)
+                    put(c,y-1,Blocks.HANGING_ROOTS.defaultBlockState());
+                if(lights++%(rooted?16:32)==0 && !wood(tree,c,y+2)) put(c,y+2,Blocks.LANTERN.defaultBlockState());
             }
         }
     }
 
     private void support(BasinLayout l,TreeShape tree,Column from,int y,Map<Column,Tile> path) {
+        if(rooted && y<tree.baseY+65) {
+            for(int depth=0;depth<=7;depth++) if(wood(tree,from,y-depth)) {
+                for(int i=0;i<depth;i++) put(from,y-i,Blocks.DARK_OAK_LOG.defaultBlockState());
+                return;
+            }
+        }
         List<Column> beam=new ArrayList<>();
         Column c=from;
         for(int i=0;i<=9;i++) {
