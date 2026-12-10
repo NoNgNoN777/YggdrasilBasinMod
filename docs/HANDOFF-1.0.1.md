@@ -13,7 +13,12 @@
   - `6da424c` — **งาน C:** แยก `src/main/java` ให้ปลอด import ของ NeoForge/Fabric (`:verifyLoaderSeparation` ผ่าน) ย้าย NeoForge adapter ไป `src/neoforge/java` และตรวจ baseline/Canopy/Village ผ่าน 100%
   - `ea9dd82` — **งาน D:** เพิ่ม **Fabric 1.21.1** (`ports/fabric-1.21.1/`, Loom `1.19.7`, Loader `0.20.1`, Fabric API `0.116.19+1.21.1`, Mojang mappings, แชร์ `src/main/java` + `src/main/resources`) พร้อม `YggdrasilFabric`, `YggdrasilFabricClient` แยกฝั่ง client, `FabricInitialSpawnMixin` (ไม่ประทับ origin ตอน LOAD), บิลด์ + remap Intermediary + `verifyModJar` ผ่าน
   - `c317843` — **งาน E:** เพิ่ม `tools/audit/PerfAndSaveAudit.java` (`:checkPerfAndSaveAudit`), แก้ `BasinLayout.useVillages` ให้ล้าง cache เมื่อสลับค่า, เพิ่ม `BasinLayout.clearWorldContext()` และ `CanopyWalk.clearCache()` ตอน unload โลก (ตรวจ `layout_gc=true, tree_gc=true`, Origin/Map/Lectern NBT round-trip ผ่าน, วัด cold/warm p50/p95/max ครบ)
-  - `7108542` — **งาน F:** เพิ่ม **Fabric 26.4** (`ports/fabric-26.4/`, Gradle `9.8.2`, `net.fabricmc.fabric-loom` `1.19.7`, Java `25`, MC `26.4`, Fabric API `0.169.3+26.4`, แชร์ pure planner 8 ไฟล์จาก `src/main/java` ผ่าน `syncPurePlanner`) พอร์ต API 1.21.2–26.4 ครบทุกจุด (`buildTerrain`, `getFirstFreeHeight`, `Structure.generate`, `SavedDataType`/`Codec`, `MapItemSavedData.CODEC`, `Identifier`, `BlockColorRegistry` + item model tint, `FabricVillagerTradeMixin`) บิลด์ + `verifyModJar` ผ่าน และเขียนรายงานตารางสถานะ + ประเมิน NeoForge 26.4 (`26.4.0.4-beta`) / Forge ใน `docs/ports/PORT-STATUS-MATRIX.md`
+  - `7108542` — **งาน F:** เพิ่ม **Fabric 26.4** (`ports/fabric-26.4/`, Gradle `9.8.2`, `net.fabricmc.fabric-loom` `1.19.7`, Java `25`, MC `26.4`, Fabric API `0.169.3+26.4`, แชร์ pure planner 8 ไฟล์จาก `src/main/java` ผ่าน `syncPurePlanner`) พอร์ต API 1.21.2–26.4 ครบทุกจุด และเขียนตารางสถานะ + ประเมิน NeoForge 26.4 (`26.4.0.4-beta`) / Forge ใน `docs/ports/PORT-STATUS-MATRIX.md`
+  - `3add8f0` — **แก้ตามรีวิว A–F (`Yggdrasil-1.0-AF-RESULT-7108542.md`):**
+    - **P1 (Fabric 26.4 data-pack):** เพิ่มไฟล์ override รูปแบบ MC 26.4 ใต้ `ports/fabric-26.4/src/main/resources/data/yggdrasil/` ได้แก่ `worldgen/biome/basin.json` (`carvers: []`, `attributes["minecraft:gameplay/natural_mob_spawns"]` ครบม็อบเดิม, `attributes["minecraft:visual/sky_color"]`, `effects` แบบ hex) และ `worldgen/processor_list/rootbank/{farm_plains,mossify_10_percent,mossify_20_percent}.json` (`output_state` รูปแบบสตริงของ 26.4) พร้อมเพิ่มตัวตรวจจริง `checkDataPack26_4` ที่โหลด JAR ที่บิลด์แล้วผ่าน MC 26.4 `RegistryDataLoader.WORLD_REGISTRIES`, `LootTable.DIRECT_CODEC` และ `StructureTemplate.load` → **ผ่าน 0 error** (`DATAPACK_26_4_CHECK OK biome=yggdrasil:basin pools=41 processors=3 loot_tables=7 structures_nbt=50`)
+    - **P2 (Fabric 26.4 villager trade):** ปรับ `FabricVillagerTradeMixin` ให้จับจำนวนข้อเสนอที่เพิ่มใน `updateTrades` แล้วสุ่มแทนที่ข้อเสนอระดับ 3 ใหม่ 1 รายการด้วยโอกาส 2/4 (50%) ให้ตรงกติกา 1.21.1 ทั้งอัตราออกและจำนวนข้อเสนอใหม่ (2 รายการ) พร้อมกันซ้ำ/กันรีโหลด
+    - **P2 (ความเข้มงวด `PerfAndSaveAudit`):** เพิ่ม `BasinLayout.cacheSize()` และ `CanopyWalk.cacheSize()` ตรวจขนาด cache เป็น 0 โดยตรงหลัง toggle/unload, บังคับ assert `layout_gc=true && tree_gc=true && walk_gc=true` และ assert จำนวนตัวอย่างครบ (`origin=11`, `cold/warm/canopy=45`, `map=5`, `lectern=5`) → `PERF_AND_SAVE_AUDIT OK`
+    - **Reproducibility:** ทดสอบ clean rebuild ซ้ำ 2 รอบติดกันทั้ง Fabric 1.21.1 (`31e14cff...`) และ Fabric 26.4 (`461eed09...`) ได้ SHA-256 ตรงกัน 100% ทุกบิต (ส่วนต่างเดิมมาจาก `core.autocrlf=true` ของ Git บน Windows ที่เปลี่ยน LF→CRLF ตอน checkout)
 - **ลิงก์เปิด PR:**
   - PR งาน A–B: `https://github.com/NoNgNoN777/YggdrasilBasinMod/pull/new/feat/1.0.1-baseline-and-build`
   - PR งาน C–F: `https://github.com/NoNgNoN777/YggdrasilBasinMod/pull/new/feat/1.0.1-multiloader-and-ports`
@@ -51,8 +56,9 @@
 
 ## งานถัดไป
 
-1. เจ้าของหรือผู้มีสิทธิ์ `workflow` ย้าย `docs/ci/mod-build.yml` → `.github/workflows/mod-build.yml` บนสาขา `feat/1.0.1-baseline-and-build` เปิด PR เข้า `main` และตรวจผล clean CI บน GitHub Actions ให้ผ่านจริง
-2. หลัง PR งาน A–B ผ่านรีวิวและ merge เข้า `main` แล้ว จึงเริ่ม **งาน C (แยก planner, Minecraft integration และ loader adapter)** โดยใช้ `./gradlew checkPlannerBaseline checkIntegrationBaseline checkCanopy checkOfflineVillage` เป็นเกณฑ์คุมผล
+1. รีวิวซ้ำบน `feat/1.0.1-multiloader-and-ports` ที่ commit `3add8f0` (รวมรัน `checkDataPack26_4` ใน `ports/fabric-26.4` และ `checkPerfAndSaveAudit` ที่ root)
+2. เจ้าของหรือผู้มีสิทธิ์ `workflow` ย้าย `docs/ci/mod-build.yml` → `.github/workflows/mod-build.yml` และตรวจผล clean CI บน GitHub Actions ให้ผ่านจริง
+3. หลังผ่านรีวิวและ CI แล้ว เจ้าของทดสอบในเกมและ dedicated server จริง (NeoForge 1.21.1, Fabric 1.21.1, Fabric 26.4) ก่อนตัดสินใจรวม `main` และกำหนดเลขรุ่นปล่อยจริง
 
 ---
 
