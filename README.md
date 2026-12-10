@@ -1,72 +1,63 @@
 # Yggdrasil Basin
 
-Explore vast sunken basins beneath a giant world tree, with glowing roots, cliffside waterfalls and Rootbank river-port towns.
+A Minecraft world-generation mod that carves deep sunken basins beneath giant world trees—complete with glowing root systems, cliffside waterfalls, and Rootbank river towns tucked along the water.
 
-**Minecraft Java 1.21.1 · NeoForge 21.1.268+ (21.1.x) & Fabric (Loader 0.20.1+ + Fabric API) · Java 21**
+**Minecraft Java 1.21.1 · NeoForge & Fabric · Java 21**
 
-[Download 1.0.1 (NeoForge 1.21.1)](release/yggdrasil-basin-1.0.1.jar) · [Download 1.0.1 (Fabric 1.21.1)](release/yggdrasil-basin-1.0.1-fabric-1.21.1.jar) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/yggdrasil-basin)
+[Download 1.0.1 for NeoForge](release/yggdrasil-basin-1.0.1.jar) · [Download 1.0.1 for Fabric](release/yggdrasil-basin-1.0.1-fabric-1.21.1.jar) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/yggdrasil-basin) · [Changelog](CHANGELOG.md)
 
-## Supported targets in 1.0.1
+## What's inside
 
-| Target | Loader / Requirements | Build & Offline QA | In-Game Status | Dedicated Server |
-| --- | --- | --- | --- | --- |
-| **Minecraft 1.21.1 — NeoForge** | NeoForge `21.1.268+` (`21.1.x`), Java 21 | Passed (Layer 1/2 baseline, Canopy, Boat, Perf/Save, JAR audit) | Prior 0.9.6 stair check only | Unverified |
-| **Minecraft 1.21.1 — Fabric** | Fabric Loader `0.20.1+`, Fabric API (`1.21.1`), Java 21 | Passed (Shared core, Intermediary remap, JAR audit) | Playtested by author (limited coverage) | Unverified |
+- **Sunken basins & giant trees:** 28 basin shapes paired with three giant canopy styles, natural cliff transitions, creeks, and coastal waterfalls (wide sea falls can stretch 40–96 blocks where the shore allows).
+- **Rootbank river towns:** Market towns, craft towns, and river ports with widened boating channels, docks, guild banners, reward chests, merchant manors or archives, and English/Thai lore books.
+- **Expeditions & Canopy Walks:** Trade with journeyman cartographers for a chance at an expedition map, follow river journals and lanterns to old docks or abandoned warehouses, and climb lantern-lit Canopy Walks winding up the roots and trunk to a 6×6 lookout.
+- **Stronghold protection:** Strongholds that generate under dug-out basin terrain are lowered deeper underground so End portals stay intact.
+- **Same worldgen on both loaders:** NeoForge 1.21.1 and Fabric 1.21.1 share the exact same world-generation planner, so the same seed produces the same basins, trees, and towns on either loader.
 
-> Existing 0.9.6 release files remain preserved in `release/` for reference.
+## Installing
 
-## Features in 1.0.1
+1. Set up **Minecraft Java 1.21.1** on **Java 21** with either:
+   - **NeoForge** `21.1.268+` (21.1.x), or
+   - **Fabric Loader** `0.20.1+` and **Fabric API** for `1.21.1`.
+2. Drop the matching `1.0.1` JAR into your `mods` folder (`yggdrasil-basin-1.0.1.jar` for NeoForge, or `yggdrasil-basin-1.0.1-fabric-1.21.1.jar` for Fabric). Make sure only one copy of Yggdrasil Basin is installed.
+3. Start a **new world** with **Generate Structures** turned on to get Rootbank towns, Canopy Walks, and expedition features. For multiplayer, install the same version on both client and server.
 
-- Full feature parity between NeoForge 1.21.1 and Fabric 1.21.1 on a shared world-generation core.
-- 28 basin variants and three giant tree crown shapes.
-- Natural cliff transitions, walking routes, creeks and coastal waterfalls; wide sea falls reach 40–96 blocks where the coastline allows.
-- Rootbank markets, craft towns and ports with a merchant manor or archive.
-- Cartographer maps, river journals, old docks and abandoned landings.
-- Lantern-lit Canopy Walks with 6×6 lookouts where terrain allows.
-- River docks with widened boating water, guild banners, reward containers and English/Thai lore books.
-- Strongholds beneath excavated basin terrain are lowered to help preserve access to the End.
-- Clean world-unload cache eviction and `Generate Structures` toggle cache invalidation.
+> **Upgrading an existing world?** Back up your save first. Existing chunks won't regenerate, and older worlds automatically keep their original generation rules instead of switching mid-save. Compatibility with Distant Horizons and other terrain mods hasn't been verified yet.
 
-## Install
+## Finding a basin
 
-1. Install **Minecraft Java 1.21.1** with **Java 21** and either:
-   - **NeoForge 21.1.268+** (`21.1.x`), or
-   - **Fabric Loader 0.20.1+** with **Fabric API for 1.21.1**.
-2. Download the matching 1.0.1 JAR from `release/` (`yggdrasil-basin-1.0.1.jar` for NeoForge or `yggdrasil-basin-1.0.1-fabric-1.21.1.jar` for Fabric). Put only **one** Yggdrasil Basin JAR in the instance's `mods` folder.
-3. Use a **new world** with Generate Structures enabled for Rootbank towns. Install the mod on both client and server for multiplayer.
+- `/yggdrasil locate` — prints the coordinates and a clickable teleport view for the nearest world tree and its town, if it has one (requires OP / cheats).
+- `/locate structure #yggdrasil:rootbank` — locates the nearest Rootbank settlement.
+- **Local seed finder:** clone or download this repo and open [concept/new-basin-concepts.html](concept/new-basin-concepts.html#tools) in a browser. *(The renders on that page are concept art, not in-game screenshots.)*
 
-Existing chunks do not regenerate; mixing world-generation versions can produce abrupt borders. Compatibility with Distant Horizons and other world-generation mods is not yet confirmed for this release.
+## 1.0.1 testing & build status
 
-## Find a basin
+| Build | Requirements | CI & Offline Checks | In-Game & Server Notes |
+| --- | --- | --- | --- |
+| **NeoForge 1.21.1** | NeoForge `21.1.268+`, Java 21 | Passing on GitHub Actions (build, JAR audit, baselines, boat/canopy/village/save checks) | Dedicated server boot, commands, and world reload verified; full multiplayer gameplay not yet tested |
+| **Fabric 1.21.1** | Fabric Loader `0.20.1+`, Fabric API `1.21.1`, Java 21 | Passing on GitHub Actions (build, Intermediary remap, JAR audit) | Playtested in-game by the author; dedicated server boot, commands, and reload verified; full multiplayer coverage not yet tested |
 
-- `/yggdrasil locate` shows the nearest tree and its planned village, when present. Requires permission level 2 (OP or singleplayer cheats).
-- `/locate structure #yggdrasil:rootbank` finds a Rootbank village.
-- Download the repository and open [the concept gallery and seed finder](concept/new-basin-concepts.html#tools) locally. Concept renders are not gameplay screenshots.
+Older `0.9.6` release files are kept in [release/](release/README.md) with their checksums in [SHA256SUMS.txt](release/SHA256SUMS.txt).
 
-## Release status
+## Building from source
 
-Both 1.0.1 builds passed offline build, baseline, save/cache, and JAR audits. Fabric 1.21.1 was playtested in-game by the author, though exhaustive runtime coverage, dedicated-server gameplay, and compatibility with other terrain mods remain unverified.
+No local Minecraft installation is needed—both loaders build from a fresh checkout using their Gradle wrappers:
 
-[Changelog](CHANGELOG.md) · [Installation files and checksums](release/README.md) · [Report a bug](https://github.com/NoNgNoN777/YggdrasilBasinMod/issues)
+- **NeoForge 1.21.1 (JDK 21):** `./gradlew build verifyLoaderSeparation verifyModJar` (or `./build.ps1` on Windows PowerShell)
+- **Fabric 1.21.1 (JDK 25 targeting Java 21 bytecode):** `cd ports/fabric-1.21.1 && ./gradlew build verifyModJar`
 
-## Development
+More details are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) and [docs/baseline/BASELINE-0.9.6.md](docs/baseline/BASELINE-0.9.6.md).
 
-Back up your save before updating. Start a new world with Generate Structures enabled for the full experience. Existing worlds retain their original generation rules, including the previous walk design in 0.9.5 worlds.
+## Repository layout
 
-- **NeoForge 1.21.1 (JDK 21):** `./gradlew build verifyLoaderSeparation verifyModJar` (or `./build.ps1` on Windows PowerShell).
-- **Fabric 1.21.1 (JDK 25 compiling Java 21 bytecode):** `cd ports/fabric-1.21.1 && ./gradlew build verifyModJar`.
+- `src/main/` — shared Minecraft 1.21.1 mod core, pure worldgen planner, and resources
+- `src/neoforge/` — NeoForge 1.21.1 entrypoint and client hooks
+- `ports/fabric-1.21.1/` — Fabric 1.21.1 adapter and Loom build
+- `tools/` — offline baseline, save/cache, boat, canopy, and village checks
+- `concept/` — design notes, concept renders, and local seed finder
+- `docs/` — development docs, baseline reports, and CurseForge changelogs
+- `release/` — packaged mod JARs and SHA-256 checksums
 
-See [build and verification](docs/DEVELOPMENT.md), [0.9.6 baseline report](docs/baseline/BASELINE-0.9.6.md), and [CurseForge publishing checklist](docs/PUBLISHING.md).
+---
 
-| Folder | Contents |
-| --- | --- |
-| `src/main/` | Loader-neutral Minecraft 1.21.1 mod core, pure planner, and shared resources |
-| `src/neoforge/` | NeoForge 1.21.1 loader adapter |
-| `ports/fabric-1.21.1/` | Fabric 1.21.1 loader adapter and Loom build |
-| `tools/` | Offline baseline, save/cache, boat, canopy, and village verification tools |
-| `concept/` | Design gallery, local seed finder and concept renders |
-| `docs/` | Current guidance, review reports and historical plans |
-| `release/` | Installable mod JARs, checksums and release notes |
-| `build/` | Ignored local compilation output and QA instances |
-
-License: [All Rights Reserved](LICENSE). Third-party notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+[Report a bug](https://github.com/NoNgNoN777/YggdrasilBasinMod/issues) · License: [All Rights Reserved](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.md)
