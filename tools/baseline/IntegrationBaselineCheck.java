@@ -244,12 +244,10 @@ public final class IntegrationBaselineCheck {
                         if (!w.chunks.isEmpty()) {
                             walks++;
                             walkForms.merge(tree.form.name(), 1, Integer::sum);
-                            // Verify forward vs reversed chunk replay produces identical sorted block state map.
+                            // Verify isolated per-chunk replay (nearTree filter, chunk ownership, build-height bounds)
+                            // across forward and reversed chunk orders on freshly constructed plans.
                             if (chunkOrderChecks < 6) {
-                                CanopyWalk w2 = canopyCtor.newInstance(l, new TreeShape(l), modern, rooted);
-                                if (!canonicalCanopyDigestReversed(w2).equals(walkDigest)) {
-                                    throw new AssertionError("CanopyWalk chunk order mismatch for " + name + " " + seed + " " + gx + "," + gz);
-                                }
+                                verifyCanopyChunkReplay(l, modern, rooted, walkDigest);
                                 chunkOrderChecks++;
                             }
                         } else {
@@ -514,17 +512,80 @@ public final class IntegrationBaselineCheck {
         return hashBlockMap(sorted, walk.entryFloor, walk.lookoutFloor);
     }
 
-    private static String canonicalCanopyDigestReversed(CanopyWalk walk) {
-        TreeMap<BlockPos, String> sorted = new TreeMap<>(Comparator
-            .comparingInt((BlockPos p) -> p.getX()).thenComparingInt(p -> p.getY()).thenComparingInt(p -> p.getZ()));
-        List<Long> keys = new ArrayList<>(walk.chunks.keySet());
-        Collections.sort(keys, Collections.reverseOrder());
-        for (long key : keys) {
-            for (var e : walk.chunks.get(key)) {
-                sorted.put(e.getKey(), canonicalState(e.getValue()));
+    /**
+     * Replays a CanopyWalk through the same per-chunk ownership, nearTree, and build-height
+     * filters that CanopyWalk.draw uses, writing into isolated per-chunk state maps in both
+     * forward and reversed chunk orders and verifying the final per-chunk block maps match.
+     */
+    private static void verifyCanopyChunkReplay(BasinLayout layout, boolean modern, boolean rooted,
+                                                String expectedDigest) throws Exception {
+        CanopyWalk forwardWalk = canopyCtor.newInstance(layout, new TreeShape(layout), modern, rooted);
+        CanopyWalk reverseWalk = canopyCtor.newInstance(layout, new TreeShape(layout), modern, rooted);
+
+        int minCx = ((int) Math.floor(layout.treeX - 110)) >> 4;
+        int maxCx = ((int) Math.floor(layout.treeX + 110)) >> 4;
+        int minCz = ((int) Math.floor(layout.treeZ - 110)) >> 4;
+        int maxCz = ((int) Math.floor(layout.treeZ + 110)) >> 4;
+
+        List<ChunkPos> grid = new ArrayList<>();
+        for (int cx = minCx; cx <= maxCx; cx++) {
+            for (int cz = minCz; cz <= maxCz; cz++) {
+                grid.add(new ChunkPos(cx, cz));
             }
         }
-        return hashBlockMap(sorted, walk.entryFloor, walk.lookoutFloor);
+        // Every chunk key emitted by the plan must pass CanopyWalk.nearTree.
+        for (long key : forwardWalk.chunks.keySet()) {
+            ChunkPos cp = new ChunkPos(key);
+            if (!CanopyWalk.nearTree(layout, cp)) {
+                throw new AssertionError("CanopyWalk emitted write outside nearTree: " + cp);
+            }
+        }
+
+        Map<Long, TreeMap<BlockPos, String>> forwardChunks = replayCanopyChunks(layout, forwardWalk, grid);
+        List<ChunkPos> reversedGrid = new ArrayList<>(grid);
+        Collections.reverse(reversedGrid);
+        Map<Long, TreeMap<BlockPos, String>> reverseChunks = replayCanopyChunks(layout, reverseWalk, reversedGrid);
+
+        if (!forwardChunks.equals(reverseChunks)) {
+            throw new AssertionError("Per-chunk CanopyWalk replay differed between forward and reversed chunk orders");
+        }
+        TreeMap<BlockPos, String> merged = new TreeMap<>(Comparator
+            .comparingInt((BlockPos p) -> p.getX()).thenComparingInt(p -> p.getY()).thenComparingInt(p -> p.getZ()));
+        for (var chunkBlocks : forwardChunks.values()) {
+            for (var e : chunkBlocks.entrySet()) {
+                if (merged.put(e.getKey(), e.getValue()) != null) {
+                    throw new AssertionError("Two chunks wrote the same CanopyWalk block: " + e.getKey());
+                }
+            }
+        }
+        String replayedDigest = hashBlockMap(merged, forwardWalk.entryFloor, forwardWalk.lookoutFloor);
+        if (!replayedDigest.equals(expectedDigest)) {
+            throw new AssertionError("Replayed per-chunk CanopyWalk digest differed from plan digest");
+        }
+    }
+
+    private static Map<Long, TreeMap<BlockPos, String>> replayCanopyChunks(BasinLayout layout, CanopyWalk plan,
+                                                                           List<ChunkPos> order) {
+        Map<Long, TreeMap<BlockPos, String>> perChunk = new TreeMap<>();
+        for (ChunkPos chunkPos : order) {
+            if (!CanopyWalk.nearTree(layout, chunkPos)) continue;
+            var writes = plan.chunks.get(chunkPos.toLong());
+            if (writes == null || writes.isEmpty()) continue;
+            TreeMap<BlockPos, String> chunkBuf = new TreeMap<>(Comparator
+                .comparingInt((BlockPos p) -> p.getX()).thenComparingInt(p -> p.getY()).thenComparingInt(p -> p.getZ()));
+            for (var write : writes) {
+                BlockPos p = write.getKey();
+                if (!new ChunkPos(p).equals(chunkPos)) {
+                    throw new AssertionError("Cross-chunk CanopyWalk write " + p + " inside chunk " + chunkPos);
+                }
+                if (p.getY() < -64 || p.getY() > 319) {
+                    throw new AssertionError("CanopyWalk write outside Overworld build height: " + p);
+                }
+                chunkBuf.put(p, canonicalState(write.getValue()));
+            }
+            perChunk.put(chunkPos.toLong(), chunkBuf);
+        }
+        return perChunk;
     }
 
     private static String hashBlockMap(TreeMap<BlockPos, String> sorted, BlockPos entry, BlockPos lookout) {
