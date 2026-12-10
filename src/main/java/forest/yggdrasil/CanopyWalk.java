@@ -24,6 +24,10 @@ final class CanopyWalk {
     }
     final Map<Long, List<Map.Entry<BlockPos,BlockState>>> chunks = new HashMap<>();
     private static final Map<TreeShape,CanopyWalk> CACHE = Collections.synchronizedMap(new WeakHashMap<>());
+
+    static void clearCache() {
+        CACHE.clear();
+    }
     /**
      * Stronghold starts this many chunks from the trunk on either axis drop the whole walk. The widest walk reaches
      * 97 blocks from the trunk (radius 96 plus its rail), about 7 chunks beyond the 12 kept clear of an old landing.

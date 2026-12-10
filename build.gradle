@@ -244,7 +244,8 @@ def compileIntegrationQa = tasks.register('compileIntegrationQa', JavaCompile) {
         'tools/baseline/IntegrationBaselineCheck.java',
         'tools/expeditions/CanopySurvey.java',
         'tools/expeditions/LandingSurvey.java',
-        'tools/village/forest/yggdrasil/VillageDataCheck.java'
+        'tools/village/forest/yggdrasil/VillageDataCheck.java',
+        'tools/audit/PerfAndSaveAudit.java'
     )
     classpath = sourceSets.main.output + sourceSets.main.compileClasspath
     destinationDirectory.set(integrationQaDir)
@@ -285,5 +286,15 @@ tasks.register('checkOfflineVillage', JavaExec) {
     mainClass = 'forest.yggdrasil.VillageDataCheck'
     systemProperty 'yggdrasil.rules', System.getProperty('yggdrasil.rules', '0.9.4')
     args '12345', '10', projectDir.absolutePath
+    maxHeapSize = '3g'
+}
+
+tasks.register('checkPerfAndSaveAudit', JavaExec) {
+    group = 'verification'
+    description = 'Run Task E save/NBT round-trip, cache eviction, and cold/warm latency audit.'
+    dependsOn compileIntegrationQa
+    classpath = files(integrationQaDir) + sourceSets.main.output + sourceSets.main.runtimeClasspath
+    mainClass = 'forest.yggdrasil.PerfAndSaveAudit'
+    args projectDir.absolutePath
     maxHeapSize = '3g'
 }
