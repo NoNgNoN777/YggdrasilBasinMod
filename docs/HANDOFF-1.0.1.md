@@ -1,15 +1,22 @@
 # ส่งต่องานสาย 1.0.x · แผน 1.0.1 เดิม
 
-อัปเดต 10 ธันวาคม 2026 · **งาน A เสร็จสมบูรณ์ และงาน B ผ่าน build/QA นอกเกมบนเครื่องแล้ว (รอเปิด CI ด้วยสิทธิ์ `workflow` และเปิด/รีวิว PR)** · ยังไม่ได้เริ่ม C–F หรือเปลี่ยนเลขรุ่นมอด (`0.9.6`)
+อัปเดต 10 ธันวาคม 2026 · **ดำเนินงาน A → B → C → D → E → F ครบช่วงนอกเกมแล้ว** (ยังไม่เปลี่ยนเลขรุ่น `0.9.6`, ยังไม่เปิดเกม/server และยังรอเปิด clean GitHub Actions CI ด้วยสิทธิ์ `workflow`)
 
 ## สาขาและฐาน
 
 - **สาขาแผนเอกสาร:** `docs/1.0.1-multiversion-plan` (ฐาน `main` ที่ `e254fc6`)
-- **สาขาโค้ด/บิลด์ (งาน A + B):** `feat/1.0.1-baseline-and-build` แยกจาก `main` (`e254fc6`) และ push ขึ้น `origin` แล้ว:
-  - `3620b5b` — **งาน A:** เก็บ baseline และ fixtures 0.9.6 (`docs/baseline/BASELINE-0.9.6.md`, `tools/baseline/PlannerBaselineCheck.java`, `tools/baseline/IntegrationBaselineCheck.java`, `tools/baseline/check-baseline.ps1`, `tools/baseline/planner-0.9.6.txt`, `tools/baseline/integration-1.21.1-0.9.6.txt`) โดยไม่แตะโค้ด `src/`
-  - `7e96b99` — **งาน B:** ย้าย build ไป Gradle Wrapper `9.2.1` + NeoForge `MDK-1.21.1-ModDevGradle` (`6440947d`, ModDevGradle `2.0.150`, NeoForge `21.1.268`, MC `1.21.1`, Java 21), single source of truth ของเลขเวอร์ชันใน `gradle.properties`, `verifyModJar`, Gradle QA tasks, ปรับ `build.ps1` / `check-baseline.ps1` / `check-canopy.ps1` / `check-offline.ps1` ให้ไม่ต้องใช้ `D:/minecraft`, และวางไฟล์ CI พร้อมใช้ไว้ที่ `docs/ci/mod-build.yml`
-  - `39f7a6f` — **แก้ตามรีวิว:** เพิ่ม `verifyCanopyChunkReplay` (ตรวจ `nearTree`, chunk ownership, build height `-64..319` และ per-chunk block buffer แยกกันในลำดับไปและกลับ), อัปเดต `docs/DEVELOPMENT.md` และ `docs/baseline/BASELINE-0.9.6.md` ให้ตรงกับ Gradle build และระบุขอบเขตการตรวจนอกเกมอย่างชัดเจน (รัน `./gradlew.bat clean build verifyModJar checkPlannerBaseline checkIntegrationBaseline --no-daemon --no-build-cache` ผ่านทั้ง `12/12` tasks แบบไม่ใช้ build cache)
-- **ลิงก์เปิด PR (Draft จนกว่า CI ผ่าน):** `https://github.com/NoNgNoN777/YggdrasilBasinMod/pull/new/feat/1.0.1-baseline-and-build` (เครื่องนี้ไม่มี `gh` CLI จึงยังไม่ได้สร้าง PR อัตโนมัติ)
+- **สาขางาน A–B:** `feat/1.0.1-baseline-and-build` (ฐาน `main` `e254fc6`, push แล้ว)
+  - `3620b5b` — งาน A: Baseline & fixtures 0.9.6 (`docs/baseline/BASELINE-0.9.6.md`, `tools/baseline/*`)
+  - `7e96b99` — งาน B: Gradle Wrapper `9.2.1` + ModDevGradle `2.0.150` + `verifyModJar` + QA tasks + `docs/ci/mod-build.yml`
+  - `39f7a6f` — แก้ตามรีวิว: เสริม `verifyCanopyChunkReplay` (per-chunk replay + `nearTree` + ownership + build height) และอัปเดต `docs/DEVELOPMENT.md` / `BASELINE-0.9.6.md`
+- **สาขางาน C–F (ซ้อนบน A–B):** `feat/1.0.1-multiloader-and-ports` (push แล้ว)
+  - `6da424c` — **งาน C:** แยก `src/main/java` ให้ปลอด import ของ NeoForge/Fabric (`:verifyLoaderSeparation` ผ่าน) ย้าย NeoForge adapter ไป `src/neoforge/java` และตรวจ baseline/Canopy/Village ผ่าน 100%
+  - `ea9dd82` — **งาน D:** เพิ่ม **Fabric 1.21.1** (`ports/fabric-1.21.1/`, Loom `1.19.7`, Loader `0.20.1`, Fabric API `0.116.19+1.21.1`, Mojang mappings, แชร์ `src/main/java` + `src/main/resources`) พร้อม `YggdrasilFabric`, `YggdrasilFabricClient` แยกฝั่ง client, `FabricInitialSpawnMixin` (ไม่ประทับ origin ตอน LOAD), บิลด์ + remap Intermediary + `verifyModJar` ผ่าน
+  - `c317843` — **งาน E:** เพิ่ม `tools/audit/PerfAndSaveAudit.java` (`:checkPerfAndSaveAudit`), แก้ `BasinLayout.useVillages` ให้ล้าง cache เมื่อสลับค่า, เพิ่ม `BasinLayout.clearWorldContext()` และ `CanopyWalk.clearCache()` ตอน unload โลก (ตรวจ `layout_gc=true, tree_gc=true`, Origin/Map/Lectern NBT round-trip ผ่าน, วัด cold/warm p50/p95/max ครบ)
+  - `7108542` — **งาน F:** เพิ่ม **Fabric 26.4** (`ports/fabric-26.4/`, Gradle `9.8.2`, `net.fabricmc.fabric-loom` `1.19.7`, Java `25`, MC `26.4`, Fabric API `0.169.3+26.4`, แชร์ pure planner 8 ไฟล์จาก `src/main/java` ผ่าน `syncPurePlanner`) พอร์ต API 1.21.2–26.4 ครบทุกจุด (`buildTerrain`, `getFirstFreeHeight`, `Structure.generate`, `SavedDataType`/`Codec`, `MapItemSavedData.CODEC`, `Identifier`, `BlockColorRegistry` + item model tint, `FabricVillagerTradeMixin`) บิลด์ + `verifyModJar` ผ่าน และเขียนรายงานตารางสถานะ + ประเมิน NeoForge 26.4 (`26.4.0.4-beta`) / Forge ใน `docs/ports/PORT-STATUS-MATRIX.md`
+- **ลิงก์เปิด PR:**
+  - PR งาน A–B: `https://github.com/NoNgNoN777/YggdrasilBasinMod/pull/new/feat/1.0.1-baseline-and-build`
+  - PR งาน C–F: `https://github.com/NoNgNoN777/YggdrasilBasinMod/pull/new/feat/1.0.1-multiloader-and-ports`
 
 ## ผลตรวจจริง (งาน A และ B)
 

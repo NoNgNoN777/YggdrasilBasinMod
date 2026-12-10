@@ -1,9 +1,9 @@
 # แผนรองรับหลาย Minecraft รุ่นและหลาย Loader สำหรับ 1.0.1
 
-> **สถานะล่าสุด · 10 ธันวาคม 2026 (รอบลงมือ A–B)**
-> - **งาน A (Baseline 0.9.6):** เสร็จสมบูรณ์และตรวจซ้ำผ่าน 100% บนสาขา `feat/1.0.1-baseline-and-build` (commit `3620b5b`, ฐาน `main` `e254fc6`) แยก Layer 1 Pure Planner (`tools/baseline/planner-0.9.6.txt`) และ Layer 2 MC 1.21.1 Integration (`tools/baseline/integration-1.21.1-0.9.6.txt`) พร้อมรายงาน `docs/baseline/BASELINE-0.9.6.md`
-> - **งาน B (Gradle Wrapper + ModDevGradle 2.0.150):** Build บนเครื่องโดยไม่ใช้ `D:/minecraft` ผ่าน (`7e96b99`), JAR audit และ baseline parity ตรง 100% ทั้ง Layer 1/2, `checkCanopy` และ `checkOfflineVillage` ผ่านทั้งหมด · **สถานะ clean GitHub Actions CI ยังค้าง** เพราะ OAuth token บนเครื่องไม่มี `workflow` scope (วางไฟล์ไว้ที่ `docs/ci/mod-build.yml` รอย้ายเข้า `.github/workflows/mod-build.yml` และเปิด PR)
-> - **งาน C–F:** ยังไม่เริ่ม รอให้ clean CI ของงาน B ผ่านและ PR ผ่านรีวิวก่อน
+> **สถานะล่าสุด · 10 ธันวาคม 2026 (รอบลงมือ A–F ครบช่วงนอกเกม)**
+> - **งาน A–B (`feat/1.0.1-baseline-and-build` — `3620b5b`, `7e96b99`, `39f7a6f`):** เก็บ baseline 0.9.6 สองชั้น, ย้าย build ไป Gradle Wrapper `9.2.1` + ModDevGradle `2.0.150`, clean build บนเครื่องผ่าน `12/12` tasks · **ค้างเฉพาะเปิดใช้งาน GitHub Actions CI** (`docs/ci/mod-build.yml` → `.github/workflows/mod-build.yml` ด้วยสิทธิ์ `workflow`)
+> - **งาน C–F (`feat/1.0.1-multiloader-and-ports` — `6da424c`, `ea9dd82`, `c317843`, `7108542`):** แยก core ปลอด loader (`:verifyLoaderSeparation`), เพิ่ม **Fabric 1.21.1** (remap Intermediary + `verifyModJar` ผ่าน), ทำ **Task E save/cache/latency audit** (`:checkPerfAndSaveAudit` ผ่าน), เพิ่ม **Fabric 26.4** (Java 25, Loom `1.19.7`, MC `26.4`, แชร์ pure planner 8 ไฟล์, `verifyModJar` ผ่าน) และสรุปตารางสถานะ/ประเมิน NeoForge 26.4 (`26.4.0.4-beta`) + Forge ใน `docs/ports/PORT-STATUS-MATRIX.md`
+> - **ข้อจำกัดสำคัญ:** ยังไม่ได้ทดสอบในเกมหรือ dedicated server สำหรับ Fabric 1.21.1 / Fabric 26.4 (รวมถึงยังไม่ตรวจ data-pack JSON/NBT บน codec 26.4 จริง) จึงยังไม่ประกาศรองรับสาธารณะหรือเปลี่ยนเลขรุ่น `0.9.6`
 >
 > **แผนลงมือฉบับปัจจุบัน · 10 ธันวาคม 2026** ใช้ branch เดิม `docs/1.0.1-multiversion-plan` อัปเดตฐานเป็น main `e254fc6` (0.9.6) แล้ว คำว่า “1.0” ในรอบสนทนานี้หมายถึงแผนสาย 1.0.x ที่ทำต่อในสาขานี้ ยังไม่เปลี่ยนหมายเลขรุ่นในโค้ด และไม่เปิดงานคนละชุดซ้ำกับแผน 1.0.1 เดิม
 >
