@@ -50,6 +50,10 @@ public final class BasinLayout {
         CACHE.clear();
     }
 
+    static int cacheSize() {
+        return CACHE.size();
+    }
+
     public static void useBiomes(long seed, Biomes source) {
         biomeSeed = seed;
         biomes = source;
