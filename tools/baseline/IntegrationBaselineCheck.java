@@ -139,20 +139,18 @@ public final class IntegrationBaselineCheck {
             ((MappedRegistry<?>) r).unfreeze();
         }
         ResourceLocation leavesId = ResourceLocation.fromNamespaceAndPath("yggdrasil", "yggdrasil_leaves");
-        if (!BuiltInRegistries.BLOCK.containsKey(leavesId)) {
-            Registry.register(BuiltInRegistries.BLOCK, leavesId,
+        Block leaves = BuiltInRegistries.BLOCK.containsKey(leavesId) ? BuiltInRegistries.BLOCK.get(leavesId)
+            : Registry.register(BuiltInRegistries.BLOCK, leavesId,
                 new SunLeaves(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LEAVES)));
-        }
         ResourceLocation placementId = ResourceLocation.fromNamespaceAndPath("yggdrasil", "basin_village");
-        if (!BuiltInRegistries.STRUCTURE_PLACEMENT.containsKey(placementId)) {
-            Registry.register(BuiltInRegistries.STRUCTURE_PLACEMENT, placementId,
-                (StructurePlacementType<BasinVillagePlacement>) () -> BasinVillagePlacement.CODEC);
-        }
+        StructurePlacementType<BasinVillagePlacement> placement = BuiltInRegistries.STRUCTURE_PLACEMENT.containsKey(placementId)
+            ? (StructurePlacementType<BasinVillagePlacement>) BuiltInRegistries.STRUCTURE_PLACEMENT.get(placementId)
+            : Registry.register(BuiltInRegistries.STRUCTURE_PLACEMENT, placementId, () -> BasinVillagePlacement.CODEC);
         ResourceLocation procId = ResourceLocation.fromNamespaceAndPath("yggdrasil", "swap_blocks");
-        if (!BuiltInRegistries.STRUCTURE_PROCESSOR.containsKey(procId)) {
-            Registry.register(BuiltInRegistries.STRUCTURE_PROCESSOR, procId,
-                (StructureProcessorType<SwapBlockProcessor>) () -> SwapBlockProcessor.CODEC);
-        }
+        StructureProcessorType<SwapBlockProcessor> processor = BuiltInRegistries.STRUCTURE_PROCESSOR.containsKey(procId)
+            ? (StructureProcessorType<SwapBlockProcessor>) BuiltInRegistries.STRUCTURE_PROCESSOR.get(procId)
+            : Registry.register(BuiltInRegistries.STRUCTURE_PROCESSOR, procId, () -> SwapBlockProcessor.CODEC);
+        YggdrasilCommon.bindRegistries(() -> leaves, () -> placement, () -> processor);
     }
 
     private static RegistryAccess.Frozen loadRegistries(Path repo) {

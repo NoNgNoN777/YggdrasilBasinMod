@@ -16,7 +16,7 @@ final class WorldTree {
     private static final BlockState BARK = Blocks.DARK_OAK_WOOD.defaultBlockState();
     private static final BlockState GLOW = Blocks.SHROOMLIGHT.defaultBlockState();
     private static final BlockState BEAD = Blocks.GLOWSTONE.defaultBlockState();
-    private static final BlockState GREEN = Yggdrasil.LEAVES.get().defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+    private static final BlockState GREEN = YggdrasilCommon.leaves().defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
 
     private WorldTree() {}
 
