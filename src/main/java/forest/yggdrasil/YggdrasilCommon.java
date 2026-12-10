@@ -67,6 +67,8 @@ public final class YggdrasilCommon {
         if (Worldgen.overworld == level.getChunkSource().getGenerator()) {
             Worldgen.overworld = null;
         }
+        BasinLayout.clearWorldContext();
+        CanopyWalk.clearCache();
     }
 
     /** Called by the loader adapter ONLY during initial spawn creation of a brand-new Overworld. */
