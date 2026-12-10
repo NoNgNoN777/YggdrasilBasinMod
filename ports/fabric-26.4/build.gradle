@@ -71,13 +71,26 @@ sourceSets.main.java.srcDirs = [
     syncPurePlanner
 ]
 
+// Sync shared resources excluding any paths overridden in ports/fabric-26.4/src/main/resources
+def localResDir = file('src/main/resources')
+def syncSharedResources = tasks.register('syncSharedResources', Sync) {
+    def localPaths = fileTree(localResDir).files.collect {
+        localResDir.toPath().relativize(it.toPath()).toString().replace('\\', '/')
+    }.sort()
+    inputs.property('localOverrides', localPaths)
+    from(file('../../src/main/resources')) {
+        localPaths.each { exclude it }
+    }
+    into layout.buildDirectory.dir('generated/sources/sharedResources')
+}
+
 sourceSets.main.resources.srcDirs = [
-    file('../../src/main/resources'),
-    file('src/main/resources')
+    syncSharedResources,
+    localResDir
 ]
 
 tasks.named('processResources', ProcessResources).configure {
-    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    duplicatesStrategy = DuplicatesStrategy.FAIL
     def props = [
         mod_id           : modId,
         mod_name         : modName,
@@ -170,4 +183,24 @@ def verifyModJar = tasks.register('verifyModJar') {
 
 tasks.named('check').configure {
     dependsOn verifyModJar
+}
+
+def checkClassesDir = layout.buildDirectory.dir('qa-datapack-classes')
+def compileDataPackCheck = tasks.register('compileDataPackCheck', JavaCompile) {
+    dependsOn tasks.named('classes')
+    source = files('src/check/java/forest/yggdrasil/DataPackCheck26_4.java')
+    classpath = sourceSets.main.output + sourceSets.main.compileClasspath
+    destinationDirectory.set(checkClassesDir)
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+tasks.register('checkDataPack26_4', JavaExec) {
+    group = 'verification'
+    description = 'Decode the built Fabric 26.4 JAR data-pack (biome, structures, loot, NBT) using real MC 26.4 codecs.'
+    dependsOn compileDataPackCheck, tasks.named('jar')
+    classpath = files(checkClassesDir) + sourceSets.main.output + sourceSets.main.runtimeClasspath
+    mainClass = 'forest.yggdrasil.DataPackCheck26_4'
+    args tasks.named('jar').get().archiveFile.get().asFile.absolutePath
+    maxHeapSize = '2g'
 }

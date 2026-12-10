@@ -8,9 +8,9 @@ Updated 10 December 2026 · Branch `feat/1.0.1-multiloader-and-ports` (stacked o
 
 | Target | Project / Path | Toolchain (Verified 10 Dec 2026) | Build Passed | Offline Verified | In-Game Verified | Server Verified | Released | Built JAR SHA-256 (Local) |
 |---|---|---|---|---|---|---|---|---|
-| **NeoForge 1.21.1** | Root (`build.gradle`) | Gradle `9.2.1`, ModDevGradle `2.0.150`, NeoForge `21.1.268`, JDK `21.0.13.1` | Yes | Yes (Layer 1, Layer 2, Canopy, Village, Boat, Perf/Save, JAR audit) | Prior 0.9.6 stair check only | Pending | 0.9.6 (base) | `2a7a82cb8f748a0143ecad19d9b09dc27ac030cbc8fef45fca4776132b9310b7` (`yggdrasil-basin-0.9.6.jar`, 200 entries) |
-| **Fabric 1.21.1** | `ports/fabric-1.21.1/` | Gradle `9.8.2`, `fabric-loom-remap` `1.19.7`, Loader `0.20.1`, Fabric API `0.116.19+1.21.1`, Mojang mappings, JDK 25 (`--release 21`) | Yes | Yes (Shared Layer 1/2 core, `verifyModJar`, server-safety check, Intermediary mixin remap verified) | Pending | Pending | No | `451bdda51be12e50fa4ce9382092c1e9b5a7e39247a69fc15da484f0226204ed` (`yggdrasil-basin-0.9.6-fabric-1.21.1.jar`, 201 entries) |
-| **Fabric 26.4** | `ports/fabric-26.4/` | Gradle `9.8.2`, `net.fabricmc.fabric-loom` `1.19.7`, Loader `0.20.1`, Fabric API `0.169.3+26.4`, Unobfuscated official names, JDK `25.0.5.1` | Yes | Partial (Shared pure planner via `syncPurePlanner`, `verifyModJar`, server-safety check; 26.4 real-biome & mixin runtime checks pending in-game/server) | Pending | Pending | No | `377d87eac1179dc8b39c1f8c1159fb20772d597bb5cc4973de2c80b663dc7c7c` (`yggdrasil-basin-0.9.6-fabric-26.4.jar`, 203 entries) |
+| **NeoForge 1.21.1** | Root (`build.gradle`) | Gradle `9.2.1`, ModDevGradle `2.0.150`, NeoForge `21.1.268`, JDK `21.0.13.1` | Yes | Yes (Layer 1, Layer 2, Canopy, Village, Boat, strict Perf/Save, JAR audit) | Prior 0.9.6 stair check only | Pending | 0.9.6 (base) | `f226d82d860d95af9fca25934ca10049ccb9a2c232c8a641bf2f0d2f23d407d4` (`yggdrasil-basin-0.9.6.jar`, 200 entries) |
+| **Fabric 1.21.1** | `ports/fabric-1.21.1/` | Gradle `9.8.2`, `fabric-loom-remap` `1.19.7`, Loader `0.20.1`, Fabric API `0.116.19+1.21.1`, Mojang mappings, JDK 25 (`--release 21`) | Yes | Yes (Shared Layer 1/2 core, `verifyModJar`, server-safety check, Intermediary mixin remap verified, 2× clean rebuild SHA-256 identical) | Pending | Pending | No | `31e14cff5c12cdb9823c34b21aea03aebcc03f8d5057504a6541501af62848c9` (`yggdrasil-basin-0.9.6-fabric-1.21.1.jar`, 201 entries) |
+| **Fabric 26.4** | `ports/fabric-26.4/` | Gradle `9.8.2`, `net.fabricmc.fabric-loom` `1.19.7`, Loader `0.20.1`, Fabric API `0.169.3+26.4`, Unobfuscated official names, JDK `25.0.5.1` | Yes | Yes — data-pack codecs verified (`checkDataPack26_4`: `yggdrasil:basin` biome, 41 pools, 3 processors, 7 loot tables, 50 `.nbt` structures), `verifyModJar`, 2× clean rebuild SHA-256 identical; 26.4 real-biome & mixin runtime checks pending in-game/server | Pending | Pending | No | `461eed095e4d5fcede83e54f3960f21b664224809418bd18702aa82c93d0768e` (`yggdrasil-basin-0.9.6-fabric-26.4.jar`, 203 entries) |
 | **NeoForge 26.4** | Planned | NeoForge Maven confirmed `26.4.0.2-beta` .. `26.4.0.4-beta` (5 beta builds as of 10 Dec 2026) | Not started | — | — | — | No | — |
 | **Forge 1.21.1 / 26.4** | Evaluated (deferred) | Forge `26.4 / 67.0.0` listed on Forge downloads; separate maintenance cost | Not started | — | — | — | No | — |
 
@@ -35,7 +35,7 @@ All breaking changes below were verified directly against `minecraft-merged-26.4
 4. **Structure Filtering (`StructureMixin`, `StructureCheckMixin`):** `Structure.generate(...)` now returns `null` instead of `StructureStart.INVALID_START`; `StructureMixin` injects directly at `Structure.generate` RETURN, and `StructureCheckMixin` uses `HolderGetter.Provider` + `Worldgen.isOverworldGenerator`.
 5. **Structure Placement & Processor:** `StructurePlacementType` / `StructureProcessorType` replaced by direct `MapCodec` registration on `BuiltInRegistries.STRUCTURE_PLACEMENT` and `BuiltInRegistries.STRUCTURE_PROCESSOR`; `StructureProcessor` is now an interface.
 6. **SavedData & Maps (1.21.5+):** `ExpeditionWorldOrigin` migrated to `SavedDataType` + `Codec` preserving key `yggdrasil_world_origin` and field `version`; `ExpeditionMap` migrated to `MapItemSavedData.CODEC` with `NbtOps`.
-7. **Villager Trades & Lifecycle:** `ServerWorldEvents` → `ServerLevelEvents`; `MinecraftServer.setInitialSpawn` gained 5th param `LevelLoadListener`; level 3 cartographer expedition map trade injected via `FabricVillagerTradeMixin` on `Villager.updateTrades(ServerLevel)` with duplicate-offer guard.
+7. **Villager Trades & Lifecycle:** `ServerWorldEvents` → `ServerLevelEvents`; `MinecraftServer.setInitialSpawn` gained 5th param `LevelLoadListener`; level 3 cartographer expedition map trade injected via `FabricVillagerTradeMixin` on `Villager.updateTrades(ServerLevel)` — captures newly added level-3 offers and replaces one with 2/4 (50%) probability (matching 1.21.1's 4-entry pool picking 2 offers) with duplicate-offer and zero-added-offer guards.
 8. **Blocks, Fluids, Biomes, Commands, Client Tints:**
    - `ChunkPos.x`/`z`/`toLong()`/`asLong()` → `x()`/`z()`/`pack()`/`ChunkPos.pack(cx, cz)`
    - `chunk.setBlockState(..., false)` → `chunk.setBlockState(..., 0)`; `getMinBuildHeight()`/`getMaxBuildHeight()` → `getMinY()`/`getMaxY()`
@@ -45,7 +45,11 @@ All breaking changes below were verified directly against `minecraft-merged-26.4
    - `Registries.CONFIGURED_FEATURE` → `Registries.FEATURE`
    - `ClickEvent.SuggestCommand` / `HoverEvent.ShowText` / `Permissions.COMMANDS_GAMEMASTER`
    - Client leaves tint: `BlockColorRegistry.register(List.of(BlockTintSources.foliage()), ...)` + data-driven item model `assets/yggdrasil/items/yggdrasil_leaves.json`.
-9. **Data-pack / structure NBT note for 26.4:** Shared `data/yggdrasil/` JSONs and `structure/rootbank/*.nbt` templates from 1.21.1 are packaged in the 26.4 JAR, but **have not yet been validated against the 26.4 data-pack codec loader or in-game worldgen**. Schema changes between 1.21.1 and 26.4 (e.g. biome/loot/structure JSON fields) must be audited and tested in-game before announcing 26.4 support.
+9. **Data-pack 26.4 schema overrides & codec verification (`checkDataPack26_4`):**
+   - Overrode `data/yggdrasil/worldgen/biome/basin.json` under `ports/fabric-26.4/src/main/resources/` to MC 26.4 schema (`carvers: []`, `attributes["minecraft:gameplay/natural_mob_spawns"]` preserving all 1.21.1 mob spawns, `attributes["minecraft:visual/sky_color"]`, hex `effects.foliage_color` & `water_color`).
+   - Overrode `data/yggdrasil/worldgen/processor_list/rootbank/{farm_plains,mossify_10_percent,mossify_20_percent}.json` under `ports/fabric-26.4/src/main/resources/` because MC 26.4 `BlockState.CODEC` rejects `{"Name": "..."}` in favor of string block IDs (`"minecraft:carrots"`, `"minecraft:mossy_cobblestone"`, etc.).
+   - Verified the **built Fabric 26.4 JAR** via `./gradlew.bat checkDataPack26_4 --no-daemon` against real MC 26.4 `RegistryDataLoader.WORLD_REGISTRIES`, `LootTable.DIRECT_CODEC`, and `StructureTemplate.load`: `DATAPACK_26_4_CHECK OK biome=yggdrasil:basin pools=41 processors=3 loot_tables=7 structures_nbt=50`.
+10. **JAR Reproducibility note:** Consecutive clean rebuilds produce byte-for-byte identical SHA-256 on NeoForge 1.21.1, Fabric 1.21.1, and Fabric 26.4. Earlier hash drift between initial build and fresh checkout was caused by Windows `core.autocrlf=true` converting LF text resources to CRLF on checkout (not non-determinism in Gradle/Loom).
 
 ## 4. Forge & NeoForge 26.4 Evaluation
 
@@ -55,10 +59,10 @@ All breaking changes below were verified directly against `minecraft-merged-26.4
 ## 5. Task E Performance & Save Audit Summary (NeoForge 1.21.1)
 
 Measured via `./gradlew.bat checkPerfAndSaveAudit --no-daemon` (Temurin `21.0.13.1`, 16 cores, 5 core seeds, real 1.21.1 biomes, 45 basins):
-- `SAVE_ORIGIN_ROUNDTRIP`: `11/11` cases OK (`0.8.2`, `0.9.0`–`0.9.6`, `1.0.0`, `""`, `"abc"`), never auto-upgrades existing saves
-- `CACHE_EVICTION`: `useVillages` toggle invalidates `BasinLayout.CACHE`; world unload clears `BasinLayout` + `CanopyWalk` caches (`layout_gc=true`, `tree_gc=true`)
-- `SAVE_MAP_JOURNAL`: 5/5 `MapItemSavedData` and 5/5 `LecternBlockEntity` (including empty-after-removal) round-trips OK
-- `PERF_COLD_LAYOUT_MS`: p50 `257.96 ms`, p95 `636.57 ms`, max `916.45 ms`
-- `PERF_WARM_LAYOUT_US`: p50 `43.00 µs`, p95 `60.00 µs`, max `513.00 µs`
-- `PERF_CANOPY_MS`: p50 `41.93 ms`, p95 `94.19 ms`, max `128.27 ms`
-- `PERF_MAP_CHART_MS`: p50 `3.80 ms`, p95 `6.19 ms`, max `6.19 ms`
+- `SAVE_ORIGIN_ROUNDTRIP`: `11/11` cases OK (`0.8.2`, `0.9.0`–`0.9.6`, `1.0.0`, `""`, `"abc"`), strictly asserted `cases == 11`, never auto-upgrades existing saves
+- `CACHE_EVICTION`: `useVillages` toggle invalidates `BasinLayout.CACHE` (`cacheSize == 0`); world unload clears `BasinLayout` + `CanopyWalk` caches (`layout_cache=0`, `canopy_cache=0`, strictly asserted `layout_gc=true`, `tree_gc=true`, `walk_gc=true`)
+- `SAVE_MAP_JOURNAL`: strictly asserted `5/5` `MapItemSavedData` and `5/5` `LecternBlockEntity` (including empty-after-removal) round-trips OK
+- `PERF_COLD_LAYOUT_MS`: count `45`, p50 `245.82 ms`, p95 `650.98 ms`, max `944.92 ms`
+- `PERF_WARM_LAYOUT_US`: count `45`, p50 `39.00 µs`, p95 `108.00 µs`, max `504.00 µs`
+- `PERF_CANOPY_MS`: count `45`, p50 `41.89 ms`, p95 `95.35 ms`, max `109.01 ms`
+- `PERF_MAP_CHART_MS`: count `5`, p50 `3.27 ms`, p95 `6.85 ms`, max `6.85 ms`

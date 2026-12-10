@@ -96,39 +96,70 @@ public final class PerfAndSaveAudit {
                 throw new AssertionError("Origin parse changed after round-trip for '" + v + "'");
             }
         }
+        if (versions.length != 11) {
+            throw new AssertionError("Expected 11 origin version cases, got " + versions.length);
+        }
         System.out.println("SAVE_ORIGIN_ROUNDTRIP status=OK cases=" + versions.length);
     }
 
     private static void auditCacheEvictionAndToggle() {
         long seed = 12345L;
+        BasinLayout.clearWorldContext();
+        CanopyWalk.clearCache();
         BasinLayout.useRules(VillageSite.Rules.TOWNS);
         BasinLayout.useVillages(true);
         BasinLayout.useBiomes(seed, Preview.fakeBiomes(seed));
         BasinLayout l1 = Basin.cell(seed, 0, 0).layout(seed);
-        VillageSite v1 = l1.village();
+        if (BasinLayout.cacheSize() != 1) {
+            throw new AssertionError("Expected BasinLayout cache size 1 before toggle, got " + BasinLayout.cacheSize());
+        }
 
         // Toggle useVillages(false) WITHOUT calling useBiomes — cache MUST invalidate so village() & abandoned() stay null!
         BasinLayout.useVillages(false);
+        if (BasinLayout.cacheSize() != 0) {
+            throw new AssertionError("useVillages toggle did not clear BasinLayout.CACHE: size=" + BasinLayout.cacheSize());
+        }
         BasinLayout l2 = Basin.cell(seed, 0, 0).layout(seed);
         if (l2 == l1) throw new AssertionError("useVillages toggle did not invalidate BasinLayout.CACHE");
         if (l2.village() != null || l2.abandoned() != null) {
             throw new AssertionError("Structure-off layout still returned village or abandoned landing");
         }
 
-        // Unload cleanup: references must become GC-eligible after clearWorldContext + clearCache
+        // Populate CanopyWalk cache as well, then verify unload cleanup clears both caches and releases refs
+        TreeShape tree2 = l2.tree();
+        CanopyWalk walk2 = CanopyWalk.getOrCreate(l2, tree2, true, true);
+        if (BasinLayout.cacheSize() != 1 || CanopyWalk.cacheSize() != 1) {
+            throw new AssertionError("Expected populated caches (1, 1) before unload, got ("
+                + BasinLayout.cacheSize() + ", " + CanopyWalk.cacheSize() + ")");
+        }
+
         WeakReference<BasinLayout> weakLayout = new WeakReference<>(l2);
-        WeakReference<TreeShape> weakTree = new WeakReference<>(l2.tree());
+        WeakReference<TreeShape> weakTree = new WeakReference<>(tree2);
+        WeakReference<CanopyWalk> weakWalk = new WeakReference<>(walk2);
         l1 = null;
         l2 = null;
-        v1 = null;
+        tree2 = null;
+        walk2 = null;
         BasinLayout.clearWorldContext();
         CanopyWalk.clearCache();
-        for (int i = 0; i < 6 && (weakLayout.get() != null || weakTree.get() != null); i++) {
-            System.gc();
-            try { Thread.sleep(20); } catch (InterruptedException ignored) {}
+        if (BasinLayout.cacheSize() != 0 || CanopyWalk.cacheSize() != 0) {
+            throw new AssertionError("Caches not empty after unload cleanup: layout="
+                + BasinLayout.cacheSize() + " canopy=" + CanopyWalk.cacheSize());
         }
-        System.out.printf(Locale.ROOT, "CACHE_EVICTION status=OK layout_gc=%b tree_gc=%b%n",
-            weakLayout.get() == null, weakTree.get() == null);
+        for (int i = 0; i < 10 && (weakLayout.get() != null || weakTree.get() != null || weakWalk.get() != null); i++) {
+            System.gc();
+            try { Thread.sleep(25); } catch (InterruptedException ignored) {}
+        }
+        boolean layoutGc = weakLayout.get() == null;
+        boolean treeGc = weakTree.get() == null;
+        boolean walkGc = weakWalk.get() == null;
+        if (!layoutGc || !treeGc || !walkGc) {
+            throw new AssertionError("Unloaded objects were not reclaimed by GC: layout_gc="
+                + layoutGc + " tree_gc=" + treeGc + " walk_gc=" + walkGc);
+        }
+        System.out.printf(Locale.ROOT,
+            "CACHE_EVICTION status=OK layout_cache=0 canopy_cache=0 layout_gc=%b tree_gc=%b walk_gc=%b%n",
+            layoutGc, treeGc, walkGc);
     }
 
     private static void auditPerformanceAndMapJournalRoundTrip(RegistryAccess access) {
@@ -204,8 +235,24 @@ public final class PerfAndSaveAudit {
             }
             BasinLayout.clearWorldContext();
             CanopyWalk.clearCache();
+            if (BasinLayout.cacheSize() != 0 || CanopyWalk.cacheSize() != 0) {
+                throw new AssertionError("Per-seed unload left non-empty cache for seed " + seed);
+            }
         }
         Worldgen.overworld = null;
+
+        int expectedBasins = SEEDS.length * 9;
+        if (coldLayoutUs.size() != expectedBasins || warmLayoutUs.size() != expectedBasins || canopyUs.size() != expectedBasins) {
+            throw new AssertionError("Unexpected sample counts: cold=" + coldLayoutUs.size()
+                + " warm=" + warmLayoutUs.size() + " canopy=" + canopyUs.size() + " expected=" + expectedBasins);
+        }
+        if (mapChartUs.size() != SEEDS.length || mapRoundTrips != SEEDS.length) {
+            throw new AssertionError("Unexpected map round-trip counts: chart=" + mapChartUs.size()
+                + " roundtrips=" + mapRoundTrips + " expected=" + SEEDS.length);
+        }
+        if (lecternRoundTrips != 5) {
+            throw new AssertionError("Expected 5 lectern round-trips, got " + lecternRoundTrips);
+        }
 
         printStats("PERF_COLD_LAYOUT_MS", coldLayoutUs, 1000.0);
         printStats("PERF_WARM_LAYOUT_US", warmLayoutUs, 1.0);

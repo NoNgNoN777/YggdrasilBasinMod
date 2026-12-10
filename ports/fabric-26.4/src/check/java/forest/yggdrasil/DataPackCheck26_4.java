@@ -1,0 +1,190 @@
+package forest.yggdrasil;
+
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
+import java.io.InputStream;
+import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.*;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.RegistryDataLoader;
+import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.PathPackResources;
+import net.minecraft.server.packs.repository.PackSource;
+import net.minecraft.server.packs.repository.ServerPacksSource;
+import net.minecraft.server.packs.resources.MultiPackResourceManager;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.storage.loot.LootTable;
+
+/**
+ * Offline Minecraft 26.4 data-pack codec verification against the BUILT Fabric 26.4 JAR.
+ * Decodes yggdrasil:basin biome, structures, structure sets, template pools, processor lists,
+ * loot tables, and all structure .nbt templates using real MC 26.4 registries and codecs.
+ */
+public final class DataPackCheck26_4 {
+    public static void main(String[] args) throws Exception {
+        if (args.length < 1) {
+            System.err.println("Usage: DataPackCheck26_4 <fabric-26.4.jar>");
+            System.exit(2);
+        }
+        Path jarPath = Path.of(args[0]);
+
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+
+        // Register mod's block, item, placement codec, and processor codec on 26.4 BuiltInRegistries
+        Field frozenField = MappedRegistry.class.getDeclaredField("frozen");
+        frozenField.setAccessible(true);
+        Field intrusiveField = MappedRegistry.class.getDeclaredField("unregisteredIntrusiveHolders");
+        intrusiveField.setAccessible(true);
+        var bindValue = Holder.Reference.class.getDeclaredMethod("bindValue", Object.class);
+        bindValue.setAccessible(true);
+        List<Registry<?>> touched = List.of(
+            BuiltInRegistries.BLOCK, BuiltInRegistries.ITEM,
+            BuiltInRegistries.STRUCTURE_PLACEMENT, BuiltInRegistries.STRUCTURE_PROCESSOR);
+        for (Registry<?> r : touched) {
+            frozenField.setBoolean(r, false);
+        }
+        intrusiveField.set(BuiltInRegistries.BLOCK, new IdentityHashMap<>());
+        intrusiveField.set(BuiltInRegistries.ITEM, new IdentityHashMap<>());
+        Identifier leavesId = Identifier.fromNamespaceAndPath("yggdrasil", "yggdrasil_leaves");
+        if (!BuiltInRegistries.BLOCK.containsKey(leavesId)) {
+            Block leaves = new SunLeaves(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LEAVES)
+                .setId(ResourceKey.create(Registries.BLOCK, leavesId)));
+            var blockRef = Registry.registerForHolder(BuiltInRegistries.BLOCK, leavesId, leaves);
+            bindValue.invoke(blockRef, leaves);
+            var item = new net.minecraft.world.item.BlockItem(leaves, new net.minecraft.world.item.Item.Properties()
+                .setId(ResourceKey.create(Registries.ITEM, leavesId))
+                .useBlockDescriptionPrefix());
+            var itemRef = Registry.registerForHolder(BuiltInRegistries.ITEM, leavesId, item);
+            bindValue.invoke(itemRef, item);
+            YggdrasilCommon.bindLeaves(() -> leaves);
+        }
+        Identifier placementId = Identifier.fromNamespaceAndPath("yggdrasil", "basin_village");
+        if (!BuiltInRegistries.STRUCTURE_PLACEMENT.containsKey(placementId)) {
+            var ref = Registry.registerForHolder(BuiltInRegistries.STRUCTURE_PLACEMENT, placementId, BasinVillagePlacement.CODEC);
+            bindValue.invoke(ref, BasinVillagePlacement.CODEC);
+        }
+        Identifier procId = Identifier.fromNamespaceAndPath("yggdrasil", "swap_blocks");
+        if (!BuiltInRegistries.STRUCTURE_PROCESSOR.containsKey(procId)) {
+            var ref = Registry.registerForHolder(BuiltInRegistries.STRUCTURE_PROCESSOR, procId, SwapBlockProcessor.CODEC);
+            bindValue.invoke(ref, SwapBlockProcessor.CODEC);
+        }
+        intrusiveField.set(BuiltInRegistries.BLOCK, null);
+        intrusiveField.set(BuiltInRegistries.ITEM, null);
+        for (Registry<?> r : touched) {
+            frozenField.setBoolean(r, true);
+        }
+
+        // Load vanilla + built Fabric 26.4 JAR through real MC 26.4 RegistryDataLoader
+        try (FileSystem jarFs = FileSystems.newFileSystem(jarPath)) {
+            PackResources vanilla = ServerPacksSource.createVanillaPackSource().fullResources();
+            var modInfo = new PackLocationInfo("yggdrasil", Component.literal("yggdrasil"), PackSource.BUILT_IN, Optional.empty());
+            PackResources modPack = new PathPackResources(modInfo, jarFs.getPath("/"));
+            var resources = new MultiPackResourceManager(PackType.SERVER_DATA, List.of(vanilla, modPack));
+
+            RegistryAccess.Frozen builtIn = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+            var pendingTags = net.minecraft.tags.TagLoader.loadTagsForExistingRegistries(resources, builtIn);
+            List<HolderLookup.RegistryLookup<?>> builtInLookups =
+                net.minecraft.tags.TagLoader.buildUpdatedLookups(builtIn, pendingTags);
+            RegistryAccess.Frozen world = RegistryDataLoader.load(
+                resources, builtInLookups, RegistryDataLoader.WORLD_REGISTRIES, Runnable::run).join();
+            RegistryAccess.Frozen access = new RegistryAccess.ImmutableRegistryAccess(
+                Stream.concat(builtIn.registries(), world.registries()).map(RegistryAccess.RegistryEntry::value).toList()).freeze();
+
+            // 1. Verify yggdrasil:basin biome decoded cleanly
+            var biomeReg = access.lookupOrThrow(Registries.BIOME);
+            var basinKey = ResourceKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath("yggdrasil", "basin"));
+            var basinBiome = biomeReg.get(basinKey).orElseThrow(() -> new AssertionError("Failed to decode yggdrasil:basin biome in MC 26.4"));
+
+            // 2. Verify all 3 structures, structure_set, template_pools, processor_lists
+            var structReg = access.lookupOrThrow(Registries.STRUCTURE);
+            for (String name : List.of("rootbank_village", "rootbank_town", "rootbank_port")) {
+                var key = ResourceKey.create(Registries.STRUCTURE, Identifier.fromNamespaceAndPath("yggdrasil", name));
+                structReg.get(key).orElseThrow(() -> new AssertionError("Missing structure yggdrasil:" + name));
+            }
+            var setReg = access.lookupOrThrow(Registries.STRUCTURE_SET);
+            var set = setReg.get(ResourceKey.create(Registries.STRUCTURE_SET, Identifier.fromNamespaceAndPath("yggdrasil", "rootbank_villages")))
+                .orElseThrow(() -> new AssertionError("Missing structure_set yggdrasil:rootbank_villages")).value();
+            if (!(set.placement() instanceof BasinVillagePlacement)) {
+                throw new AssertionError("rootbank_villages did not decode BasinVillagePlacement: " + set.placement());
+            }
+            long pools = access.lookupOrThrow(Registries.TEMPLATE_POOL).listElementIds()
+                .filter(k -> k.identifier().getNamespace().equals("yggdrasil")).count();
+            long procs = access.lookupOrThrow(Registries.PROCESSOR_LIST).listElementIds()
+                .filter(k -> k.identifier().getNamespace().equals("yggdrasil")).count();
+            if (pools < 40 || procs < 3) {
+                throw new AssertionError("Unexpected mod pool/processor counts: pools=" + pools + " procs=" + procs);
+            }
+
+            // 3. Verify all loot tables and structure .nbt files inside the built JAR
+            var jsonOps = RegistryOps.create(JsonOps.INSTANCE, access);
+            int lootOk = 0, nbtOk = 0, failures = 0;
+            try (ZipFile zf = new ZipFile(jarPath.toFile())) {
+                Enumeration<? extends ZipEntry> en = zf.entries();
+                while (en.hasMoreElements()) {
+                    ZipEntry e = en.nextElement();
+                    if (e.isDirectory()) continue;
+                    String name = e.getName();
+                    if (name.startsWith("data/yggdrasil/loot_table/") && name.endsWith(".json")) {
+                        String json;
+                        try (InputStream in = zf.getInputStream(e)) {
+                            json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                        }
+                        var parsed = LootTable.DIRECT_CODEC.parse(jsonOps, JsonParser.parseString(json));
+                        if (parsed.error().isPresent()) {
+                            System.err.println("LOOT_FAIL " + name + ": " + parsed.error().get().message());
+                            failures++;
+                        } else {
+                            lootOk++;
+                        }
+                    } else if (name.startsWith("data/yggdrasil/structure/") && name.endsWith(".nbt")) {
+                        try (InputStream in = zf.getInputStream(e)) {
+                            var tag = NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap());
+                            var tpl = StructureTemplate.load(BuiltInRegistries.BLOCK, tag);
+                            if (tpl.getSize().getX() <= 0) {
+                                System.err.println("NBT_FAIL " + name + ": empty size");
+                                failures++;
+                            } else {
+                                nbtOk++;
+                            }
+                        } catch (Exception ex) {
+                            System.err.println("NBT_FAIL " + name + ": " + ex.getMessage());
+                            failures++;
+                        }
+                    }
+                }
+            }
+            if (lootOk != 7 || nbtOk != 50) {
+                throw new AssertionError("Unexpected asset counts in JAR: loot=" + lootOk + " (expected 7), nbt=" + nbtOk + " (expected 50)");
+            }
+            if (failures > 0) {
+                throw new AssertionError("MC 26.4 data-pack codec verification failed with " + failures + " error(s)");
+            }
+            System.out.printf(Locale.ROOT,
+                "DATAPACK_26_4_CHECK OK biome=%s pools=%d processors=%d loot_tables=%d structures_nbt=%d%n",
+                basinBiome.key().identifier(), pools, procs, lootOk, nbtOk);
+        }
+    }
+}
