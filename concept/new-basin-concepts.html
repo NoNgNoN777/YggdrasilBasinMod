@@ -120,9 +120,10 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
 </div></section>
 <section id="compatibility" class="band chapter" aria-labelledby="compatibility-title"><div class="wrap">
   <h2 id="compatibility-title">1.0.1 · ขยายรุ่น Minecraft และ loader</h2>
-  <p class="tag">แผนหลังจบรอบ 0.9.4 · ข้อมูลตรวจเมื่อ 9 ธันวาคม 2026 · ยังไม่ได้เริ่มพอร์ต</p>
-  <div class="rule"><b>ขอบเขตรอบนี้</b><p>เก็บงาน 0.9.4 เพื่อทดสอบและปล่อยรุ่นก่อน จากนั้นเตรียม 1.0.1 ให้มีเนื้อหาเดิมบนหลายแพลตฟอร์ม รายการด้านล่างเป็นข้อเสนอ ยังไม่ใช่รุ่นที่ดาวน์โหลดหรือรับรองว่าใช้งานได้</p></div>
+  <p class="tag">แผนสาย 1.0.x จากฐาน 0.9.6 · แผนลงมืออัปเดต 10 ธันวาคม 2026 · ยังไม่ได้เริ่มพอร์ต</p>
+  <div class="rule"><b>ขอบเขตรอบนี้</b><p>ใช้ 0.9.6 ที่เจ้าของลองบันไดแล้วเป็นฐาน จากนั้นเตรียม 1.0.1 ให้มีเนื้อหาเดิมบนหลายแพลตฟอร์ม รายการด้านล่างเป็นข้อเสนอ ยังไม่ใช่รุ่นที่ดาวน์โหลดหรือรับรองว่าใช้งานได้</p></div>
   <nav class="section-index" aria-label="หัวข้อแผน 1.0.1"><a href="#compat-targets">รุ่นเป้าหมาย</a><a href="#compat-steps">ลำดับทำ</a><a href="#compat-checks">เกณฑ์ผ่าน</a><a href="#compat-reading">ข้อมูลและงานส่งต่อ</a></nav>
+  <div class="rule"><b>แผนทำต่อในสาขาเดิม</b><p>A เก็บ baseline และกฎเซฟ → B build จาก checkout ใหม่และ CI → C แบ่ง planner กับ loader → D Fabric บน 1.21.1 → E ตรวจเซฟและประสิทธิภาพควบคู่ → F พอร์ตเกมรุ่นอื่นและประเมิน Forge แยกต่อคู่</p><p>ข้อเสนอรับงานแต่ละช่วงพร้อมไฟล์โค้ด ผลกระทบ และชุดตรวจอยู่ใน <a href="../docs/research/MULTIVERSION-1.0.1-PLAN.md#แผนลงมือจากฐาน-096">แผนละเอียดฉบับใหม่</a> และ <a href="../docs/HANDOFF-1.0.1.md">งานส่งต่อ</a> ตารางข้อมูลรุ่นด้านล่างเป็นงานวิจัยวันที่ 9 ธันวาคม ต้องยืนยันใหม่ตอนเริ่มพอร์ต</p></div>
   <h3 id="compat-targets">รุ่นเป้าหมายที่เสนอ</h3>
   <div class="scroll"><table style="border-collapse:collapse;width:100%;min-width:620px"><thead><tr><th>ลำดับ</th><th>Minecraft</th><th>Loader</th><th>เป้าหมาย</th></tr></thead><tbody>
     <tr><td>1</td><td>1.21.1</td><td>NeoForge</td><td>รักษาฐานเดิมระหว่างจัดระบบบิลด์</td></tr>
