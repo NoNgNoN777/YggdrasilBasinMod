@@ -89,19 +89,30 @@ Fixtures are separated into two layers so planner formula invariance can be veri
 
 ## 5. Reproduction Commands
 
+With the Gradle Wrapper (Task B — no local `D:/minecraft` installation required):
+
 ```powershell
-# Verify Layer 1 + Layer 2 baseline + reference JAR audit
-./tools/baseline/check-baseline.ps1 -JdkBin 'path/to/jdk-21/bin'
+# Clean build, JAR audit, and Layer 1 + Layer 2 baseline verification
+./gradlew.bat clean build verifyModJar checkPlannerBaseline checkIntegrationBaseline --no-daemon
 
-# Verify Layer 1 (pure planner) only, without Minecraft libraries
-./tools/baseline/check-baseline.ps1 -PlannerOnly -JdkBin 'path/to/jdk-21/bin'
-
-# Existing QA checks also verified on this baseline:
-./tools/expeditions/check-baseline.ps1 -JdkBin 'path/to/jdk-21/bin'
+# Additional offline QA suites
+./gradlew.bat checkBoatPassage checkCanopy checkOfflineVillage --no-daemon
 python tools/village/test_templates.py
 ```
 
-## 6. Limitations
+Or via the PowerShell wrapper:
 
-- Offline verification only: Minecraft client, GameTest, and dedicated server were **not** launched (per repository policy).
-- `build.ps1` currently requires PowerShell 7 (`-Encoding utf8NoBOM`) and a local `D:/minecraft/Install` directory; this will be addressed in Task B via Gradle Wrapper + ModDevGradle.
+```powershell
+# Verify Layer 1 + Layer 2 baseline
+./tools/baseline/check-baseline.ps1
+
+# Verify Layer 1 (pure planner) only, without Minecraft libraries
+./tools/baseline/check-baseline.ps1 -PlannerOnly
+```
+
+## 6. Limitations and Verification Scope
+
+- **Offline verification only:** Minecraft client, GameTest, and dedicated server were **not** launched (per repository policy).
+- **CanopyWalk per-chunk replay scope:** `IntegrationBaselineCheck.verifyCanopyChunkReplay` replays each chunk through `CanopyWalk.nearTree`, strict chunk ownership (`new ChunkPos(p).equals(chunkPos)`), Overworld build-height bounds (`-64..319`), and isolated per-chunk block maps in forward vs reversed chunk orders. It does **not** invoke `CanopyWalk.draw(ServerLevel, ...)` or live `ServerLevel` lifecycle events/cache lookups; runtime event-driven `CanopyWalk.draw` and world load/unload events remain pending in-game / dedicated server testing.
+- **A → B → A lifecycle scope:** Offline lifecycle tests set planner/world context directly (`useRules`, `useVillages`, `useBiomes`, `Worldgen.overworld`, `Worldgen.overworldSeed`) in the same order as `Yggdrasil.levelLoaded`, rather than firing NeoForge `LevelEvent.Load`/`Unload`/`CreateSpawnPosition` on a live server.
+- **GitHub Actions clean CI (Task B pending):** The full NeoForge build + baseline workflow is staged at `docs/ci/mod-build.yml` because the local OAuth token lacks GitHub's `workflow` scope. Clean CI is **not** complete until that file is moved to `.github/workflows/mod-build.yml` and passes on GitHub Actions for the reviewed commit SHA.
