@@ -1,0 +1,264 @@
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.150'
+    id 'idea'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = mod_archive_name
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+neoForge {
+    version = project.neo_version
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+// Single source of truth for mod metadata (META-INF/neoforge.mods.toml)
+def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    def replaceProperties = [
+        minecraft_version      : minecraft_version,
+        minecraft_version_range: minecraft_version_range,
+        neo_version            : neo_version,
+        neo_version_range      : neo_version_range,
+        loader_version_range   : loader_version_range,
+        mod_id                 : mod_id,
+        mod_name               : mod_name,
+        mod_description        : mod_description,
+        mod_license            : mod_license,
+        mod_version            : mod_version,
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from 'src/main/templates'
+    into layout.buildDirectory.dir('generated/sources/modMetadata')
+}
+
+// Single source of truth for Yggdrasil.VERSION (compile-time constant from gradle.properties)
+def generateModVersion = tasks.register('generateModVersion') {
+    def outDir = layout.buildDirectory.dir('generated/sources/version/java')
+    def ver = mod_version
+    inputs.property('mod_version', ver)
+    outputs.dir(outDir)
+    doLast {
+        def pkgDir = outDir.get().dir('forest/yggdrasil').asFile
+        pkgDir.mkdirs()
+        new File(pkgDir, 'ModVersion.java').setText(
+            "package forest.yggdrasil;\n\n" +
+            "/** Generated from gradle.properties (mod_version). Do not edit directly. */\n" +
+            "final class ModVersion {\n" +
+            "    static final String VALUE = \"${ver}\";\n" +
+            "    private ModVersion() {}\n" +
+            "}\n",
+            'UTF-8'
+        )
+    }
+}
+
+sourceSets.main.resources.srcDir generateModMetadata
+sourceSets.main.java.srcDir generateModVersion
+neoForge.ideSyncTask generateModMetadata
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+
+// Reproducible JAR archive order and timestamps
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+// Audit built mod JAR contents to prevent Probe/test/log/save/library/secret leakage
+def verifyModJar = tasks.register('verifyModJar') {
+    dependsOn tasks.named('jar')
+    def jarFileProvider = tasks.named('jar').flatMap { it.archiveFile }
+    def expectedVersion = mod_version
+    def expectedModId = mod_id
+    inputs.file(jarFileProvider)
+    doLast {
+        def jarFile = jarFileProvider.get().asFile
+        if (!jarFile.exists()) throw new GradleException("Mod JAR not found: ${jarFile}")
+
+        def fileMd = MessageDigest.getInstance('SHA-256')
+        fileMd.update(jarFile.bytes)
+        def fileSha = fileMd.digest().collect { String.format('%02x', it & 0xff) }.join()
+
+        def required = [
+            'META-INF/neoforge.mods.toml',
+            'yggdrasil.mixins.json',
+            'forest/yggdrasil/Yggdrasil.class',
+            'forest/yggdrasil/Worldgen.class',
+            'assets/yggdrasil/lang/en_us.json',
+            'assets/yggdrasil/lang/th_th.json',
+            'data/yggdrasil/worldgen/biome/basin.json',
+            'data/yggdrasil/worldgen/structure_set/rootbank_villages.json',
+        ] as Set
+        def forbiddenSubstrings = ['probe', 'canopysurvey', 'villagedatacheck', 'baselinecheck', 'routesurvey', 'landingsurvey', 'boatpassagecheck']
+        def forbiddenPrefixes = ['qa/', 'tools/', 'saves/', 'logs/']
+        def forbiddenSuffixes = ['.log', '.jar', '.env', '.pem', '.key']
+
+        def entries = new TreeMap<String, String>()
+        def tomlText = null
+        new ZipFile(jarFile).withCloseable { zf ->
+            zf.entries().each { entry ->
+                if (entry.directory) return
+                def name = entry.name
+                def lower = name.toLowerCase(Locale.ROOT)
+                if (forbiddenPrefixes.any { lower.startsWith(it) } ||
+                    forbiddenSuffixes.any { lower.endsWith(it) } ||
+                    forbiddenSubstrings.any { lower.contains(it) }) {
+                    throw new GradleException("Forbidden entry in mod JAR: ${name}")
+                }
+                def bytes = zf.getInputStream(entry).bytes
+                if (name == 'META-INF/neoforge.mods.toml') {
+                    tomlText = new String(bytes, 'UTF-8')
+                }
+                def md = MessageDigest.getInstance('SHA-256')
+                md.update(bytes)
+                entries[name] = md.digest().collect { String.format('%02x', it & 0xff) }.join()
+            }
+        }
+        required.each { req ->
+            if (!entries.containsKey(req)) {
+                throw new GradleException("Missing required entry in mod JAR: ${req}")
+            }
+        }
+        if (tomlText == null || !tomlText.contains("modId=\"${expectedModId}\"") || !tomlText.contains("version=\"${expectedVersion}\"") || tomlText.contains('${')) {
+            throw new GradleException("Invalid or unexpanded META-INF/neoforge.mods.toml:\n${tomlText}")
+        }
+        def treeMd = MessageDigest.getInstance('SHA-256')
+        entries.each { k, v ->
+            treeMd.update("${k}=${v}\n".getBytes('UTF-8'))
+        }
+        def treeSha = treeMd.digest().collect { String.format('%02x', it & 0xff) }.join()
+        logger.lifecycle("VERIFY_MOD_JAR file=${jarFile.name} entries=${entries.size()} file_sha256=${fileSha} canonical_tree_sha256=${treeSha}")
+    }
+}
+
+tasks.named('check').configure {
+    dependsOn verifyModJar
+}
+
+// Export resolved classpaths for PowerShell QA scripts (no D:/minecraft required)
+tasks.register('writeClasspath') {
+    dependsOn tasks.named('classes')
+    def compileOut = layout.buildDirectory.file('gradle-compile-classpath.txt')
+    def runtimeOut = layout.buildDirectory.file('gradle-runtime-classpath.txt')
+    doLast {
+        compileOut.get().asFile.parentFile.mkdirs()
+        compileOut.get().asFile.setText(sourceSets.main.compileClasspath.asPath, 'UTF-8')
+        runtimeOut.get().asFile.setText(sourceSets.main.runtimeClasspath.asPath, 'UTF-8')
+    }
+}
+
+// ------------------------------------------------------------------ Offline QA & Baseline Tasks
+
+def plannerClassesDir = layout.buildDirectory.dir('qa-planner-classes')
+def compilePlannerQa = tasks.register('compilePlannerQa', JavaCompile) {
+    source = files(
+        'src/main/java/forest/yggdrasil/Noise.java',
+        'src/main/java/forest/yggdrasil/Basin.java',
+        'src/main/java/forest/yggdrasil/BasinLayout.java',
+        'src/main/java/forest/yggdrasil/TreeShape.java',
+        'src/main/java/forest/yggdrasil/Terrain.java',
+        'src/main/java/forest/yggdrasil/RootLightPaths.java',
+        'src/main/java/forest/yggdrasil/VillageSite.java',
+        'src/main/java/forest/yggdrasil/OldLandingPlan.java',
+        'tools/preview/forest/yggdrasil/Preview.java',
+        'tools/expeditions/BoatPassageCheck.java',
+        'tools/baseline/PlannerBaselineCheck.java'
+    )
+    classpath = files()
+    destinationDirectory.set(plannerClassesDir)
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+
+tasks.register('checkPlannerBaseline', JavaExec) {
+    group = 'verification'
+    description = 'Verify Layer 1 (pure planner) baseline fixture without Minecraft dependencies.'
+    dependsOn compilePlannerQa
+    classpath = files(plannerClassesDir)
+    mainClass = 'forest.yggdrasil.PlannerBaselineCheck'
+    args '--verify', file('tools/baseline/planner-0.9.6.txt').absolutePath
+    maxHeapSize = '2g'
+}
+
+tasks.register('checkBoatPassage', JavaExec) {
+    group = 'verification'
+    description = 'Verify boat passage under both 0.8.2 and 0.9.4 rule sets.'
+    dependsOn compilePlannerQa
+    classpath = files(plannerClassesDir)
+    mainClass = 'forest.yggdrasil.BoatPassageCheck'
+    maxHeapSize = '1g'
+}
+
+def integrationQaDir = layout.buildDirectory.dir('qa-integration-classes')
+def compileIntegrationQa = tasks.register('compileIntegrationQa', JavaCompile) {
+    dependsOn tasks.named('classes')
+    source = files(
+        'tools/preview/forest/yggdrasil/Preview.java',
+        'tools/baseline/IntegrationBaselineCheck.java',
+        'tools/expeditions/CanopySurvey.java',
+        'tools/expeditions/LandingSurvey.java',
+        'tools/village/forest/yggdrasil/VillageDataCheck.java'
+    )
+    classpath = sourceSets.main.output + sourceSets.main.compileClasspath
+    destinationDirectory.set(integrationQaDir)
+    options.encoding = 'UTF-8'
+    options.release = 21
+    options.compilerArgs.add('-proc:none')
+}
+
+tasks.register('checkIntegrationBaseline', JavaExec) {
+    group = 'verification'
+    description = 'Verify Layer 2 (Minecraft 1.21.1 + NeoForge) integration baseline and built mod JAR.'
+    dependsOn compileIntegrationQa, tasks.named('jar')
+    classpath = files(integrationQaDir) + sourceSets.main.output + sourceSets.main.runtimeClasspath
+    mainClass = 'forest.yggdrasil.IntegrationBaselineCheck'
+    args '--verify',
+         file('tools/baseline/integration-1.21.1-0.9.6.txt').absolutePath,
+         projectDir.absolutePath,
+         '--jar',
+         tasks.named('jar').get().archiveFile.get().asFile.absolutePath
+    maxHeapSize = '3g'
+}
+
+tasks.register('checkCanopy', JavaExec) {
+    group = 'verification'
+    description = 'Run CanopySurvey on the 5 core seeds with 0.9.4 town rules.'
+    dependsOn compileIntegrationQa
+    classpath = files(integrationQaDir) + sourceSets.main.output + sourceSets.main.runtimeClasspath
+    mainClass = 'forest.yggdrasil.CanopySurvey'
+    systemProperty 'yggdrasil.rules', System.getProperty('yggdrasil.rules', '0.9.4')
+    maxHeapSize = '2g'
+}
+
+tasks.register('checkOfflineVillage', JavaExec) {
+    group = 'verification'
+    description = 'Run VillageDataCheck offline jigsaw/stronghold check on seed 12345.'
+    dependsOn compileIntegrationQa
+    classpath = files(integrationQaDir) + sourceSets.main.output + sourceSets.main.runtimeClasspath
+    mainClass = 'forest.yggdrasil.VillageDataCheck'
+    systemProperty 'yggdrasil.rules', System.getProperty('yggdrasil.rules', '0.9.4')
+    args '12345', '10', projectDir.absolutePath
+    maxHeapSize = '3g'
+}
