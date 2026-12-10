@@ -27,7 +27,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@94baf2253a3099d0c6d39c571216c57a3c29747e # v4.3.1
+      - uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4.3.1
       - name: Make gradlew executable
         run: chmod +x ./gradlew
       - name: Build NeoForge 1.21.1 mod JAR and audit contents
@@ -53,7 +53,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - uses: gradle/actions/setup-gradle@94baf2253a3099d0c6d39c571216c57a3c29747e # v4.3.1
+      - uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4.3.1
       - name: Make Fabric gradlew executable
         run: chmod +x ./ports/fabric-1.21.1/gradlew
       - name: Build and verify Fabric 1.21.1 JAR (Java 21 bytecode)
