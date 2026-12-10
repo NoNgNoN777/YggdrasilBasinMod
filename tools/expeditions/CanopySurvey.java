@@ -25,7 +25,7 @@ public class CanopySurvey {
         net.minecraft.server.Bootstrap.bootStrap();
         boolean wide=args.length>0 && args[0].equals("wide");
         BasinLayout.useRules(VillageSite.Rules.fromProperty());
-        long[] seeds=wide ? new java.util.Random(77).longs(24).toArray() : new long[]{12345,42,9876,2715643205197661502L};
+        long[] seeds=wide ? new java.util.Random(77).longs(24).toArray() : new long[]{12345,42,9876,2715643205197661502L,-5956141534498808409L};
         strongholdReach();
         Set<String> covered=new TreeSet<>();
         int count=0, basins=0, failures=0, widest=0;
@@ -54,6 +54,12 @@ public class CanopySurvey {
                     blocks.put(p,e.getValue());
                 }));
                 if(blocks.isEmpty()) continue;
+                if(blocks.values().stream().noneMatch(b -> b.is(Blocks.LANTERN))) throw new AssertionError("Missing lights");
+                for(var e:blocks.entrySet()) {
+                    var p=e.getKey();
+                    if(Math.hypot(p.getX()+.5-l.treeX,p.getZ()+.5-l.treeZ)>83) throw new AssertionError("Oversized walk");
+                    for(var limb:tree.limbs) if(limb.contains(p.getX(),p.getY(),p.getZ())) throw new AssertionError("Cut wood "+p);
+                }
                 int treeChunkX=((int)Math.floor(l.treeX))>>4, treeChunkZ=((int)Math.floor(l.treeZ))>>4;
                 for(var p:blocks.keySet())
                     widest=Math.max(widest,Math.max(Math.abs((p.getX()>>4)-treeChunkX),Math.abs((p.getZ()>>4)-treeChunkZ)));
@@ -112,6 +118,7 @@ public class CanopySurvey {
             planningTimes.get(planningTimes.size()/2),planningTimes.get(planningTimes.size()*95/100-1),planningTimes.get(planningTimes.size()-1));
         if(wide) {
             System.out.println("Wide failures "+failures);
+            if(count==0) throw new AssertionError("No walks generated");
             if(failures>0) throw new AssertionError(failures+" basins failed");
         } else if(covered.size()!=6) throw new AssertionError("Missing coverage");
     }

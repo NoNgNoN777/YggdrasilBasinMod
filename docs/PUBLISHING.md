@@ -1,6 +1,6 @@
-# เตรียมเผยแพร่ CurseForge · 0.8.2 Beta
+# เตรียมเผยแพร่ CurseForge · 0.9.6 Release
 
-อัปเดต 7 ธันวาคม 2569 เอกสารนี้ใช้แทนแผนเผยแพร่ 0.4.x ที่เก็บใน archive แล้ว การจัด repo ไม่ใช่การอัปโหลดหรือยืนยันว่าผ่าน moderation และจะไม่เปิดเกมอัตโนมัติ
+อัปเดต 10 ธันวาคม 2569 เอกสารนี้ใช้แทนแผนเผยแพร่ 0.4.x ที่เก็บใน archive แล้ว การจัด repo ไม่ใช่การอัปโหลดหรือยืนยันว่าผ่าน moderation และจะไม่เปิดเกมอัตโนมัติ
 
 ## ข้อมูลสำหรับหน้าสร้างโปรเจกต์
 
@@ -17,10 +17,10 @@
 
 ## ไฟล์อัปโหลด
 
-- ไฟล์: [yggdrasil-basin-0.8.2.jar](../release/yggdrasil-basin-0.8.2.jar)
-- Display name: `Yggdrasil Basin 0.8.2 — NeoForge 1.21.1`
-- Release type: **Beta**; game version: **1.21.1**; mod loader: **NeoForge**; Java: **21** หากมีช่องให้เลือก
-- Changelog: ใช้หัวข้อ 0.8.2 ใน [CHANGELOG.md](../CHANGELOG.md)
+- ไฟล์: [yggdrasil-basin-0.9.6.jar](../release/yggdrasil-basin-0.9.6.jar)
+- Display name: `Yggdrasil Basin 0.9.6 — NeoForge 1.21.1`
+- Release type: **Release**; game version: **1.21.1**; mod loader: **NeoForge**; Java: **21** หากมีช่องให้เลือก
+- Changelog: [คัดลอกข้อความภาษาอังกฤษ](curseforge/CHANGELOG-0.9.6.txt)
 - ตรวจ hash กับ [SHA256SUMS.txt](../release/SHA256SUMS.txt) ก่อนอัปโหลด
 - ไม่อัปโหลด source ZIP, probe.jar, ไลบรารี Minecraft, log หรือโลกทดสอบเป็นไฟล์มอด
 
@@ -40,7 +40,7 @@
 - [ ] อ่าน preview ของ description, เลือก license/version/loader และตรวจไฟล์อัปโหลด
 - [ ] เจ้าของส่งโปรเจกต์เพื่อให้ CurseForge moderation ตรวจ เมื่อพร้อม
 
-ผู้ใช้เลื่อน gameplay test ไปทำรวมภายหลัง จึงบอกสถานะ **ยังไม่ยืนยันในเกม** ไว้ทั้ง README และ description ไม่อ้างว่าเป็น Stable หรือผ่าน dedicated server แล้ว รายการทดสอบอยู่ใน [TESTING.md](TESTING.md)
+ยังไม่ได้ยืนยันผลบน dedicated server
 
 ## แหล่งอ้างอิง
 
