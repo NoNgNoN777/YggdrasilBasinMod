@@ -91,8 +91,8 @@ public final class IntegrationBaselineCheck {
             System.out.println("Generated integration baseline fixture: " + fixture);
             printSummary(report);
         } else {
-            String expected = Files.readString(fixture, StandardCharsets.UTF_8).replace("\r\n", "\n");
-            String actual = report.replace("\r\n", "\n");
+            String expected = stripHeaderVersion(Files.readString(fixture, StandardCharsets.UTF_8).replace("\r\n", "\n"));
+            String actual = stripHeaderVersion(report.replace("\r\n", "\n"));
             if (!expected.equals(actual)) {
                 System.err.println("INTEGRATION BASELINE MISMATCH against " + fixture);
                 String[] expLines = expected.split("\n", -1);
@@ -111,13 +111,17 @@ public final class IntegrationBaselineCheck {
                 }
                 System.exit(1);
             }
-            System.out.println("INTEGRATION BASELINE VERIFIED OK (" + fixture + ")");
-            printSummary(actual);
+            System.out.println("INTEGRATION BASELINE VERIFIED OK (" + fixture + ", runtime MOD_VERSION=" + YggdrasilCommon.VERSION + ")");
+            printSummary(report.replace("\r\n", "\n"));
         }
 
         if (jarToAudit != null) {
             auditJar(jarToAudit);
         }
+    }
+
+    private static String stripHeaderVersion(String text) {
+        return text.replaceFirst("(?m)^MOD_VERSION=.*$", "MOD_VERSION=<runtime>");
     }
 
     private static void printSummary(String report) {
