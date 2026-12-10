@@ -1,10 +1,54 @@
 # ส่งต่องานสาย 1.0.x · แผน 1.0.1 เดิม
 
-อัปเดต 10 ธันวาคม 2026 · งานเอกสารเท่านั้น ยังไม่ได้เริ่มพอร์ตหรือเปลี่ยนเลขรุ่นมอด
+อัปเดต 10 ธันวาคม 2026 · **งาน A เสร็จสมบูรณ์ และงาน B ผ่าน build/QA นอกเกมบนเครื่องแล้ว (รอเปิด CI ด้วยสิทธิ์ `workflow` และเปิด/รีวิว PR)** · ยังไม่ได้เริ่ม C–F หรือเปลี่ยนเลขรุ่นมอด (`0.9.6`)
 
 ## สาขาและฐาน
 
-ใช้ `docs/1.0.1-multiversion-plan` ต่อจากแผนเดิมของเจ้าของ ไม่สร้างแผนคู่ขนาน รอบนี้รวม main ถึง `e254fc6` ซึ่งมีโค้ดและ JAR 0.9.6 แล้ว พร้อมรักษาแท็บ compatibility ที่มีอยู่
+- **สาขาแผนเอกสาร:** `docs/1.0.1-multiversion-plan` (ฐาน `main` ที่ `e254fc6`)
+- **สาขาโค้ด/บิลด์ (งาน A + B):** `feat/1.0.1-baseline-and-build` แยกจาก `main` (`e254fc6`) และ push ขึ้น `origin` แล้ว:
+  - `3620b5b` — **งาน A:** เก็บ baseline และ fixtures 0.9.6 (`docs/baseline/BASELINE-0.9.6.md`, `tools/baseline/PlannerBaselineCheck.java`, `tools/baseline/IntegrationBaselineCheck.java`, `tools/baseline/check-baseline.ps1`, `tools/baseline/planner-0.9.6.txt`, `tools/baseline/integration-1.21.1-0.9.6.txt`) โดยไม่แตะโค้ด `src/`
+  - `7e96b99` — **งาน B:** ย้าย build ไป Gradle Wrapper `9.2.1` + NeoForge `MDK-1.21.1-ModDevGradle` (`6440947d`, ModDevGradle `2.0.150`, NeoForge `21.1.268`, MC `1.21.1`, Java 21), single source of truth ของเลขเวอร์ชันใน `gradle.properties`, `verifyModJar`, Gradle QA tasks, ปรับ `build.ps1` / `check-baseline.ps1` / `check-canopy.ps1` / `check-offline.ps1` ให้ไม่ต้องใช้ `D:/minecraft`, และวางไฟล์ CI พร้อมใช้ไว้ที่ `docs/ci/mod-build.yml`
+- **ลิงก์เปิด PR (Draft จนกว่า CI ผ่าน):** `https://github.com/NoNgNoN777/YggdrasilBasinMod/pull/new/feat/1.0.1-baseline-and-build` (เครื่องนี้ไม่มี `gh` CLI จึงยังไม่ได้สร้าง PR อัตโนมัติ)
+
+## ผลตรวจจริง (งาน A และ B)
+
+### งาน A — Baseline 0.9.6 (ก่อนย้าย build)
+- Reference JAR: `release/yggdrasil-basin-0.9.6.jar` · SHA-256 `d962cf9c2a3b3566993c459441e3eaf5544d105b444517caa1dbef6c3834400c` · 197 entries · canonical tree SHA-256 `524a2176e938c444b8d05657e0e8c02b1b7604d60f4e501b660f159dc6367501`
+- **Layer 1 (Pure Planner, 5 seed × 25 = 125 แอ่ง, `Preview.fakeBiomes`):**
+  - `0.8.2`: 59 towns (`MARKET=59`), 66 no-town, 59 docks, 9 town landings, 0 abandoned, `SPREADING=38/TIERED=41/TWIN=46`, neg/pos `80/45`
+  - `0.9.4`: 85 towns (`CRAFT=31/MARKET=26/PORT=28`), 40 no-town, 85 docks, 50 town landings, 25 abandoned
+  - `CHUNK_BORDER=OK`, `LIFECYCLE (A→B→C→A + Generate Structures=false)=OK`
+  - `OVERALL_DIGEST`: `0cd790513309d942c4ca333c25b4b775f9433875ed1b9108f3f008a6bc068cac`
+- **Layer 2 (MC 1.21.1 + NeoForge 21.1.268):**
+  - Origin matrix 20 กรณี (`0.8.2`, `0.9.0`–`0.9.6`, `0.9.10`, `1.0.0`–`1.0.2`, ว่าง/null/ผิดรูป): `ORIGIN_SUMMARY digest=a69d93906bc896657361d25ae625f2f29b1b1ea4cf9f92d7672c4be23ba4e9ea`
+  - CanopyWalk ครบ 3 ยุคบน 125 แอ่งจำลอง: `0.9.3/0.9.4-legacy` `68/125`, `0.9.4-towns-legacywalk` `68/125`, `0.9.5-spiral` `61/125`, `0.9.6-rooted` `44/125` (ทุกยุคตรวจ forward/reverse chunk order ผ่าน)
+  - ไบโอมจริง MC 1.21.1 (`0.9.4` radius 2 = 125 แอ่ง): 79 towns (`CRAFT=26/MARKET=24/PORT=29`), 46 no-town, town landings `52→52`, abandoned `28→28`, walks 0.9.6 `45→44` (ถูก stronghold ring ตัดจริง 1 แห่งใน seed 12345), guide/cargo books `52/27`, maps `10`, landing chunk-order `80`
+  - ไบโอมจริง MC 1.21.1 (`0.8.2` radius 1 = 45 แอ่ง): 15 towns, 30 no-town, town landings `4→4`, abandoned `0→0`, walks 0.9.6 `19→18`
+  - Stronghold boundary: `near_dropped=4`, `far_kept=4` (`LANDING_CHUNKS=12`, `STRONGHOLD_CHUNKS=19`), `INTEGRATION_LIFECYCLE=OK`
+  - `OVERALL_DIGEST`: `5f57ab00d68563936785af1f9620a8e0478b1a7b89552767c09b1e8a8781e9db`
+- ชุด QA เดิมที่รันผ่านบนฐาน 0.9.6: `tools/village/test_templates.py` (3/3 OK), `tools/expeditions/check-baseline.ps1` (100/100 match 0.8.2), `BoatPassageCheck` (0.8.2: 8, 0.9.4: 54/98 = 55.1%).
+
+### งาน B — Gradle Wrapper / ModDevGradle (หลังย้าย build)
+- คำสั่งรันจริง (JDK Temurin `21.0.13.1+2`, ไม่พึ่ง `D:/minecraft`):
+  - `./gradlew.bat build verifyModJar writeClasspath --no-daemon` → **BUILD SUCCESSFUL** (`yggdrasil-basin-0.9.6.jar`, 198 entries, SHA-256 `26db77b5ed5e8e2d54a3acdd37e1bacec79f2e50527c45adc0c7999218631457` คงที่เมื่อบิลด์ซ้ำ)
+  - `./gradlew.bat checkPlannerBaseline checkBoatPassage checkIntegrationBaseline checkCanopy checkOfflineVillage --no-daemon` → **BUILD SUCCESSFUL** ทุก task และ **Layer 1 / Layer 2 digest ตรงกับงาน A 100% ทุกบิต**
+  - `./build.ps1` → **BUILD SUCCESSFUL** บน Windows PowerShell 5.1
+- เทียบ entry ของ JAR ใหม่กับ `release/yggdrasil-basin-0.9.6.jar`: ไม่มีไฟล์หาย (`only_ref: []`), เพิ่มเฉพาะ `forest/yggdrasil/ModVersion.class`, ไฟล์ resource/data/loot/structure/lang/mixin ทั้ง 120 ไฟล์ตรงกันระดับ byte และเนื้อหา `META-INF/neoforge.mods.toml` ตรงกันทั้งหมด (ต่างเฉพาะ EOL, `MANIFEST.MF` และ metadata คอมไพเลอร์ใน `.class`)
+
+## ปัญหาที่พบและข้อจำกัดที่ยังค้าง
+
+1. **GitHub Actions CI ยังไม่ได้รันจริง (ค้าง):** Git OAuth token บนเครื่องไม่มี `workflow` scope (`refusing to allow an OAuth App to create or update workflow '.github/workflows/mod-build.yml' without 'workflow' scope`) จึงวางไฟล์ไว้ที่ `docs/ci/mod-build.yml` ในสาขา `feat/1.0.1-baseline-and-build` — **ห้ามถือว่า clean CI ผ่านจนกว่าเจ้าของหรือบัญชีที่มี `workflow` scope จะย้ายไฟล์ไป `.github/workflows/mod-build.yml` และเห็นผลรันเขียวบน GitHub Actions**
+2. **การตรวจในเกมยังไม่ได้ทำ:** ไม่ได้เปิด Minecraft client, GameTest หรือ dedicated server ตามกติกา repo
+3. **ข้อสังเกตจากโค้ดสำหรับงาน C–E:** `BasinLayout.useVillages(boolean)` ไม่ได้ล้าง `BasinLayout.CACHE` ด้วยตัวเอง (พึ่งลำดับเรียก `useBiomes` ต่อท้ายใน `Yggdrasil.levelLoaded`) และ `CanopyWalk.CACHE` ใช้ `WeakHashMap<TreeShape, CanopyWalk>` จึงพึ่งการสร้าง `BasinLayout`/`TreeShape` ใหม่ตอนโหลดโลก
+
+## งานถัดไป
+
+1. เจ้าของหรือผู้มีสิทธิ์ `workflow` ย้าย `docs/ci/mod-build.yml` → `.github/workflows/mod-build.yml` บนสาขา `feat/1.0.1-baseline-and-build` เปิด PR เข้า `main` และตรวจผล clean CI บน GitHub Actions ให้ผ่านจริง
+2. หลัง PR งาน A–B ผ่านรีวิวและ merge เข้า `main` แล้ว จึงเริ่ม **งาน C (แยก planner, Minecraft integration และ loader adapter)** โดยใช้ `./gradlew checkPlannerBaseline checkIntegrationBaseline checkCanopy checkOfflineVillage` เป็นเกณฑ์คุมผล
+
+---
+
+## บริบทเดิมจากการวางแผน 10 ธันวาคม 2026
 
 เจ้าของยืนยันผลบันได 0.9.6 ว่าโอเคและสั่งรวม main เพื่อเตรียม CurseForge แล้ว แต่ยังไม่มีหลักฐานจากหน้า public ว่า 0.9.6 ผ่าน moderation และเผยแพร่เสร็จ จึงไม่อ้างสถานะนั้น การลองบันไดไม่เท่ากับตรวจ dedicated server หรือทุกฟีเจอร์ครบ
 

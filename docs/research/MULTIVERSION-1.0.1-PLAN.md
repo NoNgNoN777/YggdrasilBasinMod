@@ -1,5 +1,10 @@
 # แผนรองรับหลาย Minecraft รุ่นและหลาย Loader สำหรับ 1.0.1
 
+> **สถานะล่าสุด · 10 ธันวาคม 2026 (รอบลงมือ A–B)**
+> - **งาน A (Baseline 0.9.6):** เสร็จสมบูรณ์และตรวจซ้ำผ่าน 100% บนสาขา `feat/1.0.1-baseline-and-build` (commit `3620b5b`, ฐาน `main` `e254fc6`) แยก Layer 1 Pure Planner (`tools/baseline/planner-0.9.6.txt`) และ Layer 2 MC 1.21.1 Integration (`tools/baseline/integration-1.21.1-0.9.6.txt`) พร้อมรายงาน `docs/baseline/BASELINE-0.9.6.md`
+> - **งาน B (Gradle Wrapper + ModDevGradle 2.0.150):** Build บนเครื่องโดยไม่ใช้ `D:/minecraft` ผ่าน (`7e96b99`), JAR audit และ baseline parity ตรง 100% ทั้ง Layer 1/2, `checkCanopy` และ `checkOfflineVillage` ผ่านทั้งหมด · **สถานะ clean GitHub Actions CI ยังค้าง** เพราะ OAuth token บนเครื่องไม่มี `workflow` scope (วางไฟล์ไว้ที่ `docs/ci/mod-build.yml` รอย้ายเข้า `.github/workflows/mod-build.yml` และเปิด PR)
+> - **งาน C–F:** ยังไม่เริ่ม รอให้ clean CI ของงาน B ผ่านและ PR ผ่านรีวิวก่อน
+>
 > **แผนลงมือฉบับปัจจุบัน · 10 ธันวาคม 2026** ใช้ branch เดิม `docs/1.0.1-multiversion-plan` อัปเดตฐานเป็น main `e254fc6` (0.9.6) แล้ว คำว่า “1.0” ในรอบสนทนานี้หมายถึงแผนสาย 1.0.x ที่ทำต่อในสาขานี้ ยังไม่เปลี่ยนหมายเลขรุ่นในโค้ด และไม่เปิดงานคนละชุดซ้ำกับแผน 1.0.1 เดิม
 >
 > อ่าน [แผนลงมือจากฐาน 0.9.6](#แผนลงมือจากฐาน-096) ก่อนข้อความวิจัยเดิมด้านล่าง ตัวเลขรุ่นเกม/loader/tooling ในการวิจัย 9 ธันวาคมเป็นข้อมูลอ้างอิงในวันนั้น ต้องตรวจจากต้นทางใหม่ตอนเริ่มงาน จึงยังไม่ถือว่ารุ่นเหล่านั้นเป็น target ที่รองรับแล้ว
