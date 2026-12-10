@@ -211,16 +211,18 @@ public final class Worldgen {
             }
         }
 
-        // Basin biome over the edited columns, from Y=-32 up.
+        // Basin biome over the edited columns, from Y=-32 up (MC 26.4 stores 16x16x16 per-block biomes per section).
         var biome = region.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(BIOME);
-        boolean[] mark = new boolean[16];
-        for (int qi = 0; qi < 4; qi++) for (int qj = 0; qj < 4; qj++)
-            mark[qi * 4 + qj] = layout.inBiome(x0 + qi * 4 + 2, z0 + qj * 4 + 2);
+        boolean[] mark = new boolean[256];
+        for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++)
+            mark[i * 16 + j] = layout.inBiome(x0 + i, z0 + j);
         for (int index = 0; index < chunk.getSectionsCount(); index++) {
+            int sy = chunk.getSectionYFromSectionIndex(index) * 16;
+            if (sy + 15 < -32) continue;
             var section = chunk.getSection(index);
-            section.fillBiome((qx, qy, qz) -> mark[(qx & 3) * 4 + (qz & 3)] && qy * 4 >= -32
-                    ? biome : section.getBiome(qx & 3, qy & 3, qz & 3),
-                x0 >> 2, chunk.getSectionYFromSectionIndex(index) * 4, z0 >> 2);
+            section.fillBiome((bx, by, bz) -> mark[(bx & 15) * 16 + (bz & 15)] && by >= -32
+                    ? biome : section.getBiome(bx & 15, by & 15, bz & 15),
+                x0, sy, z0);
         }
     }
 

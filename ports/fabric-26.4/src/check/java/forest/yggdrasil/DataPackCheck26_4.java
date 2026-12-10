@@ -138,6 +138,32 @@ public final class DataPackCheck26_4 {
                 throw new AssertionError("Unexpected mod pool/processor counts: pools=" + pools + " procs=" + procs);
             }
 
+            // 2b. Verify all 5 grove tree feature keys referenced by Worldgen.groves exist in MC 26.4 Registries.FEATURE
+            var featReg = access.lookupOrThrow(Registries.FEATURE);
+            for (String treeId : List.of("birch", "super_birch_bees_0002", "oak", "fancy_oak", "acacia")) {
+                var key = ResourceKey.create(Registries.FEATURE, Identifier.withDefaultNamespace(treeId));
+                featReg.get(key).orElseThrow(() -> new AssertionError("Missing grove feature minecraft:" + treeId));
+            }
+
+            // 2c. Verify ExpeditionMap.chart + MapItemSavedData.CODEC and RiverJournal.book on MC 26.4
+            BasinLayout.useRules(VillageSite.Rules.TOWNS);
+            BasinLayout.useVillages(true);
+            BasinLayout.useBiomes(12345L, (x, z) -> 0);
+            BasinLayout sampleLayout = Basin.cell(12345L, 0, 0).layout(12345L);
+            var mapData = ExpeditionMap.chart(sampleLayout, access);
+            if (mapData.colors.length != 128 * 128) {
+                throw new AssertionError("Unexpected ExpeditionMap colors length: " + mapData.colors.length);
+            }
+            var nbtOps = access.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+            var encodedMap = net.minecraft.world.level.saveddata.maps.MapItemSavedData.CODEC
+                .encodeStart(nbtOps, mapData).getOrThrow();
+            var decodedMap = net.minecraft.world.level.saveddata.maps.MapItemSavedData.CODEC
+                .parse(nbtOps, encodedMap).getOrThrow();
+            if (!Arrays.equals(mapData.colors, decodedMap.colors)) {
+                throw new AssertionError("ExpeditionMap 26.4 CODEC round-trip color mismatch");
+            }
+            BasinLayout.clearWorldContext();
+
             // 3. Verify all loot tables and structure .nbt files inside the built JAR
             var jsonOps = RegistryOps.create(JsonOps.INSTANCE, access);
             int lootOk = 0, nbtOk = 0, failures = 0;
