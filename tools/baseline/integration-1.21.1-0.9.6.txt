@@ -1,0 +1,51 @@
+# Yggdrasil Basin Layer 2 (Minecraft 1.21.1 + NeoForge) Integration Baseline Fixture
+FORMAT=1
+MOD_VERSION=0.9.6
+MC_VERSION=1.21.1
+SEEDS=[12345, 42, 9876, 2715643205197661502, -5956141534498808409]
+
+[ORIGIN_MATRIX]
+ORIGIN version=0.8.2 parsed=8002 rules=0.8.2 landings=false journals=false canopy=false towns=false spiral=false rooted=false
+ORIGIN version=0.9.0 parsed=9000 rules=0.8.2 landings=false journals=false canopy=false towns=false spiral=false rooted=false
+ORIGIN version=0.9.1 parsed=9001 rules=0.8.2 landings=true journals=false canopy=false towns=false spiral=false rooted=false
+ORIGIN version=0.9.2 parsed=9002 rules=0.8.2 landings=true journals=true canopy=false towns=false spiral=false rooted=false
+ORIGIN version=0.9.3 parsed=9003 rules=0.8.2 landings=true journals=true canopy=true towns=false spiral=false rooted=false
+ORIGIN version=0.9.4 parsed=9004 rules=0.9.4 landings=true journals=true canopy=true towns=true spiral=false rooted=false
+ORIGIN version=0.9.5 parsed=9005 rules=0.9.4 landings=true journals=true canopy=true towns=true spiral=true rooted=false
+ORIGIN version=0.9.6 parsed=9006 rules=0.9.4 landings=true journals=true canopy=true towns=true spiral=true rooted=true
+ORIGIN version=0.9.10 parsed=9010 rules=0.9.4 landings=true journals=true canopy=true towns=true spiral=true rooted=true
+ORIGIN version=1.0.0 parsed=1000000 rules=0.9.4 landings=true journals=true canopy=true towns=true spiral=true rooted=true
+ORIGIN version=1.0.1 parsed=1000001 rules=0.9.4 landings=true journals=true canopy=true towns=true spiral=true rooted=true
+ORIGIN version=1.0.2 parsed=1000002 rules=0.9.4 landings=true journals=true canopy=true towns=true spiral=true rooted=true
+ORIGIN version=<empty> parsed=-1 rules=0.8.2 landings=false journals=false canopy=false towns=false spiral=false rooted=false
+ORIGIN version=<null> parsed=-1 rules=0.8.2 landings=false journals=false canopy=false towns=false spiral=false rooted=false
+ORIGIN version=abc parsed=-1 rules=0.8.2 landings=false journals=false canopy=false towns=false spiral=false rooted=false
+ORIGIN version=0.9 parsed=-1 rules=0.8.2 landings=false journals=false canopy=false towns=false spiral=false rooted=false
+ORIGIN version=0.9.3.1 parsed=-1 rules=0.8.2 landings=false journals=false canopy=false towns=false spiral=false rooted=false
+ORIGIN version=0.9.-3 parsed=-1 rules=0.8.2 landings=false journals=false canopy=false towns=false spiral=false rooted=false
+ORIGIN version=1000.0.0 parsed=-1 rules=0.8.2 landings=false journals=false canopy=false towns=false spiral=false rooted=false
+ORIGIN version= 0.9.6 parsed=-1 rules=0.8.2 landings=false journals=false canopy=false towns=false spiral=false rooted=false
+ORIGIN_SUMMARY count=20 digest=a69d93906bc896657361d25ae625f2f29b1b1ea4cf9f92d7672c4be23ba4e9ea
+
+[CANOPY_WALK_GENERATIONS]
+CANOPY_GEN gen=0.9.3-0.9.4-legacy rules=0.8.2 modern=false rooted=false basins=125 walks=68 no_walks=57 walk_forms={SPREADING=21, TIERED=28, TWIN=19} no_walk_forms={SPREADING=17, TIERED=13, TWIN=27} order_checked=6 digest=3adbb7bc6cf90bd75ec8482d6f1e0bf5d82c37b1ed40c80daab0fba1aed3ded6
+CANOPY_GEN gen=0.9.4-towns-legacywalk rules=0.9.4 modern=false rooted=false basins=125 walks=68 no_walks=57 walk_forms={SPREADING=21, TIERED=28, TWIN=19} no_walk_forms={SPREADING=17, TIERED=13, TWIN=27} order_checked=6 digest=5e17ba1621d716cd9d04eacf94d702ecf2c62a8ec1443528e31473f8921e313e
+CANOPY_GEN gen=0.9.5-spiral rules=0.9.4 modern=true rooted=false basins=125 walks=61 no_walks=64 walk_forms={SPREADING=19, TIERED=20, TWIN=22} no_walk_forms={SPREADING=19, TIERED=21, TWIN=24} order_checked=6 digest=57ddcc2a295ddf77693aefd26b7664c163cff4b46b64c78f1cbe7e1871ebfbff
+CANOPY_GEN gen=0.9.6-rooted rules=0.9.4 modern=true rooted=true basins=125 walks=44 no_walks=81 walk_forms={SPREADING=19, TIERED=11, TWIN=14} no_walk_forms={SPREADING=19, TIERED=30, TWIN=32} order_checked=6 digest=b3493abd79c25629ace48cf1fbbe66f7707a15f90ab35ce98826e655b94fd118
+
+[REAL_BIOMES_1_21_1]
+REAL_SEED rules=0.9.4 radius=2 seed=12345 towns=18 no_towns=7 town_landings=12->12 abandoned=3->3 walks096=10->9 digest=0fb460b41fef19148535ab1ac6d4d5d621469ef347b17669a681cc6215862df9
+REAL_SEED rules=0.9.4 radius=2 seed=42 towns=13 no_towns=12 town_landings=8->8 abandoned=10->10 walks096=7->7 digest=fc934d0397b50656c8ef621bdff21134718bec92ef67e2ba5c82201241aa9815
+REAL_SEED rules=0.9.4 radius=2 seed=9876 towns=16 no_towns=9 town_landings=11->11 abandoned=6->6 walks096=9->9 digest=eee334316a0868d5aa32174f760dee4a92bdb1a3d3f1a9e0d4a29e2588c7d22e
+REAL_SEED rules=0.9.4 radius=2 seed=2715643205197661502 towns=15 no_towns=10 town_landings=10->10 abandoned=7->7 walks096=11->11 digest=40c1b49f09cd3e280bf8995174ff1790ef576ba916f1f16a489d09beb1ac6726
+REAL_SEED rules=0.9.4 radius=2 seed=-5956141534498808409 towns=17 no_towns=8 town_landings=11->11 abandoned=2->2 walks096=8->8 digest=5f28767cab06fb0a8fcb02fdcf7ba32dcad1b6d120444ffd225fc039fbb3b10a
+REAL_SUMMARY rules=0.9.4 radius=2 basins=125 towns=79 no_towns=46 sizes={CRAFT=26, MARKET=24, PORT=29} forms={SPREADING=38, TIERED=41, TWIN=46} town_landings_before=52 town_landings_after=52 abandoned_before=28 abandoned_after=28 walks096_before=45 walks096_after=44 guide_books=52 cargo_books=27 maps=10 landing_order_checked=80 digest=64e6d54e1e9c74d652f43aef86d090652102115cbeef752ab29311c69d6713eb
+REAL_SEED rules=0.8.2 radius=1 seed=12345 towns=5 no_towns=4 town_landings=2->2 abandoned=0->0 walks096=4->3 digest=bfdd88b4fb4c340fe7fbe268e6bce53f357b22e90a4e6156d272353d87f62c2f
+REAL_SEED rules=0.8.2 radius=1 seed=42 towns=0 no_towns=9 town_landings=0->0 abandoned=0->0 walks096=2->2 digest=14eef1665f64c5059748a262f477ba3bdf21d98da54bc077e39bef651b05e715
+REAL_SEED rules=0.8.2 radius=1 seed=9876 towns=2 no_towns=7 town_landings=0->0 abandoned=0->0 walks096=3->3 digest=10a458520c993ff32c47ee2fecc221db24d532a652dd33a26f918639178ac310
+REAL_SEED rules=0.8.2 radius=1 seed=2715643205197661502 towns=4 no_towns=5 town_landings=0->0 abandoned=0->0 walks096=6->6 digest=d66776003a42701b7cb09dd77d5430e1f71622911c2d013af192a838f10b324a
+REAL_SEED rules=0.8.2 radius=1 seed=-5956141534498808409 towns=4 no_towns=5 town_landings=2->2 abandoned=0->0 walks096=4->4 digest=028b3bb44afe7276b8e19a8ee5bb3cb9d156ff4e30c738785e2901f5315c7394
+REAL_SUMMARY rules=0.8.2 radius=1 basins=45 towns=15 no_towns=30 sizes={MARKET=15} forms={SPREADING=13, TIERED=16, TWIN=16} town_landings_before=4 town_landings_after=4 abandoned_before=0 abandoned_after=0 walks096_before=19 walks096_after=18 guide_books=4 cargo_books=11 maps=10 landing_order_checked=4 digest=ec3241141bac1e992a736f9804bb177f078248f051e565aa9fb2eb7f6e93d77d
+STRONGHOLD_BOUNDARY status=OK near_dropped=4 far_kept=4 landing_chunks=12 canopy_chunks=19
+INTEGRATION_LIFECYCLE status=OK digest=a451854a990ea652cd8c5c5a6076ea6db4840e5e1202d4c74c98d530511c4f30
+OVERALL_DIGEST 5f57ab00d68563936785af1f9620a8e0478b1a7b89552767c09b1e8a8781e9db
