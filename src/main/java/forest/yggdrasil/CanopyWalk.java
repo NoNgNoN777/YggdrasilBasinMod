@@ -24,6 +24,25 @@ final class CanopyWalk {
     }
     final Map<Long, List<Map.Entry<BlockPos,BlockState>>> chunks = new HashMap<>();
     private static final Map<TreeShape,CanopyWalk> CACHE = Collections.synchronizedMap(new WeakHashMap<>());
+
+    static void clearCache() {
+        CACHE.clear();
+    }
+
+    static int cacheSize() {
+        return CACHE.size();
+    }
+
+    static CanopyWalk getOrCreate(BasinLayout layout, TreeShape tree, boolean modern, boolean rooted) {
+        synchronized (tree) {
+            CanopyWalk plan = CACHE.get(tree);
+            if (plan == null) {
+                plan = new CanopyWalk(layout, tree, modern, rooted);
+                CACHE.put(tree, plan);
+            }
+            return plan;
+        }
+    }
     /**
      * Stronghold starts this many chunks from the trunk on either axis drop the whole walk. The widest walk reaches
      * 97 blocks from the trunk (radius 96 plus its rail), about 7 chunks beyond the 12 kept clear of an old landing.
@@ -35,12 +54,7 @@ final class CanopyWalk {
     static void draw(ServerLevel level, BasinLayout layout, ChunkAccess chunk) {
         if (!nearTree(layout,chunk.getPos())) return;
         if (!RiverJournal.clearOfStrongholds(level,(int)Math.floor(layout.treeX),(int)Math.floor(layout.treeZ),STRONGHOLD_CHUNKS)) return;
-        TreeShape tree = layout.tree();
-        CanopyWalk plan;
-        synchronized (tree) {
-            plan = CACHE.get(tree);
-            if (plan == null) { plan = new CanopyWalk(layout,tree,ExpeditionWorldOrigin.spiral(level),ExpeditionWorldOrigin.rooted(level)); CACHE.put(tree,plan); }
-        }
+        CanopyWalk plan = getOrCreate(layout, layout.tree(), ExpeditionWorldOrigin.spiral(level), ExpeditionWorldOrigin.rooted(level));
         var blocks = plan.chunks.get(chunk.getPos().toLong());
         if (blocks == null) return;
         for (var block : blocks) {

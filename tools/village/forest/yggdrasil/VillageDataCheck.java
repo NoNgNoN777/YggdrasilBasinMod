@@ -350,7 +350,9 @@ public class VillageDataCheck {
 
     /** The mod version constant, the world-origin feature gates and the journal text keys. */
     static void expeditionRules(Path repo) throws Exception {
-        var toml = Files.readString(repo.resolve("src/main/resources/META-INF/neoforge.mods.toml"));
+        Path tomlPath = repo.resolve("build/generated/sources/modMetadata/META-INF/neoforge.mods.toml");
+        if (!Files.exists(tomlPath)) tomlPath = repo.resolve("src/main/resources/META-INF/neoforge.mods.toml");
+        var toml = Files.readString(tomlPath);
         var m = java.util.regex.Pattern.compile("(?m)^version\\s*=\\s*\"([^\"]+)\"").matcher(toml);
         check(m.find() && m.group(1).equals(Yggdrasil.VERSION), "Yggdrasil.VERSION " + Yggdrasil.VERSION + " matches neoforge.mods.toml");
         // origin -> {landings, journals, canopy}
@@ -536,10 +538,11 @@ public class VillageDataCheck {
             ((MappedRegistry<?>) r).unfreeze();
         Block leaves = Registry.register(BuiltInRegistries.BLOCK, ResourceLocation.fromNamespaceAndPath("yggdrasil", "yggdrasil_leaves"),
             new SunLeaves(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LEAVES)));
-        Registry.register(BuiltInRegistries.STRUCTURE_PLACEMENT, ResourceLocation.fromNamespaceAndPath("yggdrasil", "basin_village"),
-            (StructurePlacementType<BasinVillagePlacement>) () -> BasinVillagePlacement.CODEC);
-        Registry.register(BuiltInRegistries.STRUCTURE_PROCESSOR, ResourceLocation.fromNamespaceAndPath("yggdrasil", "swap_blocks"),
-            (StructureProcessorType<SwapBlockProcessor>) () -> SwapBlockProcessor.CODEC);
+        StructurePlacementType<BasinVillagePlacement> placement = Registry.register(BuiltInRegistries.STRUCTURE_PLACEMENT,
+            ResourceLocation.fromNamespaceAndPath("yggdrasil", "basin_village"), () -> BasinVillagePlacement.CODEC);
+        StructureProcessorType<SwapBlockProcessor> processor = Registry.register(BuiltInRegistries.STRUCTURE_PROCESSOR,
+            ResourceLocation.fromNamespaceAndPath("yggdrasil", "swap_blocks"), () -> SwapBlockProcessor.CODEC);
+        YggdrasilCommon.bindRegistries(() -> leaves, () -> placement, () -> processor);
 
         var vanilla = ServerPacksSource.createVanillaPackSource();
         var mod = new PathPackResources(new PackLocationInfo("yggdrasil", Component.literal("yggdrasil"), PackSource.BUILT_IN, Optional.empty()),

@@ -15,9 +15,9 @@ import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement
  * "not a placement chunk" for every chunk; the corner chunk returned to /locate there is rejected by the structure
  * filters (Worldgen.villageStart).
  */
-final class BasinVillagePlacement extends RandomSpreadStructurePlacement {
+public final class BasinVillagePlacement extends RandomSpreadStructurePlacement {
     private static final int REGION = Basin.CELL / 16;
-    static final MapCodec<BasinVillagePlacement> CODEC = MapCodec.unit(BasinVillagePlacement::new);
+    public static final MapCodec<BasinVillagePlacement> CODEC = MapCodec.unit(BasinVillagePlacement::new);
 
     BasinVillagePlacement() {
         super(Vec3i.ZERO, FrequencyReductionMethod.DEFAULT, 1.0F, 10387313, Optional.empty(), REGION, 0, RandomSpreadType.LINEAR);
@@ -37,6 +37,6 @@ final class BasinVillagePlacement extends RandomSpreadStructurePlacement {
 
     @Override
     public StructurePlacementType<?> type() {
-        return Yggdrasil.VILLAGE_PLACEMENT.get();
+        return YggdrasilCommon.villagePlacement();
     }
 }

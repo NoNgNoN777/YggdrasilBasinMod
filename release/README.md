@@ -1,5 +1,13 @@
 # ไฟล์มอดสำหรับติดตั้ง
 
+## 1.0.1 · Multi-Loader Release (NeoForge 1.21.1 & Fabric 1.21.1)
+
+- **NeoForge 1.21.1:** [yggdrasil-basin-1.0.1.jar](yggdrasil-basin-1.0.1.jar) (Minecraft 1.21.1 · NeoForge 21.1.268+ ในสาย 21.1.x · Java 21)
+- **Fabric 1.21.1:** [yggdrasil-basin-1.0.1-fabric-1.21.1.jar](yggdrasil-basin-1.0.1-fabric-1.21.1.jar) (Minecraft 1.21.1 · Fabric Loader 0.20.1+ + Fabric API 1.21.1 · Java 21)
+- [Changelog ภาษาอังกฤษสำหรับ CurseForge](../docs/curseforge/CHANGELOG-1.0.1.txt) · [SHA256SUMS.txt](SHA256SUMS.txt)
+
+ใส่เฉพาะไฟล์ที่ตรงกับ loader เพียงไฟล์เดียวในโฟลเดอร์ `mods` ทั้งฝั่งผู้เล่นและเซิร์ฟเวอร์ สำรองเซฟก่อนอัปเดต และสร้างโลกใหม่โดยเปิด Generate Structures เพื่อทดสอบฟีเจอร์ครบ (Fabric 1.21.1 ผ่านการลองเล่นเบื้องต้นโดยเจ้าของแล้ว แต่ยังไม่ได้ทดสอบ dedicated server และ runtime ครบทุกกรณี)
+
 ## 0.9.6 · Rootbank Expeditions
 
 [ไฟล์สำหรับ CurseForge](yggdrasil-basin-0.9.6.jar) · [Changelog ภาษาอังกฤษ](../docs/curseforge/CHANGELOG-0.9.6.txt)

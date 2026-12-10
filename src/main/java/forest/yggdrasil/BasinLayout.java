@@ -44,6 +44,16 @@ public final class BasinLayout {
         return worldRules;
     }
 
+    /** Called when the Overworld unloads so no biome sampler or layout stays pinned across worlds. */
+    static void clearWorldContext() {
+        biomes = null;
+        CACHE.clear();
+    }
+
+    static int cacheSize() {
+        return CACHE.size();
+    }
+
     public static void useBiomes(long seed, Biomes source) {
         biomeSeed = seed;
         biomes = source;
@@ -1351,9 +1361,12 @@ public final class BasinLayout {
     private static volatile boolean villages = true;
     private boolean villageSearching;
 
-    /** Called when the Overworld loads, before useBiomes clears the cache: whether the world generates structures. */
+    /** Called when the Overworld loads: whether the world generates structures. Clears cache if toggled. */
     public static void useVillages(boolean on) {
-        villages = on;
+        if (villages != on) {
+            villages = on;
+            CACHE.clear();
+        }
     }
 
     /**

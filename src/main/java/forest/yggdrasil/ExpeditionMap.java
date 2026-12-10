@@ -6,7 +6,8 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.ItemCost;
@@ -17,22 +18,19 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.saveddata.maps.MapDecorationTypes;
 import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
-import net.neoforged.neoforge.event.village.VillagerTradesEvent;
 
-final class ExpeditionMap {
+public final class ExpeditionMap {
     private static final byte SCALE = 3;
 
-    static void trades(VillagerTradesEvent event) {
-        if (event.getType() != VillagerProfession.CARTOGRAPHER) return;
-        event.getTrades().get(3).add((merchant, random) -> {
-            if (!(merchant.level() instanceof ServerLevel level) || level.dimension() != Level.OVERWORLD
-                || !(level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator)) return null;
-            BasinLayout layout = Basin.nearest(level.getSeed(), merchant.getBlockX(), merchant.getBlockZ()).layout(level.getSeed());
-            MapItemSavedData data = chart(layout, level.registryAccess());
-            MapId id = level.getFreeMapId();
-            level.setMapData(id, data);
-            return offer(layout, id);
-        });
+    /** Loader-neutral VillagerTrades.ItemListing factory for journeyman (level 3) cartographers. */
+    public static MerchantOffer createOffer(Entity merchant, RandomSource random) {
+        if (!(merchant.level() instanceof ServerLevel level) || level.dimension() != Level.OVERWORLD
+            || !(level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator)) return null;
+        BasinLayout layout = Basin.nearest(level.getSeed(), merchant.getBlockX(), merchant.getBlockZ()).layout(level.getSeed());
+        MapItemSavedData data = chart(layout, level.registryAccess());
+        MapId id = level.getFreeMapId();
+        level.setMapData(id, data);
+        return offer(layout, id);
     }
 
     static MapItemSavedData chart(BasinLayout layout, HolderLookup.Provider registries) {
