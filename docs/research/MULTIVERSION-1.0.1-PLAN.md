@@ -4,6 +4,53 @@
 >
 > อ่าน [แผนลงมือจากฐาน 0.9.6](#แผนลงมือจากฐาน-096) ก่อนข้อความวิจัยเดิมด้านล่าง ตัวเลขรุ่นเกม/loader/tooling ในการวิจัย 9 ธันวาคมเป็นข้อมูลอ้างอิงในวันนั้น ต้องตรวจจากต้นทางใหม่ตอนเริ่มงาน จึงยังไม่ถือว่ารุ่นเหล่านั้นเป็น target ที่รองรับแล้ว
 
+## ขอบเขตรุ่นและวิธีพอร์ต — ตรวจเพิ่ม 10 ธันวาคม 2026
+
+**แผนไปถึง Minecraft Java 26.4 แต่ยังไม่มี JAR พอร์ตใหม่** ฐานที่มีคือมอด 0.9.6 บน Minecraft 1.21.1 + NeoForge เลข 1.0.x เป็นรุ่นของมอด ไม่ใช่เลขเกม และยังไม่ได้กำหนดว่า mod 1.0.2/1.0.3 จะตรงกับเกมรุ่นใด
+
+| ลำดับเสนอ | เป้าหมาย | สถานะและขอบเขต |
+|---|---|---|
+| 1 | NeoForge 1.21.1 | รักษาฐานเดิม ย้าย build และตรึงผลก่อนพอร์ต |
+| 2 | Fabric 1.21.1 | เป้าหมายเพิ่ม loader แรก ยังไม่ลงมือ |
+| 3 | Fabric 26.4 | เป้าหมายรุ่นเกมล่าสุดที่ตรวจพบ มีคู่มือ tooling ทางการ ยังไม่ทดลอง build มอด |
+| 4 | NeoForge 26.4 | อยู่ในแผน ต้องยืนยัน artifact, MDK และ plugin ของ target ก่อนเลือกเลข dependency |
+| ตามความต้องการ | 1.21.4, 1.21.8, 1.21.11 และ 26.1–26.3 | เป็นจุดประเมิน/พักตรวจ API ไม่ผูกมัดว่าจะปล่อยทุก patch; แต่ละคู่ต้องมีผลตรวจเอง |
+| งานแยก | Forge 1.21.1 / 26.4 | ประเมินหลัง Fabric parity; หน้า Forge มี 26.4 แล้ว ไม่แปลว่ามอดเราพร้อม |
+
+ยังไม่มีขอบเขต 1.20.x/Bedrock หรือรุ่นหลัง 26.4 การอ่าน migration ทุกช่วงไม่จำเป็นต้องสร้างไฟล์สาธารณะทุกช่วง แนะนำดูแลสองสายหลักก่อนคือ 1.21.1 กับ 26.4 แล้วเพิ่มรุ่นกลางเมื่อมีความต้องการจริง
+
+### หลักฐานเครื่องมือที่ยืนยันรอบนี้
+
+- [Minecraft 26.4](https://www.minecraft.net/en-us/article/minecraft-java-edition-26-4) มีประกาศ release ทางการ
+- [Fabric 26.4](https://fabricmc.net/2026/12/08/264.html) ระบุ Loom 1.19, Gradle 9.8.0, Loader 0.20.1 ณ วันเขียน ใช้เป็นชุดทดลองของ 26.4 เท่านั้น ไม่ยกไปครอบ 1.21.1
+- [Fabric 26.1](https://fabricmc.net/2026/03/14/261.html) อธิบายการเลิก obfuscation และ Java 25 รวมถึงเปลี่ยน plugin เป็น `net.fabricmc.fabric-loom`, dependency configuration แบบปกติ และ `jar` แทน `remapJar` สำหรับสายใหม่ ต้องแยก build ของสายเก่าออกจากสายนี้
+- [MDK NeoForge 1.21.1](https://github.com/NeoForgeMDKs/MDK-1.21.1-ModDevGradle) มีตัวอย่างตรงฐานเดิม [build.gradle](https://github.com/NeoForgeMDKs/MDK-1.21.1-ModDevGradle/blob/main/build.gradle) ใช้ Java 21 และ ModDevGradle 2.0.150 ณ รอบค้น ให้เลือก commit ของ template แล้วตรึง wrapper/plugin พร้อม NeoForge 21.1.268 เดิมก่อน ไม่เปลี่ยน API ของเกมไปพร้อมการย้าย build
+- [Forge downloads](https://files.minecraftforge.net/net/minecraftforge/forge/) ตอนตรวจใหม่แสดง **26.4 / 67.0.0** พร้อม MDK แทนข้อมูล 26.3 ในรายงานเก่า ยังไม่มีผลทดสอบ Forge ของโครงการนี้
+- [NeoForge Maven metadata](https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge) เปิดผ่านเว็บได้ แต่ผลเครื่องมือไม่แสดงรายการ artifact ที่ตรวจสอบเลขได้ ส่วน HTTP จาก shell ติด DNS จึง **ยังไม่ตรึง NeoForge 26.4** และไม่สรุปว่าไม่มีรุ่นรองรับ
+
+### วิธีลงมือที่ผูกกับโค้ดจริง
+
+1. **Build เดิมก่อน:** ใช้ MDK ของ 1.21.1 เป็นต้นแบบเฉพาะ tooling เก็บ mod ID `yggdrasil`, resource paths และ registry IDs เดิม ย้ายเลขเวอร์ชันไปแหล่งเดียว คำสั่งเป้าหมายหลังเพิ่ม wrapper คือ `./gradlew build` และชุด QA เดิมที่รับ classpath ใหม่ คำสั่งนี้ยังรันไม่ได้ใน repo ก่อนทำงาน B
+2. **แยก loader บนเกมเดิม:** ย้าย NeoForge registrations/events จาก `Yggdrasil.java` ไป adapter; สูตรกลางและ seed salt ต้องไม่เปลี่ยน ใช้ official Mojang names ใน shared source เมื่อ tooling รองรับ ตรวจชื่อ Yarn ใน Fabric Javadocs เทียบ mappings ก่อนคัดลอกตัวอย่าง
+3. **การค้า:** ทดลอง `TradeOfferHelper.registerVillagerOffers` ของ Fabric แทน event NeoForge โดยเก็บ factory ของ `ExpeditionMap` และเงื่อนไข cartographer ระดับ 3, Overworld, generator, ราคา และการสร้าง map ID ตรวจซื้อซ้ำ/โหลดซ้ำ ไม่สร้างข้อมูลแผนที่ตอนลงทะเบียน global ดู [Fabric 1.21.1 trade API](https://maven.fabricmc.net/docs/fabric-api-0.115.6%2B1.21.1/net/fabricmc/fabric/api/object/builder/v1/trade/TradeOfferHelper.html) เป็น API อ้างอิง ไม่ใช่การ pin dependency ทั้งโปรเจกต์
+4. **โหลดโลกไม่ใช่สร้างโลก:** [ServerWorldEvents.LOAD/UNLOAD](https://maven.fabricmc.net/docs/fabric-api-0.116.17%2B1.21.1/net/fabricmc/fabric/api/event/lifecycle/v1/ServerWorldEvents.html) ใช้พิจารณาโหลด/คืน world context แต่ไม่ใช่ตัวแทน `CreateSpawnPosition` อัตโนมัติ ต้องหาจุดสร้างโลกครั้งแรกก่อน generation และพิสูจน์ลำดับ การไม่มี `yggdrasil_world_origin` อาจเป็นเซฟเก่า ห้ามใช้ `computeIfAbsent` บนทุก LOAD แล้วประทับเป็นรุ่นใหม่
+5. **จุดฉีด terrain:** `TerrainMixin` ปัจจุบันฉีด RETURN ของ `applyCarvers` และกรอง `GenerationStep.Carving.AIR`; [primer 1.21.2](https://docs.neoforged.net/primer/docs/1.21.2/) ยืนยันว่า enum/argument ถูกถอด ต้องแก้ descriptor และให้ terrain ทำหลัง carvers ครั้งเดียวต่อขั้นที่ต้องการ ตรวจน้ำรั่วและ generation order ไม่ใช้ `require=0` เพื่อซ่อน target ที่หาไม่เจอ
+6. **เซฟและแผนที่:** [primer 1.21.5](https://docs.neoforged.net/primer/docs/1.21.5/) เปลี่ยน SavedData เป็น SavedDataType/codec และย้ายวิธีเก็บ map data โค้ด `ExpeditionWorldOrigin` ยังใช้ Factory + save NBT; `ExpeditionMap` ยังเรียก `map.save(CompoundTag, registries)` จึงต้องพอร์ตทั้งสองจุด เก็บชื่อไฟล์และ field `version` เดิม อ่าน fixture เก่าแล้วเขียนกลับตรวจค่าไม่สูญหาย อ้าง [SavedData 1.21.5](https://docs.neoforged.net/docs/1.21.5/datastorage/saveddata/) พร้อมตรวจ API ของ target จริง
+7. **หนังสือและ block entity:** `RiverJournal` ใช้ `WRITTEN_BOOK_CONTENT`/`ITEM_NAME` และแม่แบบมีข้อมูลหีบ/แท่นอ่าน ให้ตรวจ schema และ serialization ใหม่ทีละ target โดยเฉพาะ [ValueInput/ValueOutput ใน 1.21.6](https://docs.neoforged.net/primer/docs/1.21.6/) แปลงเฉพาะ API ที่ใช้งานจริง ไม่ทำ text replace ทุก CompoundTag และตรวจหนังสือไทย/อังกฤษ หีบ loot กับสถานะหยิบของไปแล้ว
+8. **Client:** `LeafColors` ลงทะเบียนทั้ง block/item tint ผ่าน NeoForge ให้ทำ Fabric client entrypoint แยก ตรวจสีในโลก/ใน inventory และกรณีไม่มี level; schema item model และ renderer เปลี่ยนข้ามรุ่น ต้องตรวจใหม่ ไม่อาศัย server compile ผ่านแทนผล client
+9. **ข้ามไป 26.x:** แยก JDK/tooling ของแต่ละสาย อ่าน [ดัชนี migration](https://docs.neoforged.net/primer/docs/) ทุกช่วงตั้งแต่ 1.21.2 ถึง target แล้วทำรายการ descriptor/codec/resource ที่กระทบ แม้ไม่ปล่อยรุ่นกลาง ไม่มี JAR 1.21.1 ใช้ตรงใน 26.4 ด้วยการขยาย metadata อย่างเดียว
+10. **26.4 โดยเฉพาะ:** Fabric ระบุการถอด PoiHelper และ renderer registries บางตัว พร้อม biome modifiers แบบ data-driven ให้ audit ว่า adapter ที่เพิ่มได้เรียก API เก่าเหล่านี้หรือไม่ ไม่เปลี่ยน terrain carving ของมอดเป็น biome JSON เพียงเพราะมี API ใหม่นี้ เพราะหน้าที่ต่างกัน
+
+### ลำดับทดลองและเกณฑ์หยุดเพื่อแก้ต้นเหตุ
+
+ทำ A–E บน 1.21.1 ให้จบก่อน F แล้วเลือก Fabric 26.4 เป็น spike ข้ามรุ่นหนึ่งคู่ แบ่ง commit เป็น build → registry/data → SavedData/maps → mixins → client → QA หากพบ source error หลายช่วงให้ใช้ 1.21.4/1.21.5/1.21.11 เป็นจุดทดลองภายในเพื่อระบุช่วงที่เสีย ไม่เปิด support matrix สาธารณะเพิ่มโดยอัตโนมัติ
+
+รายงานต่อ target ต้องบันทึก Minecraft, loader, API, JDK, plugin, wrapper, mappings, commit ฐาน, คำสั่ง build, SHA256 JAR, tests ผ่าน/ค้างและข้อจำกัด ทุก source dependency ต้องเป็น artifact ของ target จริง ห้ามใช้เลข “latest” แบบลอย
+
+**ข้อจำกัดการเทียบ seed:** สูตร planner บน input ไบโอมและ rules เดียวกันต้องเท่ากัน แต่ Minecraft ต่างรุ่นอาจมี biome/generation input ต่างกัน จึงไม่บังคับให้หมู่บ้านบนไบโอมจริงมีพิกัดเท่าฐานทุกตัว แยก fixture สูตรกลางออกจาก fixture integration ของเกมแต่ละรุ่น และเพิ่ม Minecraft/loader/rules ในผล Seed Map เมื่อเริ่มรองรับหลายรุ่น
+
+หาก build ผ่านแต่ไม่ทราบว่า mixin ทำงาน หรือ origin ถูกอ่านก่อนวางชังก์ ให้ค้างสถานะ integration ไม่ข้ามไปประกาศรองรับ การทดสอบในเกม/เซิร์ฟเวอร์ให้เจ้าของทำเมื่อพร้อมตามกติกาเดิม งานวิจัยนี้ไม่ถือเป็นผล runtime หรือการรับรองย้ายเซฟข้าม loader
+
 ## แผนลงมือจากฐาน 0.9.6
 
 ### เป้าหมายและขอบเขต
@@ -134,7 +181,9 @@ Forge เป็นงานแยกเมื่อยืนยัน target แ
 - รอเลือกหมายเลข 1.0.0/1.0.1, จำนวนคู่ที่ดูแล และจะรับรอง cross-loader save หรือเพียงโลกใหม่ก่อนลงมือพอร์ตจริง ตัวเลือกเริ่มต้นคือคงชื่อแผน 1.0.1 และใช้โลกใหม่สำหรับ target ใหม่
 - งานถัดไปที่ทำได้ทันทีเมื่อเจ้าของสั่งลงมือคือ **A baseline/fixtures จาก 0.9.6** ไม่ใช่เปลี่ยน dependency ทุกตัวพร้อมเพิ่ม loader
 
-ตรวจข้อมูลวันที่ 9 ธันวาคม 2026 · เอกสารวิจัยและข้อเสนอ ยังไม่ได้เริ่มพอร์ตหรือเปลี่ยนโค้ดมอด
+## ภาคบันทึกงานวิจัยเดิม 9 ธันวาคม 2026
+
+ข้อความด้านล่างเก็บบริบทเดิม ไม่ใช่ลำดับงานล่าสุด ให้ใช้ A–F ฐาน 0.9.6 และงานวิจัยเพิ่ม 10 ธันวาคมด้านบน โดยเฉพาะสถานะ Forge ที่เปลี่ยนแล้ว ยังไม่ได้เริ่มพอร์ตหรือเปลี่ยนโค้ดมอด
 
 ## ข้อเสนอหลัก
 
