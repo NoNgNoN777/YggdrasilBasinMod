@@ -73,7 +73,32 @@ def generateModVersion = tasks.register('generateModVersion') {
 
 sourceSets.main.resources.srcDir generateModMetadata
 sourceSets.main.java.srcDir generateModVersion
+sourceSets.main.java.srcDir 'src/neoforge/java'
 neoForge.ideSyncTask generateModMetadata
+
+// Enforce loader-neutral boundary: src/main/java must never import NeoForge or Fabric APIs
+def verifyLoaderSeparation = tasks.register('verifyLoaderSeparation') {
+    def mainSrc = fileTree('src/main/java') { include '**/*.java' }
+    inputs.files(mainSrc)
+    doLast {
+        def violations = []
+        mainSrc.each { f ->
+            f.eachLine('UTF-8') { line, num ->
+                if (line.contains('net.neoforged.') || line.contains('net.fabricmc.')) {
+                    violations << "${f.name}:${num}: ${line.trim()}"
+                }
+            }
+        }
+        if (!violations.isEmpty()) {
+            throw new GradleException("Loader-specific imports found in loader-neutral src/main/java:\n" + violations.join('\n'))
+        }
+        logger.lifecycle("VERIFY_LOADER_SEPARATION OK (0 loader-specific imports in src/main/java)")
+    }
+}
+
+tasks.named('compileJava').configure {
+    dependsOn verifyLoaderSeparation
+}
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
