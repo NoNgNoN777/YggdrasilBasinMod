@@ -1,4 +1,5 @@
 # compiled output and local test installs
+.gradle/
 build/
 .scratch/
 __pycache__/
@@ -16,5 +17,6 @@ build/offline-review/
 build/review-*.log
 tools/village/__pycache__/
 
-# Ready-to-install builds are kept on purpose
+# Ready-to-install builds and Gradle wrapper are kept on purpose
 !release/*.jar
+!gradle/wrapper/gradle-wrapper.jar

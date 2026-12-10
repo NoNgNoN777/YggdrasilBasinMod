@@ -1,41 +1,46 @@
-param([string]$Install = 'D:/minecraft/Install', [string]$JdkBin = "$env:JAVA_HOME/bin", [switch]$WithProbe)
+param(
+    [string]$JdkBin = $(if ($env:JAVA_HOME) { "$env:JAVA_HOME/bin" } else { '' }),
+    [switch]$WithProbe
+)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-$version = '21.1.268'
-$libs = "$Install/libraries"
-$classpath = @(
-    "$libs/net/neoforged/neoforge/$version/neoforge-$version-client.jar"
-    "$libs/net/neoforged/neoforge/$version/neoforge-$version-universal.jar"
-    "$libs/net/minecraft/client/1.21.1-20240808.144430/client-1.21.1-20240808.144430-srg.jar"
-)
-foreach ($profile in @("neoforge-$version",'1.21.1')) {
-    $manifest = Get-Content "$Install/versions/$profile/$profile.json" -Raw | ConvertFrom-Json
-    foreach ($lib in $manifest.libraries) {
-        $path = $lib.downloads.artifact.path
-        if ($path -and (Test-Path "$libs/$path")) { $classpath += "$libs/$path" }
+
+if (-not $JdkBin -or -not (Test-Path (Join-Path $JdkBin 'javac.exe'))) {
+    $cand = Get-ChildItem (Join-Path $HOME '.jdks') -Directory -Filter 'jdk-21*' -ErrorAction SilentlyContinue |
+        Sort-Object Name -Descending | Select-Object -First 1
+    if ($cand -and (Test-Path (Join-Path $cand.FullName 'bin/javac.exe'))) {
+        $JdkBin = Join-Path $cand.FullName 'bin'
+    } else {
+        throw 'JDK 21 not found. Pass -JdkBin path/to/jdk-21/bin or set JAVA_HOME.'
     }
 }
-# Start clean so classes of removed sources (0.1.0 had SurfaceMixin) do not end up in the jar.
-if (Test-Path build/classes) { Remove-Item build/classes -Recurse -Force }
-New-Item -ItemType Directory -Force build/classes | Out-Null
-$sources = (Get-ChildItem src/main/java -Recurse -Filter '*.java').FullName
-$argsFile = @('--release','21','-encoding','UTF-8','-proc:none','-classpath',('"' + ($classpath -join ';') + '"'),'-d','build/classes') + ($sources | ForEach-Object { '"' + $_ + '"' })
-$argsFile.Replace('\','/') | Set-Content build/javac.args -Encoding utf8NoBOM
-& "$JdkBin/javac.exe" '@build/javac.args'
-if ($LASTEXITCODE) { throw 'Compilation failed' }
-& "$JdkBin/jar.exe" --create --file build/yggdrasil-basin-0.9.6.jar -C build/classes . -C src/main/resources .
-if ($LASTEXITCODE) { throw 'Packaging failed' }
+$env:JAVA_HOME = (Split-Path -Parent (Resolve-Path $JdkBin).Path)
+
+& ./gradlew.bat build verifyModJar writeClasspath --no-daemon
+if ($LASTEXITCODE) { throw 'Gradle build failed' }
+
+$props = @{}
+foreach ($line in Get-Content gradle.properties) {
+    if ($line -match '^\s*([^#=]+?)\s*=\s*(.+?)\s*$') { $props[$matches[1]] = $matches[2] }
+}
+$archiveName = "$($props['mod_archive_name'])-$($props['mod_version']).jar"
+$builtJar = Join-Path 'build/libs' $archiveName
+if (-not (Test-Path -LiteralPath $builtJar)) { throw "Expected JAR not found: $builtJar" }
+Copy-Item -LiteralPath $builtJar -Destination (Join-Path 'build' $archiveName) -Force
+Write-Host "Built mod JAR: $builtJar (copied to build/$archiveName)"
 
 if ($WithProbe) {
+    $cp = (Get-Content build/gradle-compile-classpath.txt -Raw).Trim()
     $qaClasses = New-Item -ItemType Directory -Force build/qa/classes
     $mods = New-Item -ItemType Directory -Force build/qa/game/mods
-    $modJar = (Resolve-Path build/yggdrasil-basin-0.9.6.jar).Path
+    $modJar = (Resolve-Path $builtJar).Path
     $probeArgs = @('--release','21','-encoding','UTF-8','-proc:none','-classpath',
-        ('"' + (($classpath + $modJar) -join ';') + '"'),'-d','build/qa/classes','tools/qa/Probe.java')
-    $probeArgs.Replace('\','/') | Set-Content build/qa/javac.args -Encoding utf8NoBOM
-    & "$JdkBin/javac.exe" '@build/qa/javac.args'
+        ('"' + (($cp + ';' + $modJar).Replace('\','/')) + '"'),'-d','build/qa/classes','tools/qa/Probe.java')
+    $argsPath = Join-Path $PSScriptRoot 'build/qa/javac.args'
+    [IO.File]::WriteAllLines($argsPath, $probeArgs, [Text.UTF8Encoding]::new($false))
+    & (Join-Path $JdkBin 'javac.exe') "@$argsPath"
     if ($LASTEXITCODE) { throw 'Probe compilation failed' }
-    & "$JdkBin/jar.exe" --create --file "$($mods.FullName)/probe.jar" -C $qaClasses.FullName . -C tools/qa/res .
+    & (Join-Path $JdkBin 'jar.exe') --create --file "$($mods.FullName)/probe.jar" -C $qaClasses.FullName . -C tools/qa/res .
     if ($LASTEXITCODE) { throw 'Probe packaging failed' }
-    Copy-Item -LiteralPath $modJar -Destination $mods.FullName
+    Copy-Item -LiteralPath $modJar -Destination $mods.FullName -Force
 }
