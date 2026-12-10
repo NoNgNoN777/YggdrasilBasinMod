@@ -16,7 +16,9 @@ final class ExpeditionWorldOrigin extends SavedData {
     /** First versions that generate each feature. */
     static final int LANDINGS = code(0, 9, 1), JOURNALS = code(0, 9, 2), CANOPY = code(0, 9, 3), TOWNS = code(0, 9, 4);
     private static final Factory<ExpeditionWorldOrigin> FACTORY = new Factory<>(
-        () -> new ExpeditionWorldOrigin(YggdrasilCommon.VERSION), (tag, registries) -> new ExpeditionWorldOrigin(tag.getString("version")));
+        () -> new ExpeditionWorldOrigin(YggdrasilCommon.VERSION),
+        (tag, registries) -> new ExpeditionWorldOrigin(tag.getString("version")),
+        null);
 
     /** The loaded Overworld and its birth version, swapped together so a reader never sees one without the other. */
     private record Loaded(ServerLevel level, int origin) {}

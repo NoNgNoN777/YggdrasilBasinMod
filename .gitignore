@@ -20,3 +20,4 @@ tools/village/__pycache__/
 # Ready-to-install builds and Gradle wrapper are kept on purpose
 !release/*.jar
 !gradle/wrapper/gradle-wrapper.jar
+!ports/*/gradle/wrapper/gradle-wrapper.jar
