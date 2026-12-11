@@ -99,6 +99,17 @@ public final class Worldgen {
         return basin.reaches(x0 + 8, z0 + 8, 40) ? basin.layout(seed) : null;
     }
 
+    /** Marks the columns of a chunk that take the basin biome; false when none does and the sections can be left alone. */
+    static boolean biomeMark(BasinLayout layout, int x0, int z0, boolean[] mark) {
+        boolean any = false;
+        for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) {
+            boolean in = layout.inBiome(x0 + i, z0 + j);
+            mark[i * 16 + j] = in;
+            any |= in;
+        }
+        return any;
+    }
+
     // ------------------------------------------------------------------ terrain (end of the carver step)
 
     /** Runs after vanilla carvers, so caves and ravines cut earlier are sealed along with aquifer water. */
@@ -229,13 +240,7 @@ public final class Worldgen {
 
         // Basin biome over the edited columns, from Y=-32 up (MC 26.4 stores 16x16x16 per-block biomes per section).
         boolean[] mark = new boolean[256];
-        boolean anyBiome = false;
-        for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) {
-            boolean in = layout.inBiome(x0 + i, z0 + j);
-            mark[i * 16 + j] = in;
-            if (in) anyBiome = true;
-        }
-        if (anyBiome) {
+        if (biomeMark(layout, x0, z0, mark)) {
             var biome = region.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(BIOME);
             for (int index = 0; index < chunk.getSectionsCount(); index++) {
                 int sy = chunk.getSectionYFromSectionIndex(index) * 16;

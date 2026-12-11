@@ -97,3 +97,11 @@ jobs:
       - name: Build and verify NeoForge 26.4 mod JAR
         working-directory: ports/neoforge-26.4
         run: ./gradlew build --no-daemon --stacktrace
+      - name: Verify the NeoForge JAR's data pack with the 26.4 codecs
+        run: |
+          # The checker lives in the Fabric project; point it at the JAR built above, whatever its version.
+          jars=(ports/neoforge-26.4/build/libs/*-neoforge-*.jar)
+          [ "${#jars[@]}" -eq 1 ] && [ -f "${jars[0]}" ] || { echo "Expected exactly one NeoForge JAR, found: ${jars[*]}"; exit 1; }
+          chmod +x ./ports/fabric-26.4/gradlew
+          cd ports/fabric-26.4
+          ./gradlew checkDataPack26_4 -PtargetJar="$GITHUB_WORKSPACE/${jars[0]}" --no-daemon --stacktrace

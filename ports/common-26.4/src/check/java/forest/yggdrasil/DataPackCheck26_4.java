@@ -38,14 +38,14 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import net.minecraft.world.level.storage.loot.LootTable;
 
 /**
- * Offline Minecraft 26.4 data-pack codec verification against the BUILT Fabric 26.4 JAR.
+ * Offline Minecraft 26.4 data-pack codec verification against a BUILT 26.4 mod JAR (Fabric or NeoForge).
  * Decodes yggdrasil:basin biome, structures, structure sets, template pools, processor lists,
  * loot tables, and all structure .nbt templates using real MC 26.4 registries and codecs.
  */
 public final class DataPackCheck26_4 {
     public static void main(String[] args) throws Exception {
         if (args.length < 1) {
-            System.err.println("Usage: DataPackCheck26_4 <fabric-26.4.jar>");
+            System.err.println("Usage: DataPackCheck26_4 <mod-26.4.jar>");
             System.exit(2);
         }
         Path jarPath = Path.of(args[0]);
@@ -183,22 +183,18 @@ public final class DataPackCheck26_4 {
                 }
             }
 
-            // 2e. Verify 26.4 cache eviction & 16x16x16 biome-column mark benchmark
+            // 2e. Verify 26.4 cache eviction, and the biome marking the game uses on chunks inside and outside the basin
             int cx0 = ((int) Math.floor(sampleLayout.treeX)) >> 4;
             int cz0 = ((int) Math.floor(sampleLayout.treeZ)) >> 4;
             List<Long> markUs = new ArrayList<>(400);
             int biomeChunks = 0, skippedChunks = 0;
             boolean[] mark = new boolean[256];
-            for (int dcx = -10; dcx < 10; dcx++) {
-                for (int dcz = -10; dcz < 10; dcz++) {
+            // Every 8th chunk out to 1280 blocks from the trunk, so the sample covers the basin and the land around it.
+            for (int dcx = -80; dcx < 80; dcx += 8) {
+                for (int dcz = -80; dcz < 80; dcz += 8) {
                     int bx0 = (cx0 + dcx) << 4, bz0 = (cz0 + dcz) << 4;
                     long t0 = System.nanoTime();
-                    boolean any = false;
-                    for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) {
-                        boolean in = sampleLayout.inBiome(bx0 + i, bz0 + j);
-                        mark[i * 16 + j] = in;
-                        if (in) any = true;
-                    }
+                    boolean any = Worldgen.biomeMark(sampleLayout, bx0, bz0, mark);
                     markUs.add((System.nanoTime() - t0) / 1_000);
                     if (any) biomeChunks++; else skippedChunks++;
                 }
@@ -207,7 +203,9 @@ public final class DataPackCheck26_4 {
             long markP50 = markUs.get(markUs.size() / 2);
             long markP95 = markUs.get((int) Math.floor(markUs.size() * 0.95));
             long markMax = markUs.get(markUs.size() - 1);
-            if (biomeChunks == 0) throw new AssertionError("Expected non-zero basin biome chunks in benchmark");
+            if (biomeChunks == 0 || skippedChunks == 0) {
+                throw new AssertionError("Sample must hold chunks inside and outside the basin: biome=" + biomeChunks + " skipped=" + skippedChunks);
+            }
 
             BasinLayout.clearWorldContext();
             CanopyWalk.clearCache();

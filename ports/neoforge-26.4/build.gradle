@@ -201,7 +201,7 @@ def verifyModJar = tasks.register('verifyModJar') {
             'assets/yggdrasil/lang/en_us.json',
             'assets/yggdrasil/lang/th_th.json'
         ]
-        def forbiddenSubstrings = ['fabric', 'probe', 'baseline', 'villageDataCheck', 'boatpassage', 'preview', '.log', 'secret']
+        def forbiddenSubstrings = ['fabric', 'probe', 'baseline', 'villagedatacheck', 'boatpassage', 'preview', '.log', 'secret']
 
         def entries = new TreeMap<String, String>()
         String modsToml = null
