@@ -1,13 +1,83 @@
-# แผนรองรับหลาย Minecraft รุ่นและหลาย Loader สำหรับ 1.0.1
+# แผนรองรับหลาย Minecraft รุ่นและหลาย Loader (สาย 1.0.x)
 
-> **สถานะล่าสุด · 10 ธันวาคม 2026 (รอบลงมือ A–F ครบช่วงนอกเกม)**
-> - **งาน A–B (`feat/1.0.1-baseline-and-build` — `3620b5b`, `7e96b99`, `39f7a6f`):** เก็บ baseline 0.9.6 สองชั้น, ย้าย build ไป Gradle Wrapper `9.2.1` + ModDevGradle `2.0.150`, clean build บนเครื่องผ่าน `12/12` tasks · **ค้างเฉพาะเปิดใช้งาน GitHub Actions CI** (`docs/ci/mod-build.yml` → `.github/workflows/mod-build.yml` ด้วยสิทธิ์ `workflow`)
-> - **งาน C–F (`feat/1.0.1-multiloader-and-ports` — `6da424c`, `ea9dd82`, `c317843`, `7108542`):** แยก core ปลอด loader (`:verifyLoaderSeparation`), เพิ่ม **Fabric 1.21.1** (remap Intermediary + `verifyModJar` ผ่าน), ทำ **Task E save/cache/latency audit** (`:checkPerfAndSaveAudit` ผ่าน), เพิ่ม **Fabric 26.4** (Java 25, Loom `1.19.7`, MC `26.4`, แชร์ pure planner 8 ไฟล์, `verifyModJar` ผ่าน) และสรุปตารางสถานะ/ประเมิน NeoForge 26.4 (`26.4.0.4-beta`) + Forge ใน `docs/ports/PORT-STATUS-MATRIX.md`
-> - **ข้อจำกัดสำคัญ:** ยังไม่ได้ทดสอบในเกมหรือ dedicated server สำหรับ Fabric 1.21.1 / Fabric 26.4 (รวมถึงยังไม่ตรวจ data-pack JSON/NBT บน codec 26.4 จริง) จึงยังไม่ประกาศรองรับสาธารณะหรือเปลี่ยนเลขรุ่น `0.9.6`
->
-> **แผนลงมือฉบับปัจจุบัน · 10 ธันวาคม 2026** ใช้ branch เดิม `docs/1.0.1-multiversion-plan` อัปเดตฐานเป็น main `e254fc6` (0.9.6) แล้ว คำว่า “1.0” ในรอบสนทนานี้หมายถึงแผนสาย 1.0.x ที่ทำต่อในสาขานี้ ยังไม่เปลี่ยนหมายเลขรุ่นในโค้ด และไม่เปิดงานคนละชุดซ้ำกับแผน 1.0.1 เดิม
->
-> อ่าน [แผนลงมือจากฐาน 0.9.6](#แผนลงมือจากฐาน-096) ก่อนข้อความวิจัยเดิมด้านล่าง ตัวเลขรุ่นเกม/loader/tooling ในการวิจัย 9 ธันวาคมเป็นข้อมูลอ้างอิงในวันนั้น ต้องตรวจจากต้นทางใหม่ตอนเริ่มงาน จึงยังไม่ถือว่ารุ่นเหล่านั้นเป็น target ที่รองรับแล้ว
+> **สถานะล่าสุด · 11 ธันวาคม 2026**
+> - **ปล่อย `1.0.1` บน `main` (`92b2db2`) แล้ว:** รองรับ **Minecraft 1.21.1 + NeoForge** และ **Minecraft 1.21.1 + Fabric** ครบทั้ง offline baseline, GitHub Actions CI (4/4 checks) และ Dedicated Server smoke test
+> - **เป้าหมายถัดไป (`1.0.2` เสนอ):** พอร์ตให้ครบ 4 คู่หลัก โดยเพิ่ม **Minecraft 26.4 + Fabric** (มีโค้ดและ `checkDataPack26_4` แล้วบนสาขาเดิม `de07bdf`) และ **Minecraft 26.4 + NeoForge** (ใช้ `MDK-26.4-ModDevGradle` + `26.4.0.16-beta`)
+> - พักรุ่นกลาง (`1.21.2`–`26.3`) และพัก Forge ไว้ก่อน และไม่เพิ่มฟีเจอร์เกมเพลย์ใหม่ระหว่างพอร์ต
+
+## แผนพอร์ต Minecraft 26.4 สาย 1.0.2 — อัปเดต 11 ธันวาคม 2026
+
+### 1. โครงสร้างโปรเจกต์เป้าหมายสำหรับ 4 คู่หลัก
+
+แยกให้ชัดระหว่างสูตรคำนวณล้วน (แชร์ทุกเวอร์ชัน), โค้ดผูก Minecraft 1.21.1, และโค้ดผูก Minecraft 26.4 เพื่อแก้บั๊กครั้งเดียวแล้วมีผลครบทั้งสอง loader ของรุ่นนั้น:
+
+```text
+YggdrasilBasinMod/
+├── src/
+│   ├── main/            # สูตรคำนวณล้วน 8 ไฟล์ + โค้ดกลาง/resources ของ Minecraft 1.21.1
+│   └── neoforge/        # NeoForge 1.21.1 adapter (เผยแพร่แล้ว 1.0.1)
+├── ports/
+│   ├── fabric-1.21.1/   # Fabric 1.21.1 adapter (เผยแพร่แล้ว 1.0.1)
+│   ├── common-26.4/     # โค้ดและ data-pack overrides ของ Minecraft 26.4 ที่ใช้ร่วมสอง loader
+│   ├── fabric-26.4/     # Fabric 26.4 adapter + Loom build
+│   └── neoforge-26.4/   # NeoForge 26.4 adapter + ModDevGradle build
+├── tools/               # ชุดตรวจ baseline, save/cache, boat, canopy, village
+├── docs/                # คู่มือพัฒนา รายงาน baseline และแผนพอร์ต
+└── release/             # ไฟล์ JAR ที่พร้อมเผยแพร่และ SHA256SUMS.txt
+```
+
+> **ข้อสำคัญ:** สูตรคำนวณล้วน 8 ไฟล์ (`Noise`, `Basin`, `BasinLayout`, `TreeShape`, `Terrain`, `RootLightPaths`, `VillageSite`, `OldLandingPlan`) ยังเก็บที่ `src/main/java` เพียงชุดเดียว แล้วดึงไปคอมไพล์ใน `26.4` ด้วย Gradle `Sync` เพื่อไม่ให้เกิดไฟล์ซ้ำหรือสูตรเพี้ยนข้ามรุ่น
+
+### 2. รุ่นเครื่องมือพัฒนา 26.4 ที่ยืนยันแล้ว (11 ธันวาคม 2026)
+
+| รายการ | รุ่นที่ใช้ | หลักฐานที่ตรวจสอบแล้ว |
+|---|---|---|
+| **Minecraft** | `26.4` | เป้าหมายร่วมทั้งสอง loader (Mojang มี `26.4.1-rc1` และ Fabric API มี `+26.4.1` แล้ว แต่ NeoForge ยังไม่มีบิลด์ `26.4.1` จึงยึด `26.4` ก่อน) |
+| **Java** | `25` | เกมสาย 26.x เลิก obfuscation และใช้ Java 25 ทั้งรัน Gradle และ bytecode |
+| **Fabric 26.4** | Loader `0.20.1`, Fabric API `0.169.3+26.4`, Loom `1.19.7`, Gradle `9.8.2` | บิลด์และผ่าน `verifyModJar` + `checkDataPack26_4` บนเครื่องแล้วที่ `de07bdf` |
+| **NeoForge 26.4** | `26.4.0.16-beta`, `net.neoforged.moddev` `2.0.150`, Gradle `9.2.1` | ยืนยันจาก `NeoForgeMDKs/MDK-26.4-ModDevGradle` (`3d7024a2`) และ NeoForge Maven ล่าสุด (ยังเป็นสถานะ Beta) |
+
+### 3. ประเด็นเทคนิคและความเสี่ยงที่ต้องคุมก่อนปล่อย
+
+1. **ห้าม merge สาขา `feat/1.0.1-multiloader-and-ports` (`de07bdf`) เข้า `main` ตรง ๆ:** เพราะแตกจาก `e254fc6` ก่อนปล่อย 1.0.1 ให้สร้างสาขาใหม่ `feat/1.0.2-minecraft-26.4` จาก `main` ล่าสุด แล้วดึงเฉพาะงาน 26.4 เข้ามาโดยไม่กระทบไฟล์ 1.0.1
+2. **ไบโอมระดับบล็อก 16×16×16 ใน 26.4:** ขั้น `upscaleBiomes` ของ 26.4 ขยายไบโอมต่อ section เป็น `16×16×16` (4,096 ช่อง) จริงตาม bytecode โค้ด `de07bdf` คำนวณ `layout.inBiome` เพียง 256 คอลัมน์ต่อชังก์และข้ามต่ำกว่า `Y = -32` แล้ว แต่ให้เพิ่ม guard ข้ามชังก์ที่ไม่อยู่ในเขตไบโอมแอ่งเลย (`!anyInBiome`) เพื่อตัดงานส่วนเกินบริเวณขอบสันเขา พร้อมวัดเวลาสร้างชังก์และตรวจรอยต่อสีหญ้า/ใบไม้/การเกิดม็อบในเกม
+3. **การสุ่มขายแผนที่ Cartographer ระดับ 3:** บน 26.4 ระบบค้าขายย้ายไป `trade_set` JSON มิกซ์อินของเราใช้วิธีสุ่ม `2/4` (50%) แทนที่ข้อเสนอใหม่ 1 ช่อง ต้องมี test จำลองสุ่มนอกเกมยืนยันอัตราออก ~50%, จำนวนข้อเสนอใหม่คงที่ 2 ช่อง, โหลดซ้ำไม่เพิ่มซ้ำ และระวังไม่ทับรายการค้าจากม็อดอื่นนอกเงื่อนไข
+4. **บังคับรัน `checkDataPack26_4` ทุกครั้งที่ `check` / CI:** ผูก `check.dependsOn checkDataPack26_4` เพื่อตรวจ `basin.json`, `processor_list`, `template_pool` 41 ไฟล์, `loot_table` 7 ไฟล์, `.nbt` 50 ไฟล์, ฟีเจอร์ต้นไม้ 5 ชนิด และ `ExpeditionMap` / `ExpeditionWorldOrigin` CODEC อัตโนมัติ
+5. **เซฟข้ามเวอร์ชัน:** ยืนยัน `ExpeditionWorldOrigin` รักษากฎโลกเดิมได้ครบ แต่ยังไม่ประกาศรับรองการอัปเกรดโลก `1.21.1 → 26.4` หรือย้ายเซฟข้าม loader จนกว่าจะได้ทดสอบกับสำเนาโลกจริง
+
+### 4. ลำดับลงมือ Phase A → G
+
+- **Phase A — จัดฐานโค้ดใหม่จาก `main`:**
+  - แตกสาขา `feat/1.0.2-minecraft-26.4` จาก `main` ล่าสุด (`92b2db2`)
+  - นำเฉพาะ `ports/fabric-26.4/` และเอกสารตารางสถานะพอร์ตจาก `de07bdf` เข้ามา รักษาไฟล์ `release/` ของ `1.0.1` และ `.github/workflows/mod-build.yml` เดิมไว้ครบ
+  - ผูก `check.dependsOn checkDataPack26_4` และรันตรวจยืนยันว่า `1.21.1` (NeoForge + Fabric) ยังผ่านทุกชุดเหมือนเดิม แล้ว commit แยก
+- **Phase B — เก็บงานและตรวจรับ Fabric 26.4 นอกเกม + เปิด CI:**
+  - เพิ่ม early-exit `!anyInBiome` ก่อน `section.fillBiome` ใน `Worldgen.terrain`
+  - เพิ่มชุดตรวจ `ExpeditionWorldOrigin` CODEC round-trip, จำลองสุ่มการค้า Cartographer และวัดเวลา planner/biome fill ในชุดตรวจ 26.4
+  - ตรวจซ้ำ Mixin ทั้ง 7 ตัว, คำสั่ง `/yggdrasil locate` และการแยกคลาส client ออกจาก server
+  - เพิ่ม job `build-fabric-26-4` (Java 25: `build verifyModJar checkDataPack26_4`) ใน `.github/workflows/mod-build.yml`
+- **Phase C — แยก `ports/common-26.4/`:**
+  - ย้ายโค้ด Minecraft 26.4 ที่ใช้ร่วมกันและไฟล์ data-pack override ของ 26.4 (`basin.json`, `processor_list` 3 ไฟล์) ไป `ports/common-26.4/`
+  - ปรับ `ports/fabric-26.4/` ให้ดึงจาก `ports/common-26.4/` + สูตรกลาง 8 ไฟล์จาก `src/main/java` แล้วพิสูจน์ว่าผลบิลด์และชุดตรวจตรงเดิม
+- **Phase D — พัฒนา `ports/neoforge-26.4/`:**
+  - สร้างโปรเจกต์ตาม `MDK-26.4-ModDevGradle` (`net.neoforged.moddev` `2.0.150`, `NeoForge 26.4.0.16-beta`, Java 25) ใช้ `ports/common-26.4/` และสูตรกลางร่วมกัน
+  - เขียน NeoForge 26.4 adapter: ลงทะเบียนบล็อก/ไอเทม `yggdrasil_leaves` (พร้อมค่าติดไฟ 30/60 และสีใบไม้ฝั่ง client), `basin_village` placement, `swap_blocks` processor, lifecycle โหลด/ปิด/สร้างโลกใหม่, การค้าแผนที่ระดับ 3 และคำสั่ง `/yggdrasil locate`
+  - เพิ่ม `verifyModJar`, `checkDataPack26_4` และเพิ่ม job `build-neoforge-26-4` ใน GitHub Actions CI
+- **Phase E — ทดสอบ Regression และประสิทธิภาพครบ 4 ชุด:**
+  - รันตรวจบน 5 seed มาตรฐาน (`12345`, `42`, `9876`, `2715643205197661502`, `-5956141534498808409`) ครบทั้งผังแอ่ง, หมู่บ้าน, ที่กลับเรือ 6×6 (36 ช่อง), น้ำตก, Canopy Walk, Stronghold, เซฟ, ความเร็ว cold/warm และความสะอาดของ JAR ทั้ง 4 เป้าหมาย
+  - แยกความต่างที่มาจากไบโอมวานิลลาของ 26.4 ออกจากสูตรของมอดอย่างชัดเจน
+- **Phase F — ส่งให้เจ้าของทดสอบในเกมจริง:**
+  - ส่งไฟล์ candidate ของ **Fabric 26.4** และ **NeoForge 26.4** พร้อม seed/พิกัดทดสอบให้เจ้าของลองใน Singleplayer (และ Dedicated Server เมื่อพร้อม/สั่งรัน) เช็กโลกใหม่, ออกเข้าซ้ำ, รอยต่อไบโอม F3, ม็อบเกิด, น้ำตก, หมู่บ้าน, แผนที่ และ Canopy Walk
+- **Phase G — เตรียมเผยแพร่ `1.0.2`:**
+  - ตั้งรุ่นมอดสำหรับคู่ 26.4 เป็น `1.0.2` (หากโค้ด 1.21.1 ไม่ถูกแก้ไข ไม่ต้องบิลด์ทับหรืออัปโหลดไฟล์ 1.0.1 ของ 1.21.1 ซ้ำ)
+  - อัปเดต `README.md`, `CHANGELOG.md`, `release/README.md`, `release/SHA256SUMS.txt` และเตรียมข้อความ CurseForge แยกแต่ละ loader (หาก NeoForge 26.4 ยังเป็น `-beta` ตอนปล่อย ให้ระบุในหมายเหตุหรือเลือก Release Type บน CurseForge ให้ตรงจริง)
+  - เปิด PR เข้า `main` รอ CI เขียวครบทุกตัวและรีวิวผ่านก่อน merge
+
+---
+
+## บันทึกประวัติแผนเดิม (9–10 ธันวาคม 2026)
+
+> ข้อความด้านล่างเก็บไว้เป็นบันทึกประวัติการวิจัยและแผนช่วง `0.9.6 → 1.0.1` (งาน A–E ของ 1.21.1 ทำเสร็จและปล่อยใน `1.0.1` แล้ว ให้ยึด **แผนพอร์ต Minecraft 26.4 สาย 1.0.2** ด้านบนเป็นแผนปฏิบัติปัจจุบัน)
 
 ## ขอบเขตรุ่นและวิธีพอร์ต — ตรวจเพิ่ม 10 ธันวาคม 2026
 
