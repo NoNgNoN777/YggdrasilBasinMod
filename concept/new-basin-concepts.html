@@ -51,10 +51,24 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
 .btn{font:600 15px "Noto Sans Thai",system-ui,sans-serif;padding:9px 16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;margin-bottom:12px}
 .btn:hover{border-color:var(--forest2)}
 .btn:active{transform:translateY(1px)}
-.btn-copy{font:600 13px "Noto Sans Thai",system-ui,sans-serif;padding:4px 9px;min-height:30px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;white-space:nowrap;margin-left:6px;vertical-align:middle}
+.btn-copy{font:600 12.5px "Noto Sans Thai",system-ui,sans-serif;padding:3px 9px;min-height:28px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;white-space:nowrap;vertical-align:middle}
 .btn-copy:hover{border-color:var(--forest2)}
 .btn-copy:active{transform:translateY(1px)}
 .btn-copy.copied{border-color:var(--forest2);background:var(--forest);color:#fff}
+.finder-table{border-collapse:collapse;width:100%;font-size:14.5px}
+.finder-table th,.finder-table td{padding:10px 10px;text-align:left;vertical-align:middle}
+.finder-table thead tr{border-bottom:2px solid var(--line)}
+.finder-table th{white-space:nowrap;color:var(--soft);font-weight:600;font-size:13.5px}
+.finder-table tbody tr{border-bottom:1px solid var(--line)}
+.finder-table tbody tr:hover{background:color-mix(in srgb,var(--forest2) 8%,transparent)}
+.finder-table .nw{white-space:nowrap}
+.finder-table .cell-stack{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.finder-table .cell-sub{display:block;font-size:12.5px;color:var(--soft);margin-top:2px;line-height:1.35}
+.finder-table .finder-actions{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.finder-table .finder-actions .btn{margin:0;padding:6px 12px;min-height:34px;font-size:14px;border-radius:8px}
+.finder-table .finder-actions a{white-space:nowrap;font-size:14px}
+.finder-table details{margin-top:4px}
+.finder-table details .btn-copy{margin-left:6px}
 .gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:26px}
 .gallery figure{margin:0}
 .gallery img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
@@ -359,8 +373,8 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
  <p class="cap">Java 1.21.1 · Overworld ที่ Y=64 · ลากเพื่อเลื่อน ใช้ล้อเมาส์หรือปุ่ม − / + เพื่อซูม · หมุดทองคือศูนย์กลางแอ่ง เส้นทองคือขอบจากผังมอด วงประคือรัศมีอ้างอิง 1,560 บล็อก (ระยะไกลสุดที่แอ่งแก้ภูมิประเทศ รวมเนินรอบขอบ)</p>
  <div id="local-map-legend" style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.85em"></div>
 </section>
-<div class="scroll" style="background:var(--card)"><table class="stack" style="border-collapse:collapse;width:100%;font-size:15px">
-<thead><tr style="text-align:left;border-bottom:2px solid var(--line)"><th style="padding:8px">ระยะจาก 0, 0</th><th>ศูนย์กลาง X, Z</th><th>ทรงขอบ</th><th>ใจกลาง</th><th>ผา</th><th>ทุ่งและทรงต้นไม้</th><th>หมู่บ้าน Rootbank</th><th>ไบโอมรอบข้าง</th></tr></thead>
+<div class="scroll" style="background:var(--card)"><table class="stack finder-table">
+<thead><tr><th>ระยะจาก 0, 0</th><th>ศูนย์กลาง X, Z</th><th>ทรงขอบ</th><th>ใจกลาง</th><th>ผา</th><th>ทุ่งและทรงต้นไม้</th><th>หมู่บ้าน Rootbank</th><th>ไบโอมรอบข้าง</th></tr></thead>
 <tbody id="finder-rows"></tbody></table></div>
 <p class="cap">ทรง ก3 ปะติดตามไบโอม ใช้ไบโอมตรงกลางกับไบโอม 2 แบบที่ติดกันมากที่สุดเป็นขอบ ดูใน Chunkbase จะเห็นว่าขอบจะไปทางไหน ถ้าลิงก์ไม่พาไปพิกัดที่ถูก ให้พิมพ์ X และ Z ในช่องค้นหาของ Chunkbase เอง</p>
 </div></section>
@@ -880,9 +894,9 @@ function find(){const raw=document.getElementById('finder-seed').value,seed=toSe
  document.getElementById('finder-note').textContent=`Minecraft ${finderMc} · Seed ${seed} · ${out.length} แอ่ง เรียงตามระยะจากพิกัด 0, 0 · ${totals}`;
  document.getElementById('finder-rows').innerHTML=out.map((b,i)=>{const cbPlatform=finderMc==='26.4'?'java_1_21_5':'java_1_21';const url=`https://www.chunkbase.com/apps/seed-map#seed=${seed}&platform=${cbPlatform}&dimension=overworld&x=${b.x}&z=${b.z}&zoom=0.25`;
   const tpCenter=`/tp @s ${b.x} 140 ${b.z}`;
-  const tpTown=b.site?` <button type="button" class="btn-copy" data-copy="/tp @s ${b.site[0]} ${b.site[1]+1} ${b.site[2]}" title="คัดลอก /tp @s ${b.site[0]} ${b.site[1]+1} ${b.site[2]}">Copy /tp เมือง</button>`:b.plannedSite?` <button type="button" class="btn-copy" data-copy="/tp @s ${b.plannedSite[0]} ${b.plannedSite[1]+1} ${b.plannedSite[2]}" title="คัดลอก /tp @s ${b.plannedSite[0]} ${b.plannedSite[1]+1} ${b.plannedSite[2]}">Copy /tp เมือง</button>`:'';
+  const tpTown=b.site?`<button type="button" class="btn-copy" data-copy="/tp @s ${b.site[0]} ${b.site[1]+1} ${b.site[2]}" title="คัดลอก /tp @s ${b.site[0]} ${b.site[1]+1} ${b.site[2]}">Copy /tp เมือง</button>`:b.plannedSite?`<button type="button" class="btn-copy" data-copy="/tp @s ${b.plannedSite[0]} ${b.plannedSite[1]+1} ${b.plannedSite[2]}" title="คัดลอก /tp @s ${b.plannedSite[0]} ${b.plannedSite[1]+1} ${b.plannedSite[2]}">Copy /tp เมือง</button>`:'';
   const locCmd=`/execute positioned ${b.x} 64 ${b.z} run yggdrasil locate`;
-  return `<tr style="border-bottom:1px solid var(--line)"><td data-l="ระยะจาก 0, 0" style="padding:8px;white-space:nowrap">${Math.round(b.d).toLocaleString()} บล็อก</td><td data-l="ศูนย์กลาง" style="white-space:nowrap">${b.x}, ${b.z}<button type="button" class="btn-copy" data-copy="${tpCenter}" title="คัดลอก ${tpCenter}">Copy /tp</button></td><td data-l="ทรงขอบ">${TN[b.type]}</td><td data-l="ใจกลาง">${CN[b.center]}</td><td data-l="ผา">${SN[b.style]}</td><td data-l="ทุ่งและทรงต้นไม้">${b.grove} · ${b.crown}${b.sea?`<br><small>${b.sea}</small>`:''}</td><td data-l="หมู่บ้าน Rootbank">${b.village}${tpTown}${b.villageUnknown ? `<details><summary>เช็กแอ่งนี้ในเกม</summary><code>${locCmd}</code><button type="button" class="btn-copy" data-copy="${locCmd}" title="คัดลอกคำสั่ง locate">Copy</button><br><small>ถ้าขึ้น “Rootbank village” จะมีพิกัดลานให้ · ยืนยันโครงสร้างด้วย /locate structure</small></details>` : ''}</td><td data-l="ไบโอม"><button type="button" class="btn" data-map="${i}">ดูแผนที่</button> <a href="${url}" target="_blank" rel="noopener">เปิด Chunkbase</a></td></tr>`}).join('');
+  return `<tr><td data-l="ระยะจาก 0, 0" class="nw">${Math.round(b.d).toLocaleString()} บล็อก</td><td data-l="ศูนย์กลาง" class="nw"><div class="cell-stack"><strong>${b.x}, ${b.z}</strong><button type="button" class="btn-copy" data-copy="${tpCenter}" title="คัดลอก ${tpCenter}">Copy /tp</button></div></td><td data-l="ทรงขอบ" class="nw">${TN[b.type]}</td><td data-l="ใจกลาง" class="nw">${CN[b.center]}</td><td data-l="ผา" class="nw">${SN[b.style]}</td><td data-l="ทุ่งและทรงต้นไม้"><span class="nw">${b.grove} · ${b.crown}</span>${b.sea?`<small class="cell-sub">${b.sea}</small>`:''}</td><td data-l="หมู่บ้าน Rootbank"><div class="cell-stack"><span class="nw">${b.village}</span>${tpTown}${b.villageUnknown ? `<details><summary>เช็กแอ่งนี้ในเกม</summary><code>${locCmd}</code><button type="button" class="btn-copy" data-copy="${locCmd}" title="คัดลอกคำสั่ง locate">Copy</button><small class="cell-sub">ถ้าขึ้น “Rootbank village” จะมีพิกัดลานให้ · ยืนยันโครงสร้างด้วย /locate structure</small></details>` : ''}</div></td><td data-l="ไบโอม"><div class="finder-actions"><button type="button" class="btn" data-map="${i}">ดูแผนที่</button><a href="${url}" target="_blank" rel="noopener">เปิด Chunkbase</a></div></td></tr>`}).join('');
  window.basinSeedMap.open(found[0], false);}
 async function copyText(text,btn){
  let ok=false;
