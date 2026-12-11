@@ -51,6 +51,10 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
 .btn{font:600 15px "Noto Sans Thai",system-ui,sans-serif;padding:9px 16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;margin-bottom:12px}
 .btn:hover{border-color:var(--forest2)}
 .btn:active{transform:translateY(1px)}
+.btn-copy{font:600 13px "Noto Sans Thai",system-ui,sans-serif;padding:4px 9px;min-height:30px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;white-space:nowrap;margin-left:6px;vertical-align:middle}
+.btn-copy:hover{border-color:var(--forest2)}
+.btn-copy:active{transform:translateY(1px)}
+.btn-copy.copied{border-color:var(--forest2);background:var(--forest);color:#fff}
 .gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:26px}
 .gallery figure{margin:0}
 .gallery img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
@@ -875,9 +879,28 @@ function find(){const raw=document.getElementById('finder-seed').value,seed=toSe
   : 'หมู่บ้าน Rootbank สำหรับ Overworld ปกติของ 1.21.1 ที่เปิด Generate Structures · พิกัดคือจุดยืนบนลานหมู่บ้าน · <strong>ผลจากผัง</strong> ใช้ตัวคำนวณผังมอดกับตัวอ่านไบโอม 1.21.1 ของหน้าเว็บ ยังไม่ได้ตรวจว่าต่อโครงสร้างสำเร็จ · <strong>ยังไม่ยืนยัน</strong> หมายถึงไม่มีผลตรวจทำเล';
  document.getElementById('finder-note').textContent=`Minecraft ${finderMc} · Seed ${seed} · ${out.length} แอ่ง เรียงตามระยะจากพิกัด 0, 0 · ${totals}`;
  document.getElementById('finder-rows').innerHTML=out.map((b,i)=>{const cbPlatform=finderMc==='26.4'?'java_1_21_5':'java_1_21';const url=`https://www.chunkbase.com/apps/seed-map#seed=${seed}&platform=${cbPlatform}&dimension=overworld&x=${b.x}&z=${b.z}&zoom=0.25`;
-  return `<tr style="border-bottom:1px solid var(--line)"><td data-l="ระยะจาก 0, 0" style="padding:8px;white-space:nowrap">${Math.round(b.d).toLocaleString()} บล็อก</td><td data-l="ศูนย์กลาง" style="white-space:nowrap">${b.x}, ${b.z}</td><td data-l="ทรงขอบ">${TN[b.type]}</td><td data-l="ใจกลาง">${CN[b.center]}</td><td data-l="ผา">${SN[b.style]}</td><td data-l="ทุ่งและทรงต้นไม้">${b.grove} · ${b.crown}${b.sea?`<br><small>${b.sea}</small>`:''}</td><td data-l="หมู่บ้าน Rootbank">${b.village}${b.villageUnknown ? `<details><summary>เช็กแอ่งนี้ในเกม</summary><code>/execute positioned ${b.x} 64 ${b.z} run yggdrasil locate</code><br><small>ถ้าขึ้น “Rootbank village” จะมีพิกัดลานให้ · ยืนยันโครงสร้างด้วย /locate structure</small></details>` : ''}</td><td data-l="ไบโอม"><button type="button" class="btn" data-map="${i}">ดูแผนที่</button> <a href="${url}" target="_blank" rel="noopener">เปิด Chunkbase</a></td></tr>`}).join('');
+  const tpCenter=`/tp @s ${b.x} 140 ${b.z}`;
+  const tpTown=b.site?` <button type="button" class="btn-copy" data-copy="/tp @s ${b.site[0]} ${b.site[1]+1} ${b.site[2]}" title="คัดลอก /tp @s ${b.site[0]} ${b.site[1]+1} ${b.site[2]}">Copy /tp เมือง</button>`:b.plannedSite?` <button type="button" class="btn-copy" data-copy="/tp @s ${b.plannedSite[0]} ${b.plannedSite[1]+1} ${b.plannedSite[2]}" title="คัดลอก /tp @s ${b.plannedSite[0]} ${b.plannedSite[1]+1} ${b.plannedSite[2]}">Copy /tp เมือง</button>`:'';
+  const locCmd=`/execute positioned ${b.x} 64 ${b.z} run yggdrasil locate`;
+  return `<tr style="border-bottom:1px solid var(--line)"><td data-l="ระยะจาก 0, 0" style="padding:8px;white-space:nowrap">${Math.round(b.d).toLocaleString()} บล็อก</td><td data-l="ศูนย์กลาง" style="white-space:nowrap">${b.x}, ${b.z}<button type="button" class="btn-copy" data-copy="${tpCenter}" title="คัดลอก ${tpCenter}">Copy /tp</button></td><td data-l="ทรงขอบ">${TN[b.type]}</td><td data-l="ใจกลาง">${CN[b.center]}</td><td data-l="ผา">${SN[b.style]}</td><td data-l="ทุ่งและทรงต้นไม้">${b.grove} · ${b.crown}${b.sea?`<br><small>${b.sea}</small>`:''}</td><td data-l="หมู่บ้าน Rootbank">${b.village}${tpTown}${b.villageUnknown ? `<details><summary>เช็กแอ่งนี้ในเกม</summary><code>${locCmd}</code><button type="button" class="btn-copy" data-copy="${locCmd}" title="คัดลอกคำสั่ง locate">Copy</button><br><small>ถ้าขึ้น “Rootbank village” จะมีพิกัดลานให้ · ยืนยันโครงสร้างด้วย /locate structure</small></details>` : ''}</td><td data-l="ไบโอม"><button type="button" class="btn" data-map="${i}">ดูแผนที่</button> <a href="${url}" target="_blank" rel="noopener">เปิด Chunkbase</a></td></tr>`}).join('');
  window.basinSeedMap.open(found[0], false);}
-document.getElementById('finder-rows').addEventListener('click',event=>{const button=event.target.closest('button[data-map]');if(button)window.basinSeedMap.open(found[Number(button.dataset.map)])});
+async function copyText(text,btn){
+ let ok=false;
+ if(navigator.clipboard&&navigator.clipboard.writeText){try{await navigator.clipboard.writeText(text);ok=true}catch(e){}}
+ if(!ok){const ta=document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';document.body.appendChild(ta);ta.select();try{ok=document.execCommand('copy')}catch(e){}ta.remove()}
+ if(!btn)return;
+ const orig=btn.dataset.orig||(btn.dataset.orig=btn.textContent);
+ btn.textContent=ok?'คัดลอกแล้ว':'คัดลอกไม่สำเร็จ';
+ btn.classList.toggle('copied',ok);
+ clearTimeout(btn._t);
+ btn._t=setTimeout(()=>{btn.textContent=orig;btn.classList.remove('copied')},1500);
+}
+document.getElementById('finder-rows').addEventListener('click',event=>{
+ const copyBtn=event.target.closest('button[data-copy]');
+ if(copyBtn){copyText(copyBtn.dataset.copy,copyBtn);return}
+ const button=event.target.closest('button[data-map]');
+ if(button)window.basinSeedMap.open(found[Number(button.dataset.map)])
+});
 const mcBox=document.getElementById('finder-mc');mcBox.value=finderMc;
 mcBox.addEventListener('change',()=>{finderMc=mcBox.value;try{localStorage.setItem('finder-mc',finderMc)}catch(e){}document.getElementById('finder-scan-status').textContent='';find()});
 const rulesBox=document.getElementById('finder-rules');rulesBox.value=finderRules;
