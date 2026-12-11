@@ -212,17 +212,23 @@ public final class Worldgen {
         }
 
         // Basin biome over the edited columns, from Y=-32 up (MC 26.4 stores 16x16x16 per-block biomes per section).
-        var biome = region.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(BIOME);
         boolean[] mark = new boolean[256];
-        for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++)
-            mark[i * 16 + j] = layout.inBiome(x0 + i, z0 + j);
-        for (int index = 0; index < chunk.getSectionsCount(); index++) {
-            int sy = chunk.getSectionYFromSectionIndex(index) * 16;
-            if (sy + 15 < -32) continue;
-            var section = chunk.getSection(index);
-            section.fillBiome((bx, by, bz) -> mark[(bx & 15) * 16 + (bz & 15)] && by >= -32
-                    ? biome : section.getBiome(bx & 15, by & 15, bz & 15),
-                x0, sy, z0);
+        boolean anyBiome = false;
+        for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) {
+            boolean in = layout.inBiome(x0 + i, z0 + j);
+            mark[i * 16 + j] = in;
+            if (in) anyBiome = true;
+        }
+        if (anyBiome) {
+            var biome = region.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(BIOME);
+            for (int index = 0; index < chunk.getSectionsCount(); index++) {
+                int sy = chunk.getSectionYFromSectionIndex(index) * 16;
+                if (sy + 15 < -32) continue;
+                var section = chunk.getSection(index);
+                section.fillBiome((bx, by, bz) -> mark[(bx & 15) * 16 + (bz & 15)] && by >= -32
+                        ? biome : section.getBiome(bx & 15, by & 15, bz & 15),
+                    x0, sy, z0);
+            }
         }
     }
 

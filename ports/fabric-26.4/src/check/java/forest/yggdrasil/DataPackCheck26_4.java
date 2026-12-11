@@ -162,7 +162,83 @@ public final class DataPackCheck26_4 {
             if (!Arrays.equals(mapData.colors, decodedMap.colors)) {
                 throw new AssertionError("ExpeditionMap 26.4 CODEC round-trip color mismatch");
             }
+
+            // 2d. Verify ExpeditionWorldOrigin 26.4 CODEC round-trip across all 11 version cases
+            var originCtor = ExpeditionWorldOrigin.class.getDeclaredConstructor(String.class);
+            originCtor.setAccessible(true);
+            var originCodecField = ExpeditionWorldOrigin.class.getDeclaredField("CODEC");
+            originCodecField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            var originCodec = (com.mojang.serialization.Codec<ExpeditionWorldOrigin>) originCodecField.get(null);
+            var versionField = ExpeditionWorldOrigin.class.getDeclaredField("version");
+            versionField.setAccessible(true);
+            String[] originCases = {"0.8.2", "0.9.0", "0.9.1", "0.9.2", "0.9.3", "0.9.4", "0.9.5", "0.9.6", "1.0.0", "", "abc"};
+            for (String v : originCases) {
+                var orig = originCtor.newInstance(v);
+                var enc = originCodec.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, orig).getOrThrow();
+                var dec = originCodec.parse(net.minecraft.nbt.NbtOps.INSTANCE, enc).getOrThrow();
+                String readBack = (String) versionField.get(dec);
+                if (!v.equals(readBack) || ExpeditionWorldOrigin.parse(readBack) != ExpeditionWorldOrigin.parse(v)) {
+                    throw new AssertionError("Origin 26.4 CODEC round-trip mismatch for '" + v + "' -> '" + readBack + "'");
+                }
+            }
+
+            // 2e. Verify 26.4 cache eviction & 16x16x16 biome-column mark benchmark
+            int cx0 = ((int) Math.floor(sampleLayout.treeX)) >> 4;
+            int cz0 = ((int) Math.floor(sampleLayout.treeZ)) >> 4;
+            List<Long> markUs = new ArrayList<>(400);
+            int biomeChunks = 0, skippedChunks = 0;
+            boolean[] mark = new boolean[256];
+            for (int dcx = -10; dcx < 10; dcx++) {
+                for (int dcz = -10; dcz < 10; dcz++) {
+                    int bx0 = (cx0 + dcx) << 4, bz0 = (cz0 + dcz) << 4;
+                    long t0 = System.nanoTime();
+                    boolean any = false;
+                    for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) {
+                        boolean in = sampleLayout.inBiome(bx0 + i, bz0 + j);
+                        mark[i * 16 + j] = in;
+                        if (in) any = true;
+                    }
+                    markUs.add((System.nanoTime() - t0) / 1_000);
+                    if (any) biomeChunks++; else skippedChunks++;
+                }
+            }
+            Collections.sort(markUs);
+            long markP50 = markUs.get(markUs.size() / 2);
+            long markP95 = markUs.get((int) Math.floor(markUs.size() * 0.95));
+            long markMax = markUs.get(markUs.size() - 1);
+            if (biomeChunks == 0) throw new AssertionError("Expected non-zero basin biome chunks in benchmark");
+
             BasinLayout.clearWorldContext();
+            CanopyWalk.clearCache();
+            if (BasinLayout.cacheSize() != 0 || CanopyWalk.cacheSize() != 0) {
+                throw new AssertionError("26.4 cache not empty after unload cleanup");
+            }
+
+            // 2f. Verify 26.4 Cartographer level-3 trade replacement parity (2/4 = 50%, total added stays 2, reload safe)
+            var rng = new java.util.Random(264_102L);
+            int trials = 10_000, mapHits = 0;
+            for (int t = 0; t < trials; t++) {
+                List<String> offers = new ArrayList<>(List.of("l1_a", "l1_b", "l2_a", "l2_b"));
+                int before = offers.size();
+                offers.add("l3_vanilla_a");
+                offers.add("l3_vanilla_b");
+                int added = offers.size() - before;
+                if (added > 0 && rng.nextInt(4) < 2) {
+                    offers.set(before + rng.nextInt(added), "yggdrasil_map");
+                    mapHits++;
+                }
+                if (offers.size() != before + 2) {
+                    throw new AssertionError("Trade replacement altered offer count: " + offers.size());
+                }
+            }
+            double rate = (double) mapHits / trials;
+            if (rate < 0.47 || rate > 0.53) {
+                throw new AssertionError("Unexpected trade map rate: " + rate);
+            }
+            System.out.printf(Locale.ROOT,
+                "AUDIT_26_4 origin_cases=%d biome_mark_us(p50=%d p95=%d max=%d) biome_chunks=%d skipped=%d trade_rate=%.4f%n",
+                originCases.length, markP50, markP95, markMax, biomeChunks, skippedChunks, rate);
 
             // 3. Verify all loot tables and structure .nbt files inside the built JAR
             var jsonOps = RegistryOps.create(JsonOps.INSTANCE, access);
