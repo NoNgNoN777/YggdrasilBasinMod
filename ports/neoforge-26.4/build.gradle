@@ -1,0 +1,229 @@
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.150'
+}
+
+// Single source of truth for mod metadata from root gradle.properties
+def rootProps = new Properties()
+file('../../gradle.properties').withInputStream { rootProps.load(it) }
+def modId = rootProps.getProperty('mod_id')
+def modName = rootProps.getProperty('mod_name')
+def modDescription = rootProps.getProperty('mod_description')
+def modLicense = rootProps.getProperty('mod_license')
+def modVersion = rootProps.getProperty('mod_version')
+def modGroupId = rootProps.getProperty('mod_group_id')
+def modArchiveName = rootProps.getProperty('mod_archive_name')
+
+version = "${modVersion}-neoforge-${minecraft_version}"
+group = modGroupId
+
+base {
+    archivesName = modArchiveName
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+neoForge {
+    version = project.neo_version
+    mods {
+        "${modId}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+// Generate ModVersion.java from root gradle.properties
+def generateModVersion = tasks.register('generateModVersion') {
+    def outDir = layout.buildDirectory.dir('generated/sources/version/java')
+    inputs.property('mod_version', modVersion)
+    outputs.dir(outDir)
+    doLast {
+        def pkgDir = outDir.get().dir('forest/yggdrasil').asFile
+        pkgDir.mkdirs()
+        new File(pkgDir, 'ModVersion.java').setText(
+            "package forest.yggdrasil;\n\n" +
+            "/** Generated from root gradle.properties (mod_version). Do not edit directly. */\n" +
+            "final class ModVersion {\n" +
+            "    static final String VALUE = \"${modVersion}\";\n" +
+            "    private ModVersion() {}\n" +
+            "}\n",
+            'UTF-8'
+        )
+    }
+}
+
+// Share the 8 pure-Java worldgen planner files directly from root src/main/java (zero copy-paste, zero seed drift)
+def purePlannerFiles = [
+    'Noise.java', 'Basin.java', 'BasinLayout.java', 'TreeShape.java',
+    'Terrain.java', 'RootLightPaths.java', 'VillageSite.java', 'OldLandingPlan.java'
+]
+def syncPurePlanner = tasks.register('syncPurePlanner', Sync) {
+    from(file('../../src/main/java')) {
+        purePlannerFiles.each { include "forest/yggdrasil/${it}" }
+    }
+    into layout.buildDirectory.dir('generated/sources/planner/java')
+}
+
+def common26_4JavaDir = file('../common-26.4/src/main/java')
+def common26_4ResDir = file('../common-26.4/src/main/resources')
+def localResDir = file('src/main/resources')
+
+sourceSets.main.java.srcDirs = [
+    file('src/main/java'),
+    common26_4JavaDir,
+    generateModVersion,
+    syncPurePlanner
+]
+
+def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    def replaceProperties = [
+        minecraft_version      : minecraft_version,
+        minecraft_version_range: minecraft_version_range,
+        neo_version            : neo_version,
+        mod_id                 : modId,
+        mod_name               : modName,
+        mod_license            : modLicense,
+        mod_version            : modVersion,
+        mod_description        : modDescription,
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from 'src/main/templates'
+    into layout.buildDirectory.dir('generated/sources/modMetadata')
+}
+
+// Sync shared 1.21.1 resources excluding any paths overridden in common-26.4 or neoforge-26.4
+def syncSharedResources = tasks.register('syncSharedResources', Sync) {
+    def overridePaths = (
+        fileTree(common26_4ResDir).files.collect {
+            common26_4ResDir.toPath().relativize(it.toPath()).toString().replace('\\', '/')
+        } + fileTree(localResDir).files.collect {
+            localResDir.toPath().relativize(it.toPath()).toString().replace('\\', '/')
+        }
+    ).unique().sort()
+    inputs.property('localOverrides', overridePaths)
+    from(file('../../src/main/resources')) {
+        overridePaths.each { exclude it }
+    }
+    into layout.buildDirectory.dir('generated/sources/sharedResources')
+}
+
+sourceSets.main.resources.srcDirs = [
+    syncSharedResources,
+    common26_4ResDir,
+    localResDir,
+    generateModMetadata
+]
+
+tasks.named('processResources', ProcessResources).configure {
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+def verifyCommon26_4Separation = tasks.register('verifyCommon26_4Separation') {
+    group = 'verification'
+    description = 'Ensure ports/common-26.4/src/main/java has zero NeoForge or Fabric imports.'
+    doLast {
+        def violations = []
+        fileTree(common26_4JavaDir).include('**/*.java').each { f ->
+            f.readLines('UTF-8').eachWithIndex { line, idx ->
+                if (line.trim().startsWith('import net.neoforged.') || line.trim().startsWith('import net.fabricmc.')) {
+                    violations << "${f.name}:${idx + 1}: ${line.trim()}"
+                }
+            }
+        }
+        if (!violations.isEmpty()) {
+            throw new GradleException("Loader-specific imports found in ports/common-26.4/src/main/java:\n" + violations.join('\n'))
+        }
+        logger.lifecycle('VERIFY_COMMON_26_4_SEPARATION OK (0 loader-specific imports in ports/common-26.4/src/main/java)')
+    }
+}
+
+def verifyModJar = tasks.register('verifyModJar') {
+    dependsOn tasks.named('jar')
+    def jarFileProvider = tasks.named('jar').flatMap { it.archiveFile }
+    inputs.file(jarFileProvider)
+    doLast {
+        def jarFile = jarFileProvider.get().asFile
+        if (!jarFile.exists()) throw new GradleException("NeoForge 26.4 JAR not found: ${jarFile}")
+
+        def fileMd = MessageDigest.getInstance('SHA-256')
+        fileMd.update(jarFile.bytes)
+        def fileSha = fileMd.digest().collect { String.format('%02x', it & 0xff) }.join()
+
+        def required = [
+            'META-INF/neoforge.mods.toml',
+            'yggdrasil.mixins.json',
+            'yggdrasil.neoforge.mixins.json',
+            'forest/yggdrasil/neoforge/Yggdrasil.class',
+            'forest/yggdrasil/neoforge/LeafColors.class',
+            'forest/yggdrasil/YggdrasilCommon.class',
+            'forest/yggdrasil/Worldgen.class',
+            'forest/yggdrasil/ModVersion.class',
+            'assets/yggdrasil/items/yggdrasil_leaves.json',
+            'data/yggdrasil/worldgen/biome/basin.json',
+            'data/yggdrasil/worldgen/structure_set/rootbank_villages.json',
+            'data/yggdrasil/worldgen/processor_list/rootbank/farm_plains.json',
+            'data/yggdrasil/worldgen/processor_list/rootbank/mossify_10_percent.json',
+            'data/yggdrasil/worldgen/processor_list/rootbank/mossify_20_percent.json',
+            'assets/yggdrasil/lang/en_us.json',
+            'assets/yggdrasil/lang/th_th.json'
+        ]
+        def forbiddenSubstrings = ['fabric', 'probe', 'baseline', 'villageDataCheck', 'boatpassage', 'preview', '.log', 'secret']
+
+        def entries = new TreeMap<String, String>()
+        String modsToml = null
+        new ZipFile(jarFile).withCloseable { zf ->
+            zf.entries().each { entry ->
+                if (entry.isDirectory()) return
+                def name = entry.name
+                def lower = name.toLowerCase(Locale.ROOT)
+                if (lower.startsWith('net/minecraft/') || lower.startsWith('net/neoforged/') ||
+                    forbiddenSubstrings.any { lower.contains(it) }) {
+                    throw new GradleException("Forbidden entry in NeoForge 26.4 JAR: ${name}")
+                }
+                def bytes = zf.getInputStream(entry).bytes
+                if (name == 'META-INF/neoforge.mods.toml') modsToml = new String(bytes, 'UTF-8')
+                if (name == 'forest/yggdrasil/neoforge/Yggdrasil.class') {
+                    def text = new String(bytes, 'ISO-8859-1')
+                    if (text.contains('LeafColors') || text.contains('RegisterColorHandlersEvent') || text.contains('net/minecraft/client/')) {
+                        throw new GradleException('Server-side Yggdrasil references client classes!')
+                    }
+                }
+                def md = MessageDigest.getInstance('SHA-256')
+                md.update(bytes)
+                entries[name] = md.digest().collect { String.format('%02x', it & 0xff) }.join()
+            }
+        }
+        required.each { req ->
+            if (!entries.containsKey(req)) throw new GradleException("Missing required entry in NeoForge 26.4 JAR: ${req}")
+        }
+        if (modsToml == null || !modsToml.contains("modId=\"${modId}\"") || !modsToml.contains("version=\"${modVersion}\"") || modsToml.contains('${')) {
+            throw new GradleException("Invalid or unexpanded neoforge.mods.toml:\n${modsToml}")
+        }
+        def treeMd = MessageDigest.getInstance('SHA-256')
+        entries.each { k, v -> treeMd.update("${k}=${v}\n".getBytes('UTF-8')) }
+        def treeSha = treeMd.digest().collect { String.format('%02x', it & 0xff) }.join()
+        logger.lifecycle("VERIFY_NEOFORGE_26_4_JAR file=${jarFile.name} entries=${entries.size()} file_sha256=${fileSha} canonical_tree_sha256=${treeSha}")
+    }
+}
+
+tasks.named('check').configure {
+    dependsOn verifyCommon26_4Separation, verifyModJar
+}

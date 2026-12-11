@@ -221,11 +221,12 @@ def compileDataPackCheck = tasks.register('compileDataPackCheck', JavaCompile) {
 
 def checkDataPack26_4 = tasks.register('checkDataPack26_4', JavaExec) {
     group = 'verification'
-    description = 'Decode the built Fabric 26.4 JAR data-pack (biome, structures, loot, NBT) using real MC 26.4 codecs.'
+    description = 'Decode a built 26.4 mod JAR data-pack (biome, structures, loot, NBT) using real MC 26.4 codecs. Override with -PtargetJar=<path>.'
     dependsOn compileDataPackCheck, tasks.named('jar')
     classpath = files(checkClassesDir) + sourceSets.main.output + sourceSets.main.runtimeClasspath
     mainClass = 'forest.yggdrasil.DataPackCheck26_4'
-    args tasks.named('jar').get().archiveFile.get().asFile.absolutePath
+    def targetJarProp = providers.gradleProperty('targetJar')
+    args targetJarProp.isPresent() ? file(targetJarProp.get()).absolutePath : tasks.named('jar').get().archiveFile.get().asFile.absolutePath
     maxHeapSize = '2g'
 }
 
