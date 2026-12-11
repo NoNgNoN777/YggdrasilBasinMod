@@ -110,8 +110,15 @@ public final class DataPackCheck26_4 {
                 net.minecraft.tags.TagLoader.buildUpdatedLookups(builtIn, pendingTags);
             RegistryAccess.Frozen world = RegistryDataLoader.load(
                 resources, builtInLookups, RegistryDataLoader.WORLD_REGISTRIES, Runnable::run).join();
-            RegistryAccess.Frozen access = new RegistryAccess.ImmutableRegistryAccess(
+            pendingTags.forEach(net.minecraft.core.Registry.PendingTags::apply);
+            RegistryAccess.Frozen worldAccess = new RegistryAccess.ImmutableRegistryAccess(
                 Stream.concat(builtIn.registries(), world.registries()).map(RegistryAccess.RegistryEntry::value).toList()).freeze();
+            List<HolderLookup.RegistryLookup<?>> reloadLookups =
+                Stream.concat(builtInLookups.stream(), world.registries().map(RegistryAccess.RegistryEntry::value)).toList();
+            RegistryAccess.Frozen reloadable = RegistryDataLoader.load(
+                resources, reloadLookups, RegistryDataLoader.RELOADABLE_REGISTRIES, Runnable::run).join();
+            RegistryAccess.Frozen access = new RegistryAccess.ImmutableRegistryAccess(
+                Stream.concat(worldAccess.registries(), reloadable.registries()).map(RegistryAccess.RegistryEntry::value).toList()).freeze();
 
             // 1. Verify yggdrasil:basin biome decoded cleanly
             var biomeReg = access.lookupOrThrow(Registries.BIOME);

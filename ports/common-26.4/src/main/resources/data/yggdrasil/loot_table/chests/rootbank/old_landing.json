@@ -1,0 +1,68 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:green_banner",
+          "weight": 1,
+          "modifier": [
+            {
+              "type": "minecraft:set_components",
+              "components": {
+                "minecraft:banner_patterns": [
+                  {
+                    "pattern": "minecraft:half_horizontal",
+                    "color": "lime"
+                  },
+                  {
+                    "pattern": "minecraft:stripe_center",
+                    "color": "brown"
+                  },
+                  {
+                    "pattern": "minecraft:triangle_bottom",
+                    "color": "brown"
+                  },
+                  {
+                    "pattern": "minecraft:triangles_bottom",
+                    "color": "blue"
+                  }
+                ],
+                "minecraft:item_name": "{\"translate\":\"item.yggdrasil.rootbank_banner\"}"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:written_book",
+          "weight": 1,
+          "modifier": [
+            {
+              "type": "minecraft:set_components",
+              "components": {
+                "minecraft:written_book_content": {
+                  "title": "Old landing log",
+                  "author": "Harbourmaster",
+                  "pages": [
+                    {
+                      "raw": "{\"translate\":\"book.yggdrasil.old_landing\"}"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "random_sequence": "yggdrasil:chests/rootbank/old_landing"
+}
