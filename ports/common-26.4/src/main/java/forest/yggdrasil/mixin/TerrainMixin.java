@@ -30,6 +30,8 @@ abstract class TerrainMixin {
                                    StructureManager structures, WorldGenRegion region,
                                    Set<Holder<Biome>> biomes, NoiseSettings settings,
                                    CallbackInfoReturnable<ChunkAccess> cir) {
-        Worldgen.terrain(region, random, cir.getReturnValue());
+        // The region is nullable in 26.4: the terrain edits need it for the seed and the level.
+        if (region == null) Worldgen.terrainWithoutRegion((NoiseBasedChunkGenerator) (Object) this, cir.getReturnValue().getPos());
+        else Worldgen.terrain(region, random, cir.getReturnValue());
     }
 }

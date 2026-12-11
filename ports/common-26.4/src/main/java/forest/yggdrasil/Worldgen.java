@@ -62,7 +62,20 @@ public final class Worldgen {
         Blocks.DYED_TERRACOTTA.orange(), Blocks.DYED_TERRACOTTA.red(), Blocks.DYED_TERRACOTTA.red(), Blocks.DYED_TERRACOTTA.brown(),
         Blocks.DYED_TERRACOTTA.lightGray()};
 
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+    private static final java.util.concurrent.atomic.AtomicBoolean NO_REGION_REPORTED = new java.util.concurrent.atomic.AtomicBoolean();
+
     private Worldgen() {}
+
+    /**
+     * Terrain was built without a world region, so no basin could be cut. Reported once per game run, with the caller,
+     * to learn whether that is a real chunk (a basin would be missing there) or only a height probe.
+     */
+    public static void terrainWithoutRegion(ChunkGenerator generator, ChunkPos pos) {
+        if (isOverworldGenerator(generator) && NO_REGION_REPORTED.compareAndSet(false, true))
+            LOGGER.error("Terrain built without a world region at chunk {}; no basin terrain was applied there", pos,
+                new Throwable("caller of buildTerrain"));
+    }
 
     /** Vanilla biome lookup for the patchwork outline: the biome source at Y=64, as a stable per-biome id. */
     static BasinLayout.Biomes biomes(net.minecraft.world.level.biome.BiomeSource source, RandomState random) {
