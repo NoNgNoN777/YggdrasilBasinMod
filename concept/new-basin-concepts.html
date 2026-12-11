@@ -104,13 +104,13 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
 <section id="overview" class="band chapter overview" aria-labelledby="overview-title"><div class="wrap">
   <h2 id="overview-title">สถานะโครงการ</h2>
   <div class="overview-status">
-    <article><h3>0.8.2 · JAR ในโฟลเดอร์ release</h3><p>รุ่นสำหรับ Minecraft Java 1.21.1 และ NeoForge</p><a href="../release/yggdrasil-basin-0.8.2.jar" download>ดาวน์โหลด JAR 0.8.2</a></article>
-    <article><h3>0.9.3 · ผ่านชุดตรวจนอกเกม</h3><p>แผนที่นักทำแผนที่ ท่าเก่า สมุดคนเรือ และชานบนต้น งานแก้ F1–F7 บันทึกผลแล้ว</p><a href="#expedition-review">ผลทดสอบและพิกัดลองเล่น</a></article>
-    <article><h3>0.9.4 · JAR พร้อมทดสอบ</h3><p>ตรวจ 675 แอ่ง พบเมือง 58.4% (ยอมรับแล้ว) · ท่าเก่า 50.3% ของเมือง · รวมท่าร้าง 51.7% ของแอ่ง</p><a href="../release/yggdrasil-basin-0.9.4.jar" download>ดาวน์โหลด JAR 0.9.4</a><p><a href="../release/README.md">วิธีติดตั้งและข้อควรทดสอบ</a> · ยังไม่ได้ทดสอบ JAR ในเกม</p></article>
+    <article><h3>1.0.1 · Minecraft 1.21.1 (NeoForge &amp; Fabric)</h3><p>เผยแพร่แล้วบน <code>main</code> · ผ่านชุดตรวจนอกเกม, GitHub Actions CI และ Dedicated Server</p><p><a href="../release/yggdrasil-basin-1.0.1.jar" download>ดาวน์โหลด NeoForge 1.21.1</a> · <a href="../release/yggdrasil-basin-1.0.1-fabric-1.21.1.jar" download>ดาวน์โหลด Fabric 1.21.1</a></p><p><a href="https://www.curseforge.com/minecraft/mc-mods/yggdrasil-basin" target="_blank" rel="noopener">หน้า CurseForge</a> · <a href="../CHANGELOG.md">Changelog</a></p></article>
+    <article><h3>26.4 · Fabric &amp; NeoForge (รุ่นทดสอบสาย 1.0.2)</h3><p>แชร์โค้ด <code>ports/common-26.4</code> + สูตรผังเดียวกับ 1.21.1 · ผ่าน <code>MixinApplyTest</code>, <code>checkDataPack26_4</code> และ CI แล้ว รอทดสอบในเกมจริง</p><p><a href="../docs/ports/PORT-STATUS-MATRIX.md">ตารางสถานะและรายการทดสอบ 26.4</a></p></article>
+    <article><h3>รุ่นเดิมอ้างอิง (0.9.6 / 0.9.4 / 0.8.2)</h3><p>เก็บไฟล์รุ่นก่อนไว้ในโฟลเดอร์ <code>release/</code> สำหรับเทียบฐานและตรวจ SHA-256</p><p><a href="../release/README.md">วิธีติดตั้งและรายการไฟล์</a> · <a href="../release/SHA256SUMS.txt">SHA256SUMS.txt</a></p></article>
   </div>
   <h2>ไปยังเนื้อหา</h2>
   <div class="overview-links">
-    <a href="#finder"><strong>ดูแอ่งจาก seed</strong><span>หาแอ่งใกล้พิกัด เลื่อนและซูมดูไบโอมรอบข้าง</span></a>
+    <a href="#finder"><strong>ดูแอ่งจาก seed</strong><span>หาแอ่งใกล้พิกัด แยกเลือกรุ่นเกม 1.21.1 / 26.4 และดูแผนที่ไบโอม</span></a>
     <a href="#mixer-sec"><strong>ลองผังแอ่ง</strong><span>เลือกหรือสุ่ม 28 รูปแบบ</span></a>
     <a href="#gallery"><strong>ดูภาพคอนเซ็ปต์</strong><span>เทียบภาพต้นแบบกับภาพจากผังจริง</span></a>
     <a href="#village"><strong>สำรวจหมู่บ้าน Rootbank</strong><span>ดูอาคาร ตลาด ท่าเรือ และรางวัล</span></a>
@@ -323,20 +323,21 @@ svg text{font-family:"Noto Sans Thai",system-ui,sans-serif}
 <form id="finder-form" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px">
  <label style="display:grid;gap:4px;font-size:15px">Seed<input id="finder-seed" value="12345" style="font:16px inherit;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:16em"></label>
  <label style="display:grid;gap:4px;font-size:15px">รัศมีค้นหา<select id="finder-range" style="font:16px inherit;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><option value="1">9 แอ่ง (รอบละ 12,288)</option><option value="2" selected>25 แอ่ง</option><option value="3">49 แอ่ง</option></select></label>
- <label style="display:grid;gap:4px;font-size:15px">โลกสร้างด้วยมอดรุ่น<select id="finder-rules" style="font:16px inherit;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><option value="0.9.4">0.9.4 ขึ้นไป (มีเมืองใหญ่ แม่น้ำสาขา)</option><option value="0.8.2">ก่อน 0.9.4 (ผังหมู่บ้านเดิม)</option></select></label>
+ <label style="display:grid;gap:4px;font-size:15px">รุ่น Minecraft<select id="finder-mc" style="font:16px inherit;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><option value="1.21.1">Java 1.21.1 (NeoForge / Fabric)</option><option value="26.4">Java 26.4 (Fabric / NeoForge · ทดลอง)</option></select></label>
+ <label style="display:grid;gap:4px;font-size:15px">โลกสร้างด้วยมอดรุ่น<select id="finder-rules" style="font:16px inherit;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><option value="0.9.4">0.9.4 – 1.0.x (มีเมืองใหญ่ แม่น้ำสาขา)</option><option value="0.8.2">ก่อน 0.9.4 (ผังหมู่บ้านเดิม)</option></select></label>
  <button class="btn" type="submit" style="margin:0">คำนวณ</button></form>
-<p class="cap">หมู่บ้าน Rootbank สำหรับ Overworld ปกติของมอด 0.8.2 ที่เปิด Generate Structures · พิกัดคือจุดยืนบนลานหมู่บ้าน · <strong>ผลจากผัง</strong> ใช้ตัวคำนวณผังมอดกับตัวอ่านไบโอมของหน้าเว็บ ยังไม่ได้ตรวจว่าต่อโครงสร้างสำเร็จ · <strong>ยังไม่ยืนยัน</strong> หมายถึงไม่มีผลตรวจทำเล</p>
+<p id="finder-mc-note" class="cap">หมู่บ้าน Rootbank สำหรับ Overworld ปกติที่เปิด Generate Structures · พิกัดคือจุดยืนบนลานหมู่บ้าน · <strong>ผลจากผัง</strong> ใช้ตัวคำนวณผังมอดกับตัวอ่านไบโอม 1.21.1 ของหน้าเว็บ ยังไม่ได้ตรวจว่าต่อโครงสร้างสำเร็จ · <strong>ยังไม่ยืนยัน</strong> หมายถึงไม่มีผลตรวจทำเล</p>
 <details style="margin:12px 0">
- <summary>ตรวจ seed เพิ่มให้ขึ้นว่ามีหรือไม่มีหมู่บ้าน</summary>
- <p>รันจากโฟลเดอร์มอดบน Windows ด้วย PowerShell 7 และชุดติดตั้ง NeoForge ที่ใช้บิลด์ แล้วนำผลตรวจที่มี <code>SCAN</code>, <code>RATE</code>, <code>DETAIL</code> และ <code>CHECK OK</code> มาวางด้านล่าง ไม่ต้องเปิดเกม</p>
- <p>รุ่น 0.9.4 มีผลตรวจ seed 12345 รัศมี 3 รวมเมืองและท่าหลังกรอง Stronghold แล้ว สำหรับ seed อื่นให้วางผลตรวจทั้งชุดจากคำสั่งด้านล่าง เลือกรุ่นที่ใช้สร้างโลกก่อนรันเสมอ</p>
+ <summary>ตรวจ seed เพิ่มให้ขึ้นว่ามีหรือไม่มีหมู่บ้าน (สำหรับ Minecraft 1.21.1)</summary>
+ <p>รันจากโฟลเดอร์มอดด้วย Gradle Wrapper (`./tools/village/check-offline.ps1`) โดยไม่ต้องมีโฟลเดอร์ติดตั้งเกมเดิม แล้วนำผลตรวจที่มี <code>SCAN</code>, <code>RATE</code>, <code>DETAIL</code> และ <code>CHECK OK</code> มาวางด้านล่าง</p>
+ <p>รุ่น 0.9.4–1.0.x (บน 1.21.1) มีผลตรวจ seed 12345 รัศมี 3 รวมเมืองและท่าหลังกรอง Stronghold แล้ว สำหรับ seed อื่นให้วางผลตรวจทั้งชุดจากคำสั่งด้านล่าง เลือกรุ่นที่ใช้สร้างโลกก่อนรันเสมอ</p>
  <p><code id="finder-scan-command">&amp; ./tools/village/check-offline.ps1 -Seeds @(12345L) -Radius 2</code></p>
  <label for="finder-scan-log">ผลตรวจหมู่บ้านจากมอดรุ่นนี้</label><br>
  <textarea id="finder-scan-log" rows="4" style="width:min(100%,720px);max-width:100%;font:inherit" spellcheck="false"></textarea><br>
  <button class="btn" type="button" id="finder-scan-load">ใช้ผลตรวจ</button>
  <p id="finder-scan-status" role="status" class="cap"></p>
 </details>
-<p class="cap">ถ้าจะหาในเกมเลย สำหรับมอด 0.9.4 ใช้ <code>/locate structure #yggdrasil:rootbank</code> ใน Overworld ต้องมีสิทธิ์ใช้คำสั่ง</p>
+<p class="cap">ถ้าจะหาในเกมเลย (ทั้ง 1.21.1 และ 26.4) ใช้ <code>/yggdrasil locate</code> หรือ <code>/locate structure #yggdrasil:rootbank</code> ใน Overworld ต้องมีสิทธิ์ OP / cheats</p>
 <p id="finder-note" class="cap" role="status"></p>
 <section id="local-map" class="vs" hidden>
  <h3 id="local-map-title"></h3>
@@ -772,8 +773,10 @@ const rootbankPlanned = {
 // A checked rate scan covers a complete square of region cells; outside it stays unknown.
 const importedRootbankScans = new Map();
 let finderRules = '0.9.4';
+let finderMc = '1.21.1';
 try { const v = localStorage.getItem('finder-rules'); if (v === '0.8.2' || v === '0.9.4') finderRules = v; } catch (e) {}
-const scanKey = seed => finderRules + ':' + seed;
+try { const m = localStorage.getItem('finder-mc'); if (m === '1.21.1' || m === '26.4') finderMc = m; } catch (e) {}
+const scanKey = seed => finderMc + ':' + finderRules + ':' + seed;
 function parseRootbankScan(log, seed) {
   const lines = log.split(/\r?\n/).map(line => line.trim());
   const scans = lines.filter(line => line.startsWith('SCAN '));
@@ -830,24 +833,26 @@ function basinCell(seed, regionX, regionZ) {
   // 0.4.0: one basin in four may open a sea waterfall; it only appears when the rim really comes near the sea.
   const seaRoll = yUnit(yHash(seed ^ 0x5345414641n, gx, gz)) < .25;
   const key = [regionX, regionZ].join(',');
-  const sites = finderRules === '0.8.2' ? rootbankSites[String(seed)] : rootbankSites094[String(seed)];
+  const is121 = finderMc === '1.21.1';
+  const sites = is121 ? (finderRules === '0.8.2' ? rootbankSites[String(seed)] : rootbankSites094[String(seed)]) : undefined;
   const imported = importedRootbankScans.get(scanKey(seed));
   const distance = Math.max(Math.abs(regionX), Math.abs(regionZ));
   const inImport = imported && distance <= imported.radius;
   const verified = inImport || (sites && distance <= 3);
   const site = inImport ? imported.locations.get(key) : verified && sites[key];
   const rolled = yUnit(yHash(seed ^ 0x56494C4Cn, gx, gz)) < (finderRules === '0.9.4' ? .90 : .65);
-  const plan = finderRules === '0.8.2' ? rootbankPlanned[String(seed)] : undefined;
+  const plan = is121 && finderRules === '0.8.2' ? rootbankPlanned[String(seed)] : undefined;
   const inPlan = !verified && rolled && plan && distance <= plan.radius;
   const plannedSite = inPlan && plan.locations[key];
   const xyz = p => 'X ' + p[0] + ' Y ' + p[1] + ' Z ' + p[2];
-  const stop = inImport ? imported.stops.get(key) : finderRules === '0.9.4' && rootbankStops094[String(seed)]?.[key];
+  const stop = inImport ? imported.stops.get(key) : is121 && finderRules === '0.9.4' && rootbankStops094[String(seed)]?.[key];
   const village = site ? (site[3] === 'port' ? 'มีเมืองท่า · ' : site[3] === 'craft' ? 'มีเมืองช่าง · ' : site[3] === 'market' ? 'มีตลาด · ' : 'มีหมู่บ้าน · ') + xyz(site) + (stop === 'town' && finderRules === '0.9.4' ? ' · มีท่าเก่า' : '')
     : stop === 'ruin' ? 'ท่าร้าง · ไม่มีหมู่บ้าน'
     : verified ? 'ไม่มีหมู่บ้าน · ตรวจแล้ว'
     : !rolled ? 'ไม่มีหมู่บ้าน · ไม่ผ่านการสุ่ม'
     : plannedSite ? 'ผลจากผัง: พบทำเล · ' + xyz(plannedSite)
-    : inPlan ? 'ผลจากผัง: ไม่พบทำเล' : 'ยังไม่ยืนยัน · ต้องตรวจทำเล';
+    : inPlan ? 'ผลจากผัง: ไม่พบทำเล'
+    : is121 ? 'ยังไม่ยืนยัน · ต้องตรวจทำเล' : 'ยังไม่ยืนยันใน 26.4 · ตรวจด้วย /yggdrasil locate ในเกม';
   return {gx, gz, x, z, type, center, style, village, site, plannedSite, villageUnknown:!verified && rolled, grove:open?'ทุ่งเปิด':'ทุ่งมีแนวไม้', crown:['พุ่มซ้อนชั้น','พุ่มแผ่ข้าง','ยอดแยกสองฝั่ง'][form], sea:seaRoll?'ผ่านการสุ่ม · ต้องตรวจแนวชายฝั่งก่อนเกิดน้ำตก':''};
 }
 
@@ -865,11 +870,16 @@ function find(){const raw=document.getElementById('finder-seed').value,seed=toSe
  found=out.map(b=>({...b,seed:String(seed),label:[TN[b.type],CN[b.center],SN[b.style],b.grove,b.crown,b.sea,b.village].filter(Boolean).join(' · ')}));
  const planned = out.filter(b=>b.plannedSite).length;
  const totals = `มีหมู่บ้าน ${out.filter(b=>b.site).length} · ไม่มีหมู่บ้าน ${out.filter(b=>!b.site && !b.villageUnknown).length} · ยังไม่ยืนยัน ${out.filter(b=>b.villageUnknown).length}` + (planned ? ` (ผังพบทำเล ${planned})` : '');
- document.getElementById('finder-note').textContent=`Seed ${seed} · ${out.length} แอ่ง เรียงตามระยะจากพิกัด 0, 0 · ${totals}`;
- document.getElementById('finder-rows').innerHTML=out.map((b,i)=>{const url=`https://www.chunkbase.com/apps/seed-map#seed=${seed}&platform=java_1_21&dimension=overworld&x=${b.x}&z=${b.z}&zoom=0.25`;
+ document.getElementById('finder-mc-note').innerHTML = finderMc === '26.4'
+  ? '<strong>โหมด Minecraft 26.4:</strong> พิกัดศูนย์กลางแอ่ง ทรงขอบ ใจกลาง ผา และทรงต้นไม้ตรงกับ 26.4 100% (ใช้สูตรผังชุดเดียวกัน) · แต่แผนที่ไบโอมในหน้าเว็บยังเป็นตัวอ่าน <strong>Java 1.21.1</strong> และยังไม่ได้สแกนพิกัดเมือง Rootbank ของ 26.4 ไว้ล่วงหน้า จึงซ่อนพิกัดเมือง 1.21.1 ออกเพื่อกันสับสน — ใช้ <code>/yggdrasil locate</code> ในเกมเพื่อดูพิกัดเมืองจริงของ 26.4'
+  : 'หมู่บ้าน Rootbank สำหรับ Overworld ปกติของ 1.21.1 ที่เปิด Generate Structures · พิกัดคือจุดยืนบนลานหมู่บ้าน · <strong>ผลจากผัง</strong> ใช้ตัวคำนวณผังมอดกับตัวอ่านไบโอม 1.21.1 ของหน้าเว็บ ยังไม่ได้ตรวจว่าต่อโครงสร้างสำเร็จ · <strong>ยังไม่ยืนยัน</strong> หมายถึงไม่มีผลตรวจทำเล';
+ document.getElementById('finder-note').textContent=`Minecraft ${finderMc} · Seed ${seed} · ${out.length} แอ่ง เรียงตามระยะจากพิกัด 0, 0 · ${totals}`;
+ document.getElementById('finder-rows').innerHTML=out.map((b,i)=>{const cbPlatform=finderMc==='26.4'?'java_1_21_5':'java_1_21';const url=`https://www.chunkbase.com/apps/seed-map#seed=${seed}&platform=${cbPlatform}&dimension=overworld&x=${b.x}&z=${b.z}&zoom=0.25`;
   return `<tr style="border-bottom:1px solid var(--line)"><td data-l="ระยะจาก 0, 0" style="padding:8px;white-space:nowrap">${Math.round(b.d).toLocaleString()} บล็อก</td><td data-l="ศูนย์กลาง" style="white-space:nowrap">${b.x}, ${b.z}</td><td data-l="ทรงขอบ">${TN[b.type]}</td><td data-l="ใจกลาง">${CN[b.center]}</td><td data-l="ผา">${SN[b.style]}</td><td data-l="ทุ่งและทรงต้นไม้">${b.grove} · ${b.crown}${b.sea?`<br><small>${b.sea}</small>`:''}</td><td data-l="หมู่บ้าน Rootbank">${b.village}${b.villageUnknown ? `<details><summary>เช็กแอ่งนี้ในเกม</summary><code>/execute positioned ${b.x} 64 ${b.z} run yggdrasil locate</code><br><small>ถ้าขึ้น “Rootbank village” จะมีพิกัดลานให้ · ยืนยันโครงสร้างด้วย /locate structure</small></details>` : ''}</td><td data-l="ไบโอม"><button type="button" class="btn" data-map="${i}">ดูแผนที่</button> <a href="${url}" target="_blank" rel="noopener">เปิด Chunkbase</a></td></tr>`}).join('');
  window.basinSeedMap.open(found[0], false);}
 document.getElementById('finder-rows').addEventListener('click',event=>{const button=event.target.closest('button[data-map]');if(button)window.basinSeedMap.open(found[Number(button.dataset.map)])});
+const mcBox=document.getElementById('finder-mc');mcBox.value=finderMc;
+mcBox.addEventListener('change',()=>{finderMc=mcBox.value;try{localStorage.setItem('finder-mc',finderMc)}catch(e){}document.getElementById('finder-scan-status').textContent='';find()});
 const rulesBox=document.getElementById('finder-rules');rulesBox.value=finderRules;
 rulesBox.addEventListener('change',()=>{finderRules=rulesBox.value;try{localStorage.setItem('finder-rules',finderRules)}catch(e){}document.getElementById('finder-scan-status').textContent='';find()});
 document.getElementById('finder-form').addEventListener('submit',e=>{
