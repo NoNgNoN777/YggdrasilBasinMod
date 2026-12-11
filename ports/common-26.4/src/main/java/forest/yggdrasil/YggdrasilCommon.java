@@ -35,6 +35,7 @@ public final class YggdrasilCommon {
         if (level.dimension() != Level.OVERWORLD) return;
         ExpeditionWorldOrigin.loaded(level);
         Worldgen.overworldSeed = level.getSeed();
+        Worldgen.overworldRegistries = level.registryAccess();
         Worldgen.overworld = level.getChunkSource().getGenerator();
         BasinLayout.useVillages(level.structureManager().shouldGenerateStructures());
         BasinLayout.useBiomes(level.getSeed(), Worldgen.biomes(Worldgen.overworld.getBiomeSource(), level.getChunkSource().randomState()));
@@ -45,6 +46,7 @@ public final class YggdrasilCommon {
         ExpeditionWorldOrigin.unloaded(level);
         if (Worldgen.overworld == level.getChunkSource().getGenerator()) {
             Worldgen.overworld = null;
+            Worldgen.overworldRegistries = null;
         }
         BasinLayout.clearWorldContext();
         CanopyWalk.clearCache();

@@ -47,6 +47,9 @@ public final class Worldgen {
     static volatile ChunkGenerator overworld;
     /** Seed of the loaded Overworld, for the base-height hook, which is not handed the seed. */
     static volatile long overworldSeed;
+    /** Registries of the loaded Overworld, for structure checks that are handed a narrower lookup. */
+    static volatile net.minecraft.core.RegistryAccess overworldRegistries;
+    private static final java.util.concurrent.atomic.AtomicBoolean NO_REGISTRIES_REPORTED = new java.util.concurrent.atomic.AtomicBoolean();
 
     public static boolean isOverworldGenerator(ChunkGenerator generator) {
         return generator != null && generator == overworld;
@@ -543,10 +546,12 @@ public final class Worldgen {
         return basin.layout(seed).structureZone(x, z, 8);
     }
 
-    private static Holder<Structure> findStructureHolder(HolderGetter.Provider access, Structure structure) {
-        if (access instanceof net.minecraft.core.RegistryAccess regAccess) {
-            return regAccess.lookupOrThrow(Registries.STRUCTURE).wrapAsHolder(structure);
-        }
+    static Holder<Structure> findStructureHolder(HolderGetter.Provider access, Structure structure) {
+        var registries = access instanceof net.minecraft.core.RegistryAccess full ? full : overworldRegistries;
+        if (registries != null) return registries.lookupOrThrow(Registries.STRUCTURE).wrapAsHolder(structure);
+        // Without a holder the start cannot be filtered: /locate and explorer maps may then point at a dropped one.
+        if (NO_REGISTRIES_REPORTED.compareAndSet(false, true))
+            LOGGER.error("No structure registry for a structure check; /locate may point at structures the basin removes");
         return null;
     }
 
