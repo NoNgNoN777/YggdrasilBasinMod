@@ -1,0 +1,648 @@
+package forest.yggdrasil;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.StructureTags;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.structures.StrongholdPieces;
+import net.minecraft.world.level.levelgen.structure.structures.StrongholdStructure;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.LegacyRandomSource;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.WorldgenRandom;
+import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
+import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.material.Fluids;
+
+public final class Worldgen {
+    public static final ResourceKey<Biome> BIOME = ResourceKey.create(Registries.BIOME,
+        Identifier.fromNamespaceAndPath("yggdrasil", "basin"));
+    /** Generator of the loaded Overworld; set when the level loads, used to tell Overworld structure checks apart. */
+    static volatile ChunkGenerator overworld;
+    /** Seed of the loaded Overworld, for the base-height hook, which is not handed the seed. */
+    static volatile long overworldSeed;
+
+    public static boolean isOverworldGenerator(ChunkGenerator generator) {
+        return generator != null && generator == overworld;
+    }
+
+    private static final BlockState AIR = Blocks.AIR.defaultBlockState(), STONE = Blocks.STONE.defaultBlockState(),
+        WATER = Blocks.WATER.defaultBlockState(), GRASS = Blocks.GRASS_BLOCK.defaultBlockState(),
+        DIRT = Blocks.DIRT.defaultBlockState();
+    private static final BlockState FALL_TOP = Fluids.WATER.getFlowing(7).createLegacyBlock(),
+        FALLING = Fluids.WATER.getFlowing(8).createLegacyBlock();
+    private static final Block[] BANDS = {Blocks.TERRACOTTA, Blocks.DYED_TERRACOTTA.orange(), Blocks.DYED_TERRACOTTA.orange(),
+        Blocks.DYED_TERRACOTTA.red(), Blocks.TERRACOTTA, Blocks.DYED_TERRACOTTA.yellow(), Blocks.DYED_TERRACOTTA.white(),
+        Blocks.DYED_TERRACOTTA.orange(), Blocks.DYED_TERRACOTTA.red(), Blocks.DYED_TERRACOTTA.red(), Blocks.DYED_TERRACOTTA.brown(),
+        Blocks.DYED_TERRACOTTA.lightGray()};
+
+    private Worldgen() {}
+
+    /** Vanilla biome lookup for the patchwork outline: the biome source at Y=64, as a stable per-biome id. */
+    static BasinLayout.Biomes biomes(net.minecraft.world.level.biome.BiomeSource source, RandomState random) {
+        var resolver = source.createUncachedResolver(random);
+        return new BasinLayout.Biomes() {
+            @Override public int at(int x, int z) {
+                return resolver.getNoiseBiome(x >> 2, 16, z >> 2).unwrapKey().map(k -> k.identifier().hashCode()).orElse(0);
+            }
+            @Override public int water(int x, int z) {
+                return resolver.getNoiseBiome(x >> 2, 16, z >> 2).unwrapKey().map(k -> BasinLayout.waterOf(k.identifier().getPath())).orElse(0);
+            }
+        };
+    }
+
+    /** Layout of the basin this chunk belongs to, or null when the chunk is too far away for any edit to reach it. */
+    private static BasinLayout layout(long seed, int x0, int z0) {
+        Basin basin = Basin.at(seed, x0 + 8, z0 + 8);
+        return basin.reaches(x0 + 8, z0 + 8, 40) ? basin.layout(seed) : null;
+    }
+
+    // ------------------------------------------------------------------ terrain (end of the carver step)
+
+    /** Runs after vanilla carvers, so caves and ravines cut earlier are sealed along with aquifer water. */
+    public static void terrain(WorldGenRegion region, RandomState state, ChunkAccess chunk) {
+        if (region.getLevel().dimension() != Level.OVERWORLD) return;
+        long seed = region.getSeed();
+        int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ();
+        BasinLayout layout = layout(seed, x0, z0);
+        if (layout == null || !layout.touchesChunk(x0, z0)) return;
+        int sea = region.getSeaLevel(), minY = chunk.getMinY() + 1, maxY = chunk.getMaxY() - 1;
+        var pos = new BlockPos.MutableBlockPos();
+
+        int[] top = new int[256], seabed = new int[256];
+        boolean[] wet = new boolean[256];
+        for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) {
+            int k = i * 16 + j;
+            top[k] = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, i, j);
+            seabed[k] = chunk.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, i, j);
+            wet[k] = !chunk.getBlockState(pos.set(x0 + i, top[k], z0 + j)).getFluidState().isEmpty();
+        }
+        // Plan the chunk plus a one-block border. Border columns use the lowest plausible rim, so seals run deep enough.
+        Terrain.Column[] plan = new Terrain.Column[18 * 18];
+        boolean changed = false;
+        for (int i = -1; i <= 16; i++) for (int j = -1; j <= 16; j++) {
+            boolean inner = i >= 0 && i < 16 && j >= 0 && j < 16;
+            int ci = Math.max(0, Math.min(15, i)), cj = Math.max(0, Math.min(15, j));
+            int t = inner ? top[i * 16 + j] : Math.min(top[ci * 16 + cj], sea + 4);
+            Terrain.Column c = new Terrain.Column();
+            Terrain.plan(layout, x0 + i, z0 + j, t, sea, c);
+            plan[(i + 1) * 18 + j + 1] = c;
+            if (inner && c.processed()) changed = true;
+            // A chunk holding only the sea channel's side walls still has to seal them.
+            if (inner && layout.seaChannel(x0 + i + .5, z0 + j + .5) < layout.seaHalf() + 4) changed = true;
+        }
+        if (!changed) return;
+
+        for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) {
+            Terrain.Column c = plan[(i + 1) * 18 + j + 1];
+            int x = x0 + i, z = z0 + j, k = i * 16 + j;
+            if (!c.processed()) {
+                // Dry ground beside the sea channel: fill any cave or gap below the top so sea water cannot drain away.
+                if (!wet[k] && layout.seaChannel(x + .5, z + .5) < layout.seaHalf() + 4)
+                    for (int h = Math.max(minY, sea - 8); h < top[k]; h++) {
+                        BlockState old = chunk.getBlockState(pos.set(x, h, z));
+                        if (old.isAir() || !old.getFluidState().isEmpty()) chunk.setBlockState(pos, STONE, 0);
+                    }
+                continue;
+            }
+            // Open sea along the sea channel already is the channel: leave it as it is.
+            if (c.kind == Terrain.Kind.WATER && c.water == sea - 1 && wet[k] && seabed[k] <= c.y) continue;
+            BlockState oldTop = chunk.getBlockState(pos.set(x, top[k], z)), oldSub = chunk.getBlockState(pos.set(x, top[k] - 1, z));
+            int y = Math.max(minY + 6, Math.min(maxY, c.y));
+            int lowest = y;
+            for (int n : new int[] {(i + 2) * 18 + j + 1, i * 18 + j + 1, (i + 1) * 18 + j + 2, (i + 1) * 18 + j}) {
+                if (plan[n].processed()) lowest = Math.min(lowest, plan[n].y);
+            }
+            int seal = Math.min(y - 4, lowest - 2);
+            if (wet[k]) seal = Math.min(seal, seabed[k]);
+            // Raised ground (ridge, raised rim, fans) is solid all the way down to the old surface, never a shell.
+            if (y > top[k]) seal = Math.min(seal, top[k] + 1);
+            seal = Math.max(seal, minY);
+
+            int clear = Math.min(maxY, Math.max(top[k], c.water));
+            for (int h = y + 1; h <= clear; h++) chunk.setBlockState(pos.set(x, h, z), h <= c.water ? WATER : AIR, 0);
+            for (int h = seal; h < y; h++) {
+                BlockState old = chunk.getBlockState(pos.set(x, h, z));
+                if (old.isAir() || !old.getFluidState().isEmpty() || old.canBeReplaced()) chunk.setBlockState(pos, STONE, 0);
+            }
+            int drop = y - lowest;
+            boolean red = layout.style == BasinLayout.CliffStyle.TERRACOTTA && drop >= 3 && c.kind != Terrain.Kind.WATER;
+            if (red) for (int h = lowest; h < y; h++) chunk.setBlockState(pos.set(x, h, z), band(layout, x, h, z), 0);
+            if (c.keepsTop() && !wet[k]) continue;
+            if (c.kind == Terrain.Kind.BERM || c.kind == Terrain.Kind.BAND && drop <= 2 && y > top[k] && !c.path) {
+                // Raised ground wears the surface of the biome it rises from: grass, sand, snow, mud.
+                boolean natural = !wet[k] && oldTop.getFluidState().isEmpty() && !oldTop.isAir();
+                BlockState face = natural ? oldTop : GRASS, under = natural && oldSub.getFluidState().isEmpty() && !oldSub.isAir() ? oldSub : DIRT;
+                if (drop > 3 && c.kind == Terrain.Kind.BERM) face = under.is(BlockTags.SAND) ? Blocks.SANDSTONE.defaultBlockState() : STONE;
+                chunk.setBlockState(pos.set(x, y, z), face, 0);
+                for (int h = y - 1; h >= Math.max(seal, y - 3); h--) chunk.setBlockState(pos.set(x, h, z), under.is(BlockTags.SAND) && h < y - 2 ? Blocks.SANDSTONE.defaultBlockState() : under, 0);
+                continue;
+            }
+            long hash = Noise.hash(layout.seed + 7, x, z);
+            BlockState surface = surface(layout, c, drop, x, y, z, hash);
+            chunk.setBlockState(pos.set(x, y, z), surface, 0);
+            if (surface.is(Blocks.GRASS_BLOCK) || surface.is(Blocks.DIRT_PATH) || surface.is(Blocks.COARSE_DIRT))
+                for (int h = y - 1; h >= y - 3; h--) {
+                    BlockState old = chunk.getBlockState(pos.set(x, h, z));
+                    if (!red || old.isAir()) chunk.setBlockState(pos, DIRT, 0);
+                }
+        }
+
+        // Bridge decks: over gorge creeks at meadow height, and boardwalks just above lakes. Shroomlight hangs under the
+        // higher ones, never in the water.
+        for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) {
+            Terrain.Column c = plan[(i + 1) * 18 + j + 1];
+            if (c.deck == Terrain.NONE || c.deck <= c.y) continue;
+            int x = x0 + i, z = z0 + j;
+            // Lamps hang below a deck, but not below a raised boardwalk over water (0.9.4): they would stop the boats.
+            boolean overWater = c.water != Terrain.NONE && c.deck - 1 <= c.water + 2 && layout.rules.riverNetwork();
+            BlockState deckBlock = Blocks.DARK_OAK_WOOD.defaultBlockState();
+            if (overWater && c.deck > c.water + 1) {
+                // Where a raised boardwalk climbs, the step is a stair that faces uphill, away from the lower column.
+                for (Direction d : Direction.Plane.HORIZONTAL) {
+                    Terrain.Column lower = plan[(i + 1 + d.getStepX()) * 18 + j + 1 + d.getStepZ()];
+                    if (lower.deck == c.deck - 1 && lower.water != Terrain.NONE) {
+                        deckBlock = Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, d.getOpposite());
+                        break;
+                    }
+                }
+            }
+            chunk.setBlockState(pos.set(x, c.deck, z), deckBlock, 0);
+            if (Math.floorMod(x + z, 7) == 0 && c.deck - 1 > Math.max(c.y, c.water) && !overWater)
+                chunk.setBlockState(pos.set(x, c.deck - 1, z), Blocks.SHROOMLIGHT.defaultBlockState(), 0);
+        }
+
+        // Springs and falling sheets of the waterfalls, placed whole so they show at once.
+        for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) {
+            int x = x0 + i, z = z0 + j, w = Terrain.waterfall(layout, x, z);
+            int spring = w == 0 ? 0 : Terrain.springY(layout, x, z, sea);
+            if (w == 1) chunk.setBlockState(pos.set(x, spring, z), WATER, 0);
+            if (w == 2) {
+                Terrain.Column c = plan[(i + 1) * 18 + j + 1];
+                int bottom = (c.water != Terrain.NONE ? c.water : c.y) + 1;
+                chunk.setBlockState(pos.set(x, spring, z), FALL_TOP, 0);
+                for (int h = spring - 1; h >= bottom; h--) chunk.setBlockState(pos.set(x, h, z), FALLING, 0);
+            }
+        }
+
+        // Basin biome over the edited columns, from Y=-32 up (MC 26.4 stores 16x16x16 per-block biomes per section).
+        var biome = region.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(BIOME);
+        boolean[] mark = new boolean[256];
+        for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++)
+            mark[i * 16 + j] = layout.inBiome(x0 + i, z0 + j);
+        for (int index = 0; index < chunk.getSectionsCount(); index++) {
+            int sy = chunk.getSectionYFromSectionIndex(index) * 16;
+            if (sy + 15 < -32) continue;
+            var section = chunk.getSection(index);
+            section.fillBiome((bx, by, bz) -> mark[(bx & 15) * 16 + (bz & 15)] && by >= -32
+                    ? biome : section.getBiome(bx & 15, by & 15, bz & 15),
+                x0, sy, z0);
+        }
+    }
+
+    private static BlockState surface(BasinLayout layout, Terrain.Column c, int drop, int x, int y, int z, long hash) {
+        double roll = Noise.unit(hash);
+        switch (c.kind) {
+            case WATER -> {
+                if (c.pool) return (roll < .55 ? Blocks.SAND : roll < .75 ? Blocks.CLAY : Blocks.GRAVEL).defaultBlockState();
+                return (roll < .55 ? Blocks.GRAVEL : roll < .8 ? Blocks.SAND : roll < .93 ? Blocks.COBBLESTONE : Blocks.MOSSY_COBBLESTONE).defaultBlockState();
+            }
+            case FORD -> {
+                return (roll < .6 ? Blocks.MOSSY_COBBLESTONE : Blocks.COBBLESTONE).defaultBlockState();
+            }
+            case OUTER, SPINE -> {
+                if (drop <= 1) return GRASS;
+                return roll < .25 ? Blocks.ANDESITE.defaultBlockState() : STONE;
+            }
+            default -> {
+                if (c.path && drop <= 1) return (roll < .82 ? Blocks.DIRT_PATH : Blocks.COARSE_DIRT).defaultBlockState();
+                if (drop <= 2) return GRASS;
+                if (layout.style == BasinLayout.CliffStyle.TERRACOTTA) return band(layout, x, y, z);
+                return roll < .22 ? Blocks.ANDESITE.defaultBlockState() : STONE;
+            }
+        }
+    }
+
+    private static BlockState band(BasinLayout layout, int x, int y, int z) {
+        double wobble = 4 * Noise.fbm(layout.seed + 81, x, z, 60, 1);
+        int i = Math.floorMod((int) Math.floor((y + wobble) / 3), BANDS.length);
+        return BANDS[i].defaultBlockState();
+    }
+
+    // ------------------------------------------------------------------ decoration (end of the feature step)
+
+    public static void decorate(WorldGenLevel region, ChunkAccess chunk, StructureManager structures) {
+        if (region.getLevel().dimension() != Level.OVERWORLD) return;
+        ChunkGenerator generator = region.getLevel().getChunkSource().getGenerator();
+        if (!(generator instanceof NoiseBasedChunkGenerator)) return;
+        long seed = region.getSeed();
+        int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ();
+        BasinLayout layout = layout(seed, x0, z0);
+        if (layout == null) return;
+        TreeShape tree = layout.tree();
+        if (layout.touchesChunk(x0, z0)) {
+            groves(region, generator, layout, tree, x0, z0);
+            int sea = region.getSeaLevel();
+            for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++)
+                if (Terrain.waterfall(layout, x0 + i, z0 + j) != 0)
+                    region.scheduleTick(new BlockPos(x0 + i, Terrain.springY(layout, x0 + i, z0 + j, sea), z0 + j), Fluids.WATER, 2);
+            logs(region, layout, x0, z0);
+            boulders(region, layout, x0, z0);
+            flowers(region, chunk, layout, x0, z0);
+            dock(region, layout, x0, z0);
+        }
+        var rooms = portalRooms(structures, chunk.getPos());
+        WorldTree.draw(region, chunk, tree, rooms);
+        ServerLevel level = region.getLevel();
+        if (ExpeditionWorldOrigin.canopy(level) && level.structureManager().shouldGenerateStructures())
+            CanopyWalk.draw(level, layout, chunk);
+        if (ExpeditionWorldOrigin.landings(level) && layout.touchesChunk(x0,z0)) {
+            var village = layout.village();
+            if (village != null) {
+                var plan = village.landing(layout);
+                OldLanding.draw(region, chunk.getPos(), rooms, plan.landing(), false);
+                RiverJournal.draw(region, chunk.getPos(), plan);
+            } else if (layout.abandoned() != null) {
+                OldLanding.draw(region, chunk.getPos(), rooms, layout.abandoned().landing(), true);
+            }
+        }
+    }
+
+    /** Wood of a creek-bank log: the basin's own small-tree mix, with now and then a spruce. */
+    private static Block logWood(BasinLayout layout, int roll) {
+        if (roll < 120) return Blocks.SPRUCE_LOG;
+        boolean red = layout.style == BasinLayout.CliffStyle.TERRACOTTA;
+        if (red) return roll < 560 ? Blocks.OAK_LOG : Blocks.ACACIA_LOG;
+        return roll < 520 ? Blocks.BIRCH_LOG : Blocks.OAK_LOG;
+    }
+
+    /** Fallen logs and the old Yggdrasil limb, the parts inside this chunk, lying on the floor with moss and fungi. */
+    private static void logs(WorldGenLevel region, BasinLayout layout, int x0, int z0) {
+        var pos = new BlockPos.MutableBlockPos();
+        var bank = new Terrain.Column();
+        for (BasinLayout.Log log : layout.logs()) {
+            boolean limb = log.wood() < 0, bridge = log.wood() == BasinLayout.Log.BRIDGE;
+            int sx = log.alongX() ? log.len() : log.rows(), sz = log.alongX() ? log.rows() : log.len();
+            if (log.x() + sx <= x0 || log.x() >= x0 + 16 || log.z() + sz <= z0 || log.z() >= z0 + 16) continue;
+            Block wood = limb ? Blocks.DARK_OAK_LOG : logWood(layout, log.wood());
+            BlockState body = wood.defaultBlockState().setValue(RotatedPillarBlock.AXIS, log.alongX() ? Direction.Axis.X : Direction.Axis.Z);
+            for (int a = 0; a < log.len(); a++) for (int r = 0; r < log.rows(); r++) {
+                int x = log.alongX() ? log.x() + a : log.x() + r, z = log.alongX() ? log.z() + r : log.z() + a;
+                if (x < x0 || x >= x0 + 16 || z < z0 || z >= z0 + 16) continue;
+                int y = layout.floorY(x + .5, z + .5) + 1;
+                // A bridge spans the creek at one height; on a bank a block lower its end sags onto the ground. The bank
+                // height comes from the terrain plan, which shapes creek banks below the plain floor height.
+                if (bridge) {
+                    if (a < 3 || a >= log.len() - 3) {
+                        Terrain.plan(layout, x, z, 70, region.getSeaLevel(), bank);
+                        y = Math.min(log.deck(), bank.y + 1);
+                    } else y = log.deck();
+                }
+                long h = Noise.hash(layout.seed + 231, x, z);
+                // The ends of a limb are broken off unevenly.
+                if (limb && (a == 0 || a == log.len() - 1) && (h & 3) == 0) continue;
+                // A bridge limb is round: the side rows stop short of the ends and are one block high.
+                if (bridge && r != 1 && (a == 0 || a == log.len() - 1)) continue;
+                int layers = bridge && r != 1 ? 1 : log.layers();
+                int top = y;
+                for (int l = 0; l < layers; l++) {
+                    BlockState old = region.getBlockState(pos.set(x, y + l, z));
+                    if (!old.isAir() && !old.canBeReplaced()) break;
+                    region.setBlock(pos, body, 2);
+                    top = y + l + 1;
+                }
+                if (top == y) continue;
+                BlockState above = region.getBlockState(pos.set(x, top, z));
+                if (!above.isAir() && !above.canBeReplaced()) continue;
+                // Moss only: mushrooms on a log in daylight would pop off at the first block update.
+                if (Noise.unit(Noise.mix(h)) < (limb ? .55 : .4)) region.setBlock(pos, Blocks.MOSS_CARPET.defaultBlockState(), 2);
+            }
+        }
+    }
+
+    /** The parts of the mossy root boulders inside this chunk: rounded, half sunk, moss on top. Water and wood stay. */
+    private static void boulders(WorldGenLevel region, BasinLayout layout, int x0, int z0) {
+        var pos = new BlockPos.MutableBlockPos();
+        for (BasinLayout.Boulder b : layout.boulders()) {
+            int rr = (int) Math.ceil(b.r()) + 1;
+            if (b.x() + rr < x0 || b.x() - rr > x0 + 15 || b.z() + rr < z0 || b.z() - rr > z0 + 15) continue;
+            double cy = b.y() + .2, ry = b.r() * .75;
+            for (int x = Math.max(x0, b.x() - rr); x <= Math.min(x0 + 15, b.x() + rr); x++)
+                for (int z = Math.max(z0, b.z() - rr); z <= Math.min(z0 + 15, b.z() + rr); z++) {
+                    double dx = x + .5 - (b.x() + .5), dz = z + .5 - (b.z() + .5);
+                    for (int y = b.y() - 2; y <= b.y() + rr; y++) {
+                        long h = Noise.hash(layout.seed + 245, x * 31 + y, z);
+                        double rough = 1 + (Noise.unit(h) - .5) * .25;
+                        if (inBoulder(dx, y + .5 - cy, dz, b.r(), ry) > rough) continue;
+                        BlockState old = region.getBlockState(pos.set(x, y, z));
+                        if (!old.getFluidState().isEmpty() || old.is(BlockTags.LOGS)) continue;
+                        if (!old.isAir() && !old.canBeReplaced() && !old.is(BlockTags.DIRT) && !old.is(BlockTags.BASE_STONE_OVERWORLD)) continue;
+                        boolean top = inBoulder(dx, y + 1.5 - cy, dz, b.r(), ry) > rough;
+                        double roll = Noise.unit(Noise.mix(h));
+                        BlockState state = top ? (roll < .7 ? Blocks.MOSS_BLOCK : Blocks.MOSSY_COBBLESTONE).defaultBlockState()
+                            : (roll < .55 ? Blocks.MOSSY_COBBLESTONE : roll < .8 ? Blocks.COBBLESTONE : Blocks.STONE).defaultBlockState();
+                        region.setBlock(pos, state, 2);
+                    }
+                }
+        }
+    }
+
+    private static double inBoulder(double dx, double dy, double dz, double r, double ry) {
+        return (dx * dx + dz * dz) / (r * r) + dy * dy / (ry * ry);
+    }
+
+    private static final Block[] WET_FLOWERS = {Blocks.FERN, Blocks.FERN, Blocks.MOSS_CARPET, Blocks.BLUE_ORCHID, Blocks.LILY_OF_THE_VALLEY};
+    private static final Block[] DRY_FLOWERS = {Blocks.OXEYE_DAISY, Blocks.CORNFLOWER, Blocks.ALLIUM, Blocks.AZURE_BLUET, Blocks.OXEYE_DAISY};
+
+    /**
+     * Flower patches on the basin floor, following the wet: ferns, moss and orchids near water, meadow flowers on the
+     * drier ground. Each patch has one main kind with a few others mixed in. Paths and cliffs stay bare, open meadows
+     * get fewer patches.
+     */
+    private static void flowers(WorldGenLevel region, ChunkAccess chunk, BasinLayout layout, int x0, int z0) {
+        var pos = new BlockPos.MutableBlockPos();
+        var shape = new BasinLayout.Shape();
+        double threshold = layout.openMeadow ? .36 : .26;
+        for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) {
+            int x = x0 + i, z = z0 + j;
+            double patch = Noise.fbm(layout.seed + 251, x, z, 36, 2);
+            if (patch < threshold) continue;
+            long h = Noise.hash(layout.seed + 253, x, z);
+            if (Noise.unit(h) >= .35 * Math.min(1, (patch - threshold) / .12)) continue;
+            double cx = x + .5, cz = z + .5;
+            VillageSite village = layout.village();
+            if (layout.walkDistance(cx, cz) < 2.5
+                || village != null && (village.pad(cx, cz) < village.a || village.pathDistance(cx, cz) < 2.5)) continue;
+            layout.shape(cx, cz, shape);
+            if (shape.u < layout.band(cx, cz, shape.hw) + 3) continue;
+            double wet = layout.waterEdge(cx, cz, null);
+            if (wet < .5) continue;
+            int y = chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, i, j);
+            if (!region.getBlockState(pos.set(x, y, z)).is(Blocks.GRASS_BLOCK)) continue;
+            if (!region.getBlockState(pos.set(x, y + 1, z)).isAir()) continue;
+            Block[] kinds = wet < 9 ? WET_FLOWERS : DRY_FLOWERS;
+            // One main kind per patch cell, a quarter of the flowers drawn from the rest.
+            long cell = Noise.hash(layout.seed + 255, Math.floorDiv(x, 24), Math.floorDiv(z, 24));
+            int kind = Noise.unit(Noise.mix(h)) < .75 ? (int) (Noise.unit(cell) * kinds.length) : (int) (Noise.unit(Noise.mix(h ^ 9)) * kinds.length);
+            region.setBlock(pos, kinds[Math.min(kinds.length - 1, kind)].defaultBlockState(), 2);
+        }
+    }
+
+    /**
+     * The parts of the village dock inside this chunk: a pier three planks wide one block above the water, dark oak
+     * posts down to the bed, lanterns at the far end, a barrel (the fisherman's job site) and a composter.
+     */
+    private static void dock(WorldGenLevel region, BasinLayout layout, int x0, int z0) {
+        VillageSite village = layout.village();
+        if (village == null || village.dock == null) return;
+        VillageSite.Dock d = village.dock;
+        int deck = layout.waterY + 1;
+        var pos = new BlockPos.MutableBlockPos();
+        for (int i = 0; i <= d.length(); i++) for (int w = -1; w <= 1; w++) {
+            int x = d.x() + d.ax() * i - d.az() * w, z = d.z() + d.az() * i + d.ax() * w;
+            if (x < x0 || x >= x0 + 16 || z < z0 || z >= z0 + 16) continue;
+            region.setBlock(pos.set(x, deck, z), Blocks.OAK_PLANKS.defaultBlockState(), 2);
+            for (int h = deck + 1; h <= deck + 2; h++) region.setBlock(pos.set(x, h, z), AIR, 2);
+            if (w != 0 && i > 0 && (i % 3 == 0 || i == d.length()))
+                for (int h = deck - 1; h >= deck - 6; h--) {
+                    BlockState old = region.getBlockState(pos.set(x, h, z));
+                    if (!old.isAir() && old.getFluidState().isEmpty()) break;
+                    region.setBlock(pos, Blocks.DARK_OAK_LOG.defaultBlockState(), 2);
+                }
+            if (w != 0 && i == d.length()) {
+                region.setBlock(pos.set(x, deck + 1, z), Blocks.OAK_FENCE.defaultBlockState(), 2);
+                region.setBlock(pos.set(x, deck + 2, z), Blocks.LANTERN.defaultBlockState(), 2);
+            }
+            if (i == 1 && w == -1) region.setBlock(pos.set(x, deck + 1, z), Blocks.BARREL.defaultBlockState(), 2);
+            if (i == 1 && w == 1) region.setBlock(pos.set(x, deck + 1, z), Blocks.COMPOSTER.defaultBlockState(), 2);
+        }
+    }
+
+    /** Small trees by the cliff feet and in groves, kept off the creek, the paths and the open ground around the trunk. */
+    private static void groves(WorldGenLevel region, ChunkGenerator generator, BasinLayout layout, TreeShape tree, int x0, int z0) {
+        var features = region.registryAccess().lookupOrThrow(Registries.FEATURE);
+        var random = new WorldgenRandom(new LegacyRandomSource(0));
+        var shape = new BasinLayout.Shape();
+        for (int ci = 0; ci < 4; ci++) for (int cj = 0; cj < 4; cj++) {
+            long h = Noise.hash(layout.seed + 73, (x0 >> 2) + ci, (z0 >> 2) + cj);
+            int x = x0 + ci * 4 + (int) (h & 3), z = z0 + cj * 4 + (int) ((h >> 2) & 3);
+            double cx = x + .5, cz = z + .5;
+            if (Math.hypot(cx - layout.treeX, cz - layout.treeZ) < tree.groundReach + 10) continue;
+            if (layout.waterEdge(cx, cz, null) < 4 || layout.walkDistance(cx, cz) < (layout.openMeadow ? 28 : 7)) continue;
+            if (layout.nearBridge(cx, cz, 5) || layout.nearBoulder(cx, cz, 4)) continue;   // room for the limb and boulders
+            if (layout.nearVillage(cx, cz, 8)) continue;
+            layout.shape(cx, cz, shape);
+            double density;
+            if (shape.u < 0) density = layout.nearSpine(cx, cz, -20) ? .42 : 0;
+            else {
+                double band = layout.band(cx, cz, shape.hw), foot = shape.u - band;
+                double grove = Noise.fbm(layout.seed + 71, cx, cz, 90, 2);
+                density = foot < 0 ? .12 : foot < 30 ? .5 : grove > .22 ? .42 : grove > .05 ? .1 : .015;
+            }
+            if (layout.openMeadow) density *= .10;
+            if (layout.onRamp(cx, cz, 4)) density *= .25;
+            // Separate hash: the low bits of h already placed the candidate inside its cell.
+            if (Noise.unit(Noise.mix(h ^ 0x9E3779B97F4A7C15L)) >= density) continue;
+            BlockPos at = new BlockPos(x, region.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z), z);
+            if (!region.getBlockState(at.below()).is(BlockTags.DIRT)) continue;
+            String id = pick(layout, Noise.unit(Noise.hash(layout.seed + 77, x, z)));
+            Holder<Feature> feature = features.get(ResourceKey.create(Registries.FEATURE,
+                Identifier.withDefaultNamespace(id))).orElse(null);
+            if (feature == null) continue;
+            random.setSeed(Noise.hash(layout.seed + 79, x, z));
+            feature.value().place(region, generator, random, at);
+        }
+    }
+
+    private static String pick(BasinLayout layout, double roll) {
+        for (int i = 0; i < layout.palette.length; i++) {
+            roll -= layout.paletteWeight[i];
+            if (roll < 0) return layout.palette[i];
+        }
+        return layout.palette[layout.palette.length - 1];
+    }
+
+    // ------------------------------------------------------------------ structures
+
+    private static boolean validStart(StructureStart start) {
+        return start != null && !start.getPieces().isEmpty();
+    }
+
+    /** Rejects a generated structure start whose bounding box reaches into a basin. Strongholds are always kept. */
+    public static boolean allowStructure(Holder<Structure> holder, ChunkGenerator generator, long seed, Structure structure, StructureStart start) {
+        VillageSite.Size size = townSize(holder);
+        if (validStart(start) && size != null)
+            return generator instanceof NoiseBasedChunkGenerator && (overworld == null || generator == overworld)
+                && villageStart(seed, start.getChunkPos().x(), start.getChunkPos().z(), size);
+        if (!validStart(start) || generator != overworld || !(generator instanceof NoiseBasedChunkGenerator)
+            || keep(holder)) return true;
+        BoundingBox box = start.getBoundingBox();
+        for (int gx = Math.floorDiv(box.minX(), Basin.CELL); gx <= Math.floorDiv(box.maxX(), Basin.CELL); gx++)
+            for (int gz = Math.floorDiv(box.minZ(), Basin.CELL); gz <= Math.floorDiv(box.maxZ(), Basin.CELL); gz++) {
+                Basin basin = Basin.cell(seed, gx, gz);
+                double nx = Math.max(box.minX(), Math.min(box.maxX(), basin.x())), nz = Math.max(box.minZ(), Math.min(box.maxZ(), basin.z()));
+                if (basin.reaches(nx, nz, 10) && basin.layout(seed).touchesStructureZone(box.minX(), box.minZ(), box.maxX(), box.maxZ(), 8)) return false;
+            }
+        return true;
+    }
+
+    /** Same answer for /locate and explorer maps before the chunk exists: no starts inside a basin. */
+    public static boolean blockedStart(HolderGetter.Provider access, long seed, Structure structure, ChunkPos pos) {
+        Holder<Structure> holder = findStructureHolder(access, structure);
+        if (holder == null) return false;
+        VillageSite.Size size = townSize(holder);
+        if (size != null) return !villageStart(seed, pos.x(), pos.z(), size);
+        int x = pos.getMiddleBlockX(), z = pos.getMiddleBlockZ();
+        Basin basin = Basin.at(seed, x, z);
+        if (!basin.reaches(x, z, 10) || keep(holder)) return false;
+        return basin.layout(seed).structureZone(x, z, 8);
+    }
+
+    private static Holder<Structure> findStructureHolder(HolderGetter.Provider access, Structure structure) {
+        if (access instanceof net.minecraft.core.RegistryAccess regAccess) {
+            return regAccess.lookupOrThrow(Registries.STRUCTURE).wrapAsHolder(structure);
+        }
+        return null;
+    }
+
+    static VillageSite.Size townSize(Holder<Structure> holder) {
+        Identifier id = holder.unwrapKey().map(ResourceKey::identifier).orElse(null);
+        if (id == null || !id.getNamespace().equals("yggdrasil")) return null;
+        for (VillageSite.Size size : VillageSite.Size.values()) if (size.structure.equals(id.getPath())) return size;
+        return null;
+    }
+
+    /** The planned village of the 12,288-block region holding chunk (cx,cz), or null. Cheap when the seed rolled none. */
+    static VillageSite villageIn(long seed, int cx, int cz) {
+        Basin basin = Basin.at(seed, cx * 16, cz * 16);
+        return VillageSite.rolls(seed, basin, BasinLayout.rules()) ? basin.layout(seed).village() : null;
+    }
+
+    static boolean villageStart(long seed, int cx, int cz) {
+        Basin basin = Basin.at(seed, cx * 16, cz * 16);
+        if (!basin.reaches(cx * 16, cz * 16, 0)) return false;
+        VillageSite v = villageIn(seed, cx, cz);
+        return v != null && v.chunkX == cx && v.chunkZ == cz;
+    }
+
+    /** The planned start chunk, and the planned town size is this one. */
+    static boolean villageStart(long seed, int cx, int cz, VillageSite.Size size) {
+        if (!villageStart(seed, cx, cz)) return false;
+        return villageIn(seed, cx, cz).size == size;
+    }
+
+    // ------------------------------------------------------------------ base height (structures, /locate)
+
+    /**
+     * Vanilla asks the generator for the ground height before a chunk exists (villages, portals, igloos). Outside the
+     * rim that answer has to include the raised ridge, or a village start on the slope would end up buried.
+     */
+    public static int baseHeight(ChunkGenerator generator, int x, int z, int height) {
+        if (generator != overworld) return height;
+        long seed = overworldSeed;
+        Basin basin = Basin.at(seed, x, z);
+        if (!basin.reaches(x, z, 0)) return height;
+        BasinLayout layout = basin.layout(seed);
+        double u = layout.inside(x + .5, z + .5);
+        if (u >= 0) {
+            // Inside the basin only the village pad answers differently: the jigsaw start is placed before the floor is
+            // dug. The value is the first free block above the planned ground, the same for every heightmap type since
+            // the pad is dry. Everywhere else inside a basin the answer is unchanged.
+            VillageSite v = layout.village();
+            if (v == null || !v.covers(x + .5, z + .5, 0)) return height;
+            Terrain.Column pad = new Terrain.Column();
+            Terrain.plan(layout, x, z, height - 1, generator.getSeaLevel(), pad);
+            return pad.y + 1;
+        }
+        if (u < -BasinLayout.BERM_REACH - 2) return height;
+        Terrain.Column c = new Terrain.Column();
+        Terrain.plan(layout, x, z, height - 1, generator.getSeaLevel(), c);
+        if (c.kind == Terrain.Kind.BERM || c.kind == Terrain.Kind.OUTER) return Math.max(height, c.y + 1);
+        return height;
+    }
+
+    // ------------------------------------------------------------------ strongholds under the basin floor
+
+    /** Rock kept between a stronghold roof and the dug floor above it, and the lowest a piece may sink to. */
+    static final int STRONGHOLD_COVER = 6, STRONGHOLD_FLOOR = -59;
+
+    /**
+     * Strongholds are kept so eyes of ender still work, but the basin floor lies far below the ground they were built
+     * under. Moves a whole stronghold straight down, once, before the game stores its start, until every piece under
+     * basin-dug ground has cover again (or the lowest piece reaches STRONGHOLD_FLOOR). X and Z stay, so eyes and
+     * /locate point at the same place. Must run before anything reads the start's cached bounding box.
+     */
+    public static void sinkStronghold(ChunkGenerator generator, long seed, Structure structure, StructureStart start) {
+        if (!(structure instanceof StrongholdStructure) || !validStart(start)
+            || generator != overworld || !(generator instanceof NoiseBasedChunkGenerator)) return;
+        int excess = 0, lowest = Integer.MAX_VALUE;
+        var column = new Terrain.Column();
+        for (StructurePiece piece : start.getPieces()) {
+            BoundingBox box = piece.getBoundingBox();
+            lowest = Math.min(lowest, box.minY());
+            excess = Math.max(excess, exposure(seed, box, generator.getSeaLevel(), column));
+        }
+        int drop = Math.min(excess, Math.max(0, lowest - STRONGHOLD_FLOOR));
+        if (drop > 0) for (StructurePiece piece : start.getPieces()) piece.move(0, -drop, 0);
+    }
+
+    /** How many blocks the box must sink to lie STRONGHOLD_COVER under every basin-dug column above it. */
+    static int exposure(long seed, BoundingBox box, int sea, Terrain.Column column) {
+        Basin basin = Basin.at(seed, box.getCenter().getX(), box.getCenter().getZ());
+        if (!basin.reaches(box.getCenter().getX(), box.getCenter().getZ(), 160)) return 0;
+        BasinLayout layout = basin.layout(seed);
+        if (!layout.touchesStructureZone(box.minX(), box.minZ(), box.maxX(), box.maxZ(), 8)) return 0;
+        int excess = 0;
+        for (int x = box.minX(); x <= box.maxX(); x++) for (int z = box.minZ(); z <= box.maxZ(); z++) {
+            // The lowest rim the game can hand the terrain plan gives the deepest cliff band.
+            Terrain.plan(layout, x, z, sea + 4, sea, column);
+            if (column.kind == Terrain.Kind.FLOOR || column.kind == Terrain.Kind.BAND || column.kind == Terrain.Kind.WATER)
+                excess = Math.max(excess, box.maxY() - (column.y - STRONGHOLD_COVER));
+        }
+        return excess;
+    }
+
+    /** Boxes of stronghold portal rooms reaching this chunk; the world tree's roots keep out of them. */
+    static List<BoundingBox> portalRooms(StructureManager structures, ChunkPos pos) {
+        List<BoundingBox> rooms = new ArrayList<>();
+        for (StructureStart start : structures.startsForStructure(pos.x(), pos.z(), s -> s instanceof StrongholdStructure))
+            for (StructurePiece piece : start.getPieces())
+                if (piece instanceof StrongholdPieces.PortalRoom) rooms.add(piece.getBoundingBox());
+        return rooms;
+    }
+
+    /**
+     * Structures left alone: strongholds (eyes of ender must still find one) and anything from another mod, since
+     * the design asks only for vanilla structures to be kept out.
+     */
+    private static boolean keep(Holder<Structure> holder) {
+        if (holder.is(StructureTags.EYE_OF_ENDER_LOCATED)) return true;
+        return holder.unwrapKey().map(k -> !k.identifier().getNamespace().equals("minecraft")).orElse(true);
+    }
+}

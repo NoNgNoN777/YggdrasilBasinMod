@@ -1,0 +1,206 @@
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    id 'java-library'
+}
+
+def rootProps = new Properties()
+file('../../gradle.properties').withInputStream { rootProps.load(it) }
+def modId = rootProps.getProperty('mod_id')
+def modName = rootProps.getProperty('mod_name')
+def modDescription = rootProps.getProperty('mod_description')
+def modLicense = rootProps.getProperty('mod_license')
+def modVersion = rootProps.getProperty('mod_version')
+def modGroupId = rootProps.getProperty('mod_group_id')
+def modArchiveName = rootProps.getProperty('mod_archive_name')
+
+version = "${modVersion}-fabric-${minecraft_version}"
+group = modGroupId
+
+base {
+    archivesName = modArchiveName
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+}
+
+def generateModVersion = tasks.register('generateModVersion') {
+    def outDir = layout.buildDirectory.dir('generated/sources/version/java')
+    inputs.property('mod_version', modVersion)
+    outputs.dir(outDir)
+    doLast {
+        def pkgDir = outDir.get().dir('forest/yggdrasil').asFile
+        pkgDir.mkdirs()
+        new File(pkgDir, 'ModVersion.java').setText(
+            "package forest.yggdrasil;\n\n" +
+            "/** Generated from root gradle.properties (mod_version). Do not edit directly. */\n" +
+            "final class ModVersion {\n" +
+            "    static final String VALUE = \"${modVersion}\";\n" +
+            "    private ModVersion() {}\n" +
+            "}\n",
+            'UTF-8'
+        )
+    }
+}
+
+// Share the exact 8 pure-planner files directly from ../../src/main/java (zero copy-paste in git, zero seed drift!)
+def purePlannerFiles = [
+    'Noise.java', 'Basin.java', 'BasinLayout.java', 'TreeShape.java',
+    'Terrain.java', 'RootLightPaths.java', 'VillageSite.java', 'OldLandingPlan.java'
+]
+def syncPurePlanner = tasks.register('syncPurePlanner', Sync) {
+    from(file('../../src/main/java')) {
+        purePlannerFiles.each { include "forest/yggdrasil/${it}" }
+    }
+    into layout.buildDirectory.dir('generated/sources/planner/java')
+}
+
+sourceSets.main.java.srcDirs = [
+    file('src/main/java'),
+    generateModVersion,
+    syncPurePlanner
+]
+
+// Sync shared resources excluding any paths overridden in ports/fabric-26.4/src/main/resources
+def localResDir = file('src/main/resources')
+def syncSharedResources = tasks.register('syncSharedResources', Sync) {
+    def localPaths = fileTree(localResDir).files.collect {
+        localResDir.toPath().relativize(it.toPath()).toString().replace('\\', '/')
+    }.sort()
+    inputs.property('localOverrides', localPaths)
+    from(file('../../src/main/resources')) {
+        localPaths.each { exclude it }
+    }
+    into layout.buildDirectory.dir('generated/sources/sharedResources')
+}
+
+sourceSets.main.resources.srcDirs = [
+    syncSharedResources,
+    localResDir
+]
+
+tasks.named('processResources', ProcessResources).configure {
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    def props = [
+        mod_id           : modId,
+        mod_name         : modName,
+        mod_description  : modDescription,
+        mod_license      : modLicense,
+        mod_version      : modVersion,
+        minecraft_version: minecraft_version,
+        loader_version   : loader_version,
+    ]
+    inputs.properties(props)
+    filesMatching('fabric.mod.json') {
+        expand(props)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+def verifyModJar = tasks.register('verifyModJar') {
+    dependsOn tasks.named('jar')
+    def jarFileProvider = tasks.named('jar').flatMap { it.archiveFile }
+    inputs.file(jarFileProvider)
+    doLast {
+        def jarFile = jarFileProvider.get().asFile
+        if (!jarFile.exists()) throw new GradleException("Fabric 26.4 JAR not found: ${jarFile}")
+
+        def fileMd = MessageDigest.getInstance('SHA-256')
+        fileMd.update(jarFile.bytes)
+        def fileSha = fileMd.digest().collect { String.format('%02x', it & 0xff) }.join()
+
+        def required = [
+            'fabric.mod.json',
+            'yggdrasil.mixins.json',
+            'yggdrasil.fabric.mixins.json',
+            'forest/yggdrasil/YggdrasilCommon.class',
+            'forest/yggdrasil/fabric/YggdrasilFabric.class',
+            'forest/yggdrasil/fabric/YggdrasilFabricClient.class',
+            'forest/yggdrasil/fabric/mixin/FabricInitialSpawnMixin.class',
+            'assets/yggdrasil/lang/en_us.json',
+            'assets/yggdrasil/lang/th_th.json',
+        ] as Set
+        def forbiddenSubstrings = ['probe', 'neoforge', 'canopysurvey', 'villagedatacheck', 'baselinecheck']
+        def forbiddenPrefixes = ['qa/', 'tools/', 'saves/', 'logs/']
+        def forbiddenSuffixes = ['.log', '.jar', '.env', '.pem', '.key']
+
+        def entries = new TreeMap<String, String>()
+        def modJson = null
+        new ZipFile(jarFile).withCloseable { zf ->
+            zf.entries().each { entry ->
+                if (entry.directory) return
+                def name = entry.name
+                def lower = name.toLowerCase(Locale.ROOT)
+                if (forbiddenPrefixes.any { lower.startsWith(it) } ||
+                    forbiddenSuffixes.any { lower.endsWith(it) } ||
+                    forbiddenSubstrings.any { lower.contains(it) }) {
+                    throw new GradleException("Forbidden entry in Fabric 26.4 JAR: ${name}")
+                }
+                def bytes = zf.getInputStream(entry).bytes
+                if (name == 'fabric.mod.json') modJson = new String(bytes, 'UTF-8')
+                if (name == 'forest/yggdrasil/fabric/YggdrasilFabric.class') {
+                    def text = new String(bytes, 'ISO-8859-1')
+                    if (text.contains('YggdrasilFabricClient') || text.contains('BiomeColors') || text.contains('ColorProviderRegistry') || text.contains('BlockColorRegistry') || text.contains('BlockTintSources') || text.contains('net/minecraft/client/')) {
+                        throw new GradleException('Server-side YggdrasilFabric references client classes!')
+                    }
+                }
+                def md = MessageDigest.getInstance('SHA-256')
+                md.update(bytes)
+                entries[name] = md.digest().collect { String.format('%02x', it & 0xff) }.join()
+            }
+        }
+        required.each { req ->
+            if (!entries.containsKey(req)) throw new GradleException("Missing required entry in Fabric 26.4 JAR: ${req}")
+        }
+        if (modJson == null || !modJson.contains("\"id\": \"${modId}\"") || !modJson.contains("\"version\": \"${modVersion}\"") || modJson.contains('${')) {
+            throw new GradleException("Invalid or unexpanded fabric.mod.json:\n${modJson}")
+        }
+        def treeMd = MessageDigest.getInstance('SHA-256')
+        entries.each { k, v -> treeMd.update("${k}=${v}\n".getBytes('UTF-8')) }
+        def treeSha = treeMd.digest().collect { String.format('%02x', it & 0xff) }.join()
+        logger.lifecycle("VERIFY_FABRIC_26_4_JAR file=${jarFile.name} entries=${entries.size()} file_sha256=${fileSha} canonical_tree_sha256=${treeSha}")
+    }
+}
+
+def checkClassesDir = layout.buildDirectory.dir('qa-datapack-classes')
+def compileDataPackCheck = tasks.register('compileDataPackCheck', JavaCompile) {
+    dependsOn tasks.named('classes')
+    source = files('src/check/java/forest/yggdrasil/DataPackCheck26_4.java')
+    classpath = sourceSets.main.output + sourceSets.main.compileClasspath
+    destinationDirectory.set(checkClassesDir)
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+def checkDataPack26_4 = tasks.register('checkDataPack26_4', JavaExec) {
+    group = 'verification'
+    description = 'Decode the built Fabric 26.4 JAR data-pack (biome, structures, loot, NBT) using real MC 26.4 codecs.'
+    dependsOn compileDataPackCheck, tasks.named('jar')
+    classpath = files(checkClassesDir) + sourceSets.main.output + sourceSets.main.runtimeClasspath
+    mainClass = 'forest.yggdrasil.DataPackCheck26_4'
+    args tasks.named('jar').get().archiveFile.get().asFile.absolutePath
+    maxHeapSize = '2g'
+}
+
+tasks.named('check').configure {
+    dependsOn verifyModJar, checkDataPack26_4
+}
