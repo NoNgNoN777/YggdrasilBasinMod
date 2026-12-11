@@ -215,30 +215,9 @@ public final class DataPackCheck26_4 {
                 throw new AssertionError("26.4 cache not empty after unload cleanup");
             }
 
-            // 2f. Verify 26.4 Cartographer level-3 trade replacement parity (2/4 = 50%, total added stays 2, reload safe)
-            var rng = new java.util.Random(264_102L);
-            int trials = 10_000, mapHits = 0;
-            for (int t = 0; t < trials; t++) {
-                List<String> offers = new ArrayList<>(List.of("l1_a", "l1_b", "l2_a", "l2_b"));
-                int before = offers.size();
-                offers.add("l3_vanilla_a");
-                offers.add("l3_vanilla_b");
-                int added = offers.size() - before;
-                if (added > 0 && rng.nextInt(4) < 2) {
-                    offers.set(before + rng.nextInt(added), "yggdrasil_map");
-                    mapHits++;
-                }
-                if (offers.size() != before + 2) {
-                    throw new AssertionError("Trade replacement altered offer count: " + offers.size());
-                }
-            }
-            double rate = (double) mapHits / trials;
-            if (rate < 0.47 || rate > 0.53) {
-                throw new AssertionError("Unexpected trade map rate: " + rate);
-            }
             System.out.printf(Locale.ROOT,
-                "AUDIT_26_4 origin_cases=%d biome_mark_us(p50=%d p95=%d max=%d) biome_chunks=%d skipped=%d trade_rate=%.4f%n",
-                originCases.length, markP50, markP95, markMax, biomeChunks, skippedChunks, rate);
+                "AUDIT_26_4 origin_cases=%d biome_mark_us(p50=%d p95=%d max=%d) biome_chunks=%d skipped=%d%n",
+                originCases.length, markP50, markP95, markMax, biomeChunks, skippedChunks);
 
             // 3. Verify all loot tables and structure .nbt files inside the built JAR
             var jsonOps = RegistryOps.create(JsonOps.INSTANCE, access);

@@ -1,12 +1,10 @@
 package forest.yggdrasil.neoforge.mixin;
 
 import forest.yggdrasil.ExpeditionMap;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.Component;
+import forest.yggdrasil.ExpeditionTrade;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
-import net.minecraft.world.item.trading.MerchantOffer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -38,20 +36,7 @@ abstract class NeoForgeVillagerTradeMixin {
         var data = self.getVillagerData();
         if (data.level() != 3 || !data.profession().is(VillagerProfession.CARTOGRAPHER)) return;
 
-        int added = self.getOffers().size() - before;
-        if (added <= 0) return;
-
-        var expectedName = Component.translatable("item.yggdrasil.expedition_map");
-        for (MerchantOffer existing : self.getOffers()) {
-            if (expectedName.equals(existing.getResult().get(DataComponents.ITEM_NAME))) return;
-        }
-
-        if (self.getRandom().nextInt(4) >= 2) return;
-
-        MerchantOffer offer = ExpeditionMap.createOffer(self, self.getRandom());
-        if (offer != null) {
-            int slot = before + self.getRandom().nextInt(added);
-            self.getOffers().set(slot, offer);
-        }
+        ExpeditionTrade.replaceOne(self.getOffers(), before, self.getRandom(),
+            () -> ExpeditionMap.createOffer(self, self.getRandom()));
     }
 }

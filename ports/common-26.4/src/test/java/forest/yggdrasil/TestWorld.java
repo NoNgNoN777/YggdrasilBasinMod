@@ -28,8 +28,11 @@ final class TestWorld {
             var tags = TagLoader.loadTagsForExistingRegistries(resources, builtIn);
             var world = RegistryDataLoader.load(resources, TagLoader.buildUpdatedLookups(builtIn, tags),
                 RegistryDataLoader.WORLD_REGISTRIES, Runnable::run).join();
+            tags.forEach(net.minecraft.core.Registry.PendingTags::apply);
             access = new RegistryAccess.ImmutableRegistryAccess(
                 Stream.concat(builtIn.registries(), world.registries()).map(RegistryAccess.RegistryEntry::value).toList()).freeze();
+            // Items get their default components only now; without them an ItemStack cannot be made.
+            BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(access).forEach(pending -> pending.apply());
         }
         return access;
     }
