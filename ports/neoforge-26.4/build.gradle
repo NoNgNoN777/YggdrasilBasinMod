@@ -37,6 +37,15 @@ neoForge {
             sourceSet(sourceSets.main)
         }
     }
+    unitTest {
+        enable()
+        testedMod = mods.getByName(modId)
+    }
+}
+
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.14.5'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.14.5'
 }
 
 // Generate ModVersion.java from root gradle.properties
@@ -113,6 +122,13 @@ def syncSharedResources = tasks.register('syncSharedResources', Sync) {
         overridePaths.each { exclude it }
     }
     into layout.buildDirectory.dir('generated/sources/sharedResources')
+}
+
+// Tests shared by both 26.4 ports. They run through the loader's class loader, so mixins are applied.
+sourceSets.test.java.srcDirs = [file('../common-26.4/src/test/java')]
+tasks.named('test', Test).configure {
+    useJUnitPlatform()
+    testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat 'full' }
 }
 
 sourceSets.main.resources.srcDirs = [

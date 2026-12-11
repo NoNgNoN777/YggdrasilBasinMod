@@ -1,0 +1,43 @@
+package forest.yggdrasil;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Loads every mixin target through the loader's class loader and checks that the handlers were merged into it. A build
+ * only proves that the sources compile; a wrong target or injection point would fail here, or at game start.
+ * This is not an in-game test.
+ */
+class MixinApplyTest {
+    private static List<String> missing(String target, String... handlers) throws Exception {
+        Class<?> type = Class.forName(target, false, MixinApplyTest.class.getClassLoader());
+        List<String> names = Arrays.stream(type.getDeclaredMethods()).map(Method::getName).toList();
+        List<String> out = new ArrayList<>();
+        for (String handler : handlers)
+            if (names.stream().noneMatch(n -> n.contains(handler))) out.add(type.getSimpleName() + "#" + handler);
+        return out;
+    }
+
+    private static boolean fabric() {
+        return MixinApplyTest.class.getClassLoader().getResource("yggdrasil.fabric.mixins.json") != null;
+    }
+
+    @Test
+    void everyHandlerIsAppliedToItsTarget() throws Exception {
+        List<String> missing = new ArrayList<>();
+        missing.addAll(missing("net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator", "yggdrasil$terrain"));
+        missing.addAll(missing("net.minecraft.world.level.chunk.ChunkGenerator",
+            "yggdrasil$keepBasin", "yggdrasil$tree", "yggdrasil$ridge"));
+        missing.addAll(missing("net.minecraft.world.level.levelgen.structure.Structure", "yggdrasil$keepOut"));
+        missing.addAll(missing("net.minecraft.world.level.levelgen.structure.StructureCheck", "yggdrasil$basin"));
+        missing.addAll(missing("net.minecraft.world.entity.npc.villager.Villager",
+            "yggdrasil$captureOffersBefore", "yggdrasil$expeditionMapTrade"));
+        if (fabric()) missing.addAll(missing("net.minecraft.server.MinecraftServer", "yggdrasil$initialSpawn"));
+        assertTrue(missing.isEmpty(), "Mixin handlers not applied: " + missing);
+    }
+}
