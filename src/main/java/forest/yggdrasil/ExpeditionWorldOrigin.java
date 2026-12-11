@@ -5,7 +5,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.neoforged.neoforge.event.level.LevelEvent;
 
 /**
  * The mod version a world was created with, recorded at initial spawn creation only. Opening an existing save never
@@ -17,7 +16,9 @@ final class ExpeditionWorldOrigin extends SavedData {
     /** First versions that generate each feature. */
     static final int LANDINGS = code(0, 9, 1), JOURNALS = code(0, 9, 2), CANOPY = code(0, 9, 3), TOWNS = code(0, 9, 4);
     private static final Factory<ExpeditionWorldOrigin> FACTORY = new Factory<>(
-        () -> new ExpeditionWorldOrigin(Yggdrasil.VERSION), (tag, registries) -> new ExpeditionWorldOrigin(tag.getString("version")));
+        () -> new ExpeditionWorldOrigin(YggdrasilCommon.VERSION),
+        (tag, registries) -> new ExpeditionWorldOrigin(tag.getString("version")),
+        null);
 
     /** The loaded Overworld and its birth version, swapped together so a reader never sees one without the other. */
     private record Loaded(ServerLevel level, int origin) {}
@@ -63,17 +64,17 @@ final class ExpeditionWorldOrigin extends SavedData {
     /** Town rules for a world born with this version: the 0.9.4 sizes and frequency, or the 0.8.x towns. */
     static VillageSite.Rules rules(int origin) { return has(origin, TOWNS) ? VillageSite.Rules.TOWNS : VillageSite.Rules.LEGACY; }
 
-    static void unloaded(LevelEvent.Unload event) {
+    static void unloaded(ServerLevel level) {
         Loaded c = current;
-        if (c != null && event.getLevel() == c.level) current = null;
+        if (c != null && level == c.level) current = null;
     }
 
-    static void initialSpawn(LevelEvent.CreateSpawnPosition event) {
-        if (event.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD) {
-            var origin = new ExpeditionWorldOrigin(Yggdrasil.VERSION);
+    static void initialSpawn(ServerLevel level) {
+        if (level.dimension() == Level.OVERWORLD) {
+            var origin = new ExpeditionWorldOrigin(YggdrasilCommon.VERSION);
             origin.setDirty();
             level.getDataStorage().set(KEY, origin);
-            current = new Loaded(level, parse(Yggdrasil.VERSION));
+            current = new Loaded(level, parse(YggdrasilCommon.VERSION));
             // A new world: nothing has been generated yet, so its basins are planned with this version's rules.
             BasinLayout.useRules(rules(current.origin));
         }

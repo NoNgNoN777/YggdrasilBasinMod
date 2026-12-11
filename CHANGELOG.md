@@ -1,5 +1,17 @@
 # Changelog
 
+## Yggdrasil Basin 1.0.1 — Multi-Loader Release (NeoForge 1.21.1 & Fabric 1.21.1)
+
+- Add Fabric support for Minecraft Java 1.21.1 alongside NeoForge 1.21.1, sharing the same world-generation planner, terrain, Rootbank towns, Canopy Walks, river journals, expedition maps, and stronghold lowering rules.
+- Separate loader-neutral core code (`src/main/java`) from NeoForge (`src/neoforge/java`) and Fabric (`ports/fabric-1.21.1`) adapters, keeping client-only foliage tint registration isolated from server entrypoints.
+- Preserve existing-world generation rules by stamping `yggdrasil_world_origin` only on new-world initial spawn, never on existing world load.
+- Clear `BasinLayout` and `CanopyWalk` caches on Overworld unload and invalidate layout cache when `Generate Structures` toggles.
+- Migrate builds to Gradle Wrapper / ModDevGradle (NeoForge) and Fabric Loom (Fabric) with automated offline baseline, save/cache, and JAR verification checks.
+
+Validation: Both NeoForge 1.21.1 and Fabric 1.21.1 passed offline build, baseline, save/cache, and JAR checks. Fabric 1.21.1 was playtested in-game by the author; full runtime coverage and dedicated-server gameplay remain unverified.
+
+Requires Minecraft Java 1.21.1 and Java 21, with either NeoForge 21.1.268+ (21.1.x) or Fabric Loader 0.20.1+ and Fabric API for 1.21.1. Install only one JAR matching your loader on both client and server.
+
 ## Yggdrasil Basin 0.9.6 — Rootbank Expeditions
 
 - Trade with journeyman cartographers for a chance to find a map leading to a world tree.

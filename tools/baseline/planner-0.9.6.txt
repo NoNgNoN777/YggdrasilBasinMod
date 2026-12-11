@@ -1,0 +1,24 @@
+# Yggdrasil Basin Layer 1 (Pure Planner) Baseline Fixture
+FORMAT=1
+BIOMES=Preview.fakeBiomes
+GRID_RADIUS=2
+SEEDS=[12345, 42, 9876, 2715643205197661502, -5956141534498808409]
+
+[RULES 0.8.2]
+SEED rules=0.8.2 seed=12345 basins=25 towns=13 no_towns=12 town_landings=4 abandoned=0 sizes={MARKET=13} forms={SPREADING=9, TIERED=9, TWIN=7} digest=3aa25528084bc1ce0a340afec25b03a7e1d52bf43ffc5ed47e9d2af26c4a4d49
+SEED rules=0.8.2 seed=42 basins=25 towns=8 no_towns=17 town_landings=0 abandoned=0 sizes={MARKET=8} forms={SPREADING=10, TIERED=6, TWIN=9} digest=ae5d76548f8449b88a5858d04f6d3c8767cfd9354f056518c545de21951c6842
+SEED rules=0.8.2 seed=9876 basins=25 towns=12 no_towns=13 town_landings=2 abandoned=0 sizes={MARKET=12} forms={SPREADING=8, TIERED=9, TWIN=8} digest=872a1a7bd1b50c4193c9156040fe543190ef3678a8240616b38e9ba29a6c5185
+SEED rules=0.8.2 seed=2715643205197661502 basins=25 towns=12 no_towns=13 town_landings=1 abandoned=0 sizes={MARKET=12} forms={SPREADING=5, TIERED=8, TWIN=12} digest=19fddf13f081b792efa50cd9799a3390e0818ab749eced5f83af5928d885176b
+SEED rules=0.8.2 seed=-5956141534498808409 basins=25 towns=14 no_towns=11 town_landings=2 abandoned=0 sizes={MARKET=14} forms={SPREADING=6, TIERED=9, TWIN=10} digest=d1909de0c43b21444d450843a15343c233bfc459da7e36dd49255a985ca699d3
+SUMMARY rules=0.8.2 basins=125 towns=59 no_towns=66 docks=59 town_landings=9 abandoned=0 neg_coords=80 pos_coords=45 sizes={MARKET=59} forms={SPREADING=38, TIERED=41, TWIN=46} landing_reasons={channel_disconnected=3, creek_outside_arch=35, landing=9, no_clear_turn=12}
+
+[RULES 0.9.4]
+SEED rules=0.9.4 seed=12345 basins=25 towns=18 no_towns=7 town_landings=13 abandoned=4 sizes={CRAFT=7, MARKET=6, PORT=5} forms={SPREADING=9, TIERED=9, TWIN=7} digest=8c41bfa439f933ccc95bc81cd19cd7c78a80df5a1e9ca0fc2fdb769bb6117396
+SEED rules=0.9.4 seed=42 basins=25 towns=15 no_towns=10 town_landings=7 abandoned=8 sizes={CRAFT=9, MARKET=4, PORT=2} forms={SPREADING=10, TIERED=6, TWIN=9} digest=3514a595a37a371431717383529665b2439a2ceca2dbeb45cf851dc76e4dd604
+SEED rules=0.9.4 seed=9876 basins=25 towns=17 no_towns=8 town_landings=10 abandoned=5 sizes={CRAFT=2, MARKET=4, PORT=11} forms={SPREADING=8, TIERED=9, TWIN=8} digest=0ee2da571be0d5017065c0c7995f49bad18ee738c391e902d435d57c75ba7073
+SEED rules=0.9.4 seed=2715643205197661502 basins=25 towns=15 no_towns=10 town_landings=8 abandoned=7 sizes={CRAFT=5, MARKET=4, PORT=6} forms={SPREADING=5, TIERED=8, TWIN=12} digest=fc22591b1d948ccd4dd906b6440571c96db758299e6cd43312dc89fcc02d7910
+SEED rules=0.9.4 seed=-5956141534498808409 basins=25 towns=20 no_towns=5 town_landings=12 abandoned=1 sizes={CRAFT=8, MARKET=8, PORT=4} forms={SPREADING=6, TIERED=9, TWIN=10} digest=3669d5bb63ae19c7ee15b4c5c819268d0e16c6e4c5b82b258faa329290202fe4
+SUMMARY rules=0.9.4 basins=125 towns=85 no_towns=40 docks=85 town_landings=50 abandoned=25 neg_coords=80 pos_coords=45 sizes={CRAFT=31, MARKET=26, PORT=28} forms={SPREADING=38, TIERED=41, TWIN=46} landing_reasons={channel_disconnected=18, creek_outside_arch=16, landing=50, no_clear_turn=1}
+CHUNK_BORDER status=OK digest=344d34d27401ee221788df5859408faa5c555a4f9e495e52c358be5fcbabcc55
+LIFECYCLE status=OK digest=fc8994d3feeb00a6839a716f55cb53ff94cdb26ada50c86d6e24fb6f1a13aae5
+OVERALL_DIGEST 0cd790513309d942c4ca333c25b4b775f9433875ed1b9108f3f008a6bc068cac

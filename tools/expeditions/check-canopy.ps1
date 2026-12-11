@@ -1,14 +1,37 @@
-param([string]$Install='D:/minecraft/Install',[string]$JdkBin="$env:JAVA_HOME/bin",[switch]$Wide,[string]$Rules='')
-$ErrorActionPreference='Stop'
+param(
+    [string]$JdkBin = $(if ($env:JAVA_HOME) { "$env:JAVA_HOME/bin" } else { '' }),
+    [switch]$Wide,
+    [string]$Rules = ''
+)
+$ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '../..')
 try {
-    & ./build.ps1 -Install $Install -JdkBin $JdkBin
-    $lines=Get-Content build/javac.args
-    $cp=$lines[[Array]::IndexOf($lines,'-classpath')+1].Trim('"')
-    $extra="$Install/libraries/net/minecraft/client/1.21.1-20240808.144430/client-1.21.1-20240808.144430-extra.jar"
-    $out=New-Item -Force -ItemType Directory build/canopy-survey
-    & "$JdkBin/javac.exe" --release 21 -proc:none -cp "build/classes;$cp" -d $out tools/expeditions/CanopySurvey.java tools/preview/forest/yggdrasil/Preview.java
+    if (-not $JdkBin -or -not (Test-Path (Join-Path $JdkBin 'javac.exe'))) {
+        $cand = Get-ChildItem (Join-Path $HOME '.jdks') -Directory -Filter 'jdk-21*' -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending | Select-Object -First 1
+        if ($cand -and (Test-Path (Join-Path $cand.FullName 'bin/javac.exe'))) {
+            $JdkBin = Join-Path $cand.FullName 'bin'
+        } else {
+            throw 'JDK 21 not found. Pass -JdkBin path/to/jdk-21/bin or set JAVA_HOME.'
+        }
+    }
+    $env:JAVA_HOME = (Split-Path -Parent (Resolve-Path $JdkBin).Path)
+    & ./gradlew.bat classes writeClasspath --no-daemon
+    if ($LASTEXITCODE) { throw 'Gradle compilation failed' }
+
+    $cp = (Get-Content build/gradle-runtime-classpath.txt -Raw).Trim()
+    $modClasses = 'build/classes/java/main;build/resources/main'
+    $out = New-Item -Force -ItemType Directory build/canopy-survey
+    & (Join-Path $JdkBin 'javac.exe') --release 21 -proc:none -encoding UTF-8 -cp "$modClasses;$cp" -d $out `
+        tools/expeditions/CanopySurvey.java tools/preview/forest/yggdrasil/Preview.java
     if ($LASTEXITCODE) { throw 'Canopy survey compilation failed' }
-    & "$JdkBin/java.exe" -Xmx2G $(if ($Rules) { "-Dyggdrasil.rules=$Rules" }) -cp "$out;build/classes;$cp;$extra" forest.yggdrasil.CanopySurvey @(if ($Wide) { 'wide' })
+
+    $jvmArgs = @('-Xmx2G')
+    if ($Rules) { $jvmArgs += "-Dyggdrasil.rules=$Rules" }
+    $appArgs = @()
+    if ($Wide) { $appArgs += 'wide' }
+    & (Join-Path $JdkBin 'java.exe') @jvmArgs -cp "$out;$modClasses;$cp" forest.yggdrasil.CanopySurvey @appArgs
     if ($LASTEXITCODE) { throw 'Canopy survey failed' }
-} finally { Pop-Location }
+} finally {
+    Pop-Location
+}

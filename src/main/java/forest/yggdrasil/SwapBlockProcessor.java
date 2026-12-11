@@ -21,7 +21,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
  * Changes one block kind into another and keeps every property the two share (log axis, stair facing and shape, leaf
  * persistence, wall connections). Vanilla rule processors write a fixed state, which would turn logs and stairs.
  */
-final class SwapBlockProcessor extends StructureProcessor {
+public final class SwapBlockProcessor extends StructureProcessor {
     record Swap(Block from, Block to, float chance) {
         static final Codec<Swap> CODEC = RecordCodecBuilder.create(i -> i.group(
             BuiltInRegistries.BLOCK.byNameCodec().fieldOf("from").forGetter(Swap::from),
@@ -29,7 +29,7 @@ final class SwapBlockProcessor extends StructureProcessor {
             Codec.floatRange(0, 1).fieldOf("chance").forGetter(Swap::chance)).apply(i, Swap::new));
     }
 
-    static final MapCodec<SwapBlockProcessor> CODEC = Swap.CODEC.listOf().fieldOf("swaps")
+    public static final MapCodec<SwapBlockProcessor> CODEC = Swap.CODEC.listOf().fieldOf("swaps")
         .xmap(SwapBlockProcessor::new, p -> p.swaps);
 
     private final List<Swap> swaps;
@@ -60,6 +60,6 @@ final class SwapBlockProcessor extends StructureProcessor {
 
     @Override
     protected StructureProcessorType<?> getType() {
-        return Yggdrasil.SWAP_BLOCKS.get();
+        return YggdrasilCommon.swapBlocks();
     }
 }
