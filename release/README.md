@@ -1,12 +1,14 @@
 # ไฟล์มอดสำหรับติดตั้ง
 
-## 1.0.1 · Multi-Loader Release (NeoForge 1.21.1 & Fabric 1.21.1)
+## 1.0.1 · Multi-Version & Multi-Loader Release (1.21.1 & 26.4)
 
 - **NeoForge 1.21.1:** [yggdrasil-basin-1.0.1.jar](yggdrasil-basin-1.0.1.jar) (Minecraft 1.21.1 · NeoForge 21.1.268+ ในสาย 21.1.x · Java 21)
 - **Fabric 1.21.1:** [yggdrasil-basin-1.0.1-fabric-1.21.1.jar](yggdrasil-basin-1.0.1-fabric-1.21.1.jar) (Minecraft 1.21.1 · Fabric Loader 0.20.1+ + Fabric API 1.21.1 · Java 21)
+- **Fabric 26.4:** [yggdrasil-basin-1.0.1-fabric-26.4.jar](yggdrasil-basin-1.0.1-fabric-26.4.jar) (Minecraft 26.4 · Fabric Loader 0.20.1+ + Fabric API 26.4 · Java 25)
+- **NeoForge 26.4:** [yggdrasil-basin-1.0.1-neoforge-26.4.jar](yggdrasil-basin-1.0.1-neoforge-26.4.jar) (Minecraft 26.4 · NeoForge 26.4.0.16-beta+ · Java 25)
 - [Changelog ภาษาอังกฤษสำหรับ CurseForge](../docs/curseforge/CHANGELOG-1.0.1.txt) · [SHA256SUMS.txt](SHA256SUMS.txt)
 
-ใส่เฉพาะไฟล์ที่ตรงกับ loader เพียงไฟล์เดียวในโฟลเดอร์ `mods` ทั้งฝั่งผู้เล่นและเซิร์ฟเวอร์ สำรองเซฟก่อนอัปเดต และสร้างโลกใหม่โดยเปิด Generate Structures เพื่อทดสอบฟีเจอร์ครบ (Fabric 1.21.1 ผ่านการลองเล่นเบื้องต้นโดยเจ้าของแล้ว แต่ยังไม่ได้ทดสอบ dedicated server และ runtime ครบทุกกรณี)
+ใส่เฉพาะไฟล์ที่ตรงกับรุ่น Minecraft และ loader เพียงไฟล์เดียวในโฟลเดอร์ `mods` ทั้งฝั่งผู้เล่นและเซิร์ฟเวอร์ สำรองเซฟก่อนอัปเดต และสร้างโลกใหม่โดยเปิด Generate Structures เพื่อใช้งานฟีเจอร์ครบ ทั้ง 4 ชุดผ่านชุดตรวจนอกเกม, GitHub Actions CI และ Dedicated Server boot/reload แล้ว (Fabric 1.21.1, Fabric 26.4 และ NeoForge 26.4 ผ่านการลองเล่นในเกมโดยเจ้าของแล้ว; ยังไม่ได้ทดสอบ multiplayer เต็มรูปแบบ)
 
 ## 0.9.6 · Rootbank Expeditions
 

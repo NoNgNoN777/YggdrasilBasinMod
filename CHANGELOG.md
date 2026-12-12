@@ -1,5 +1,16 @@
 # Changelog
 
+## Yggdrasil Basin 1.0.1 — Minecraft 26.4 Support (Fabric 26.4 & NeoForge 26.4)
+
+- Add Minecraft Java 26.4 support for both **Fabric** and **NeoForge**, sharing the same pure world-generation planner (`src/main/java`) and a loader-neutral 26.4 integration layer (`ports/common-26.4`).
+- Port terrain carving, 16×16×16 per-block basin biome painting, heightmap priming (`WORLD_SURFACE_WG` / `OCEAN_FLOOR_WG`), structure filtering, stronghold lowering, Rootbank towns, Canopy Walks, river journals, expedition maps, and `yggdrasil_leaves` foliage tinting to Minecraft 26.4 APIs.
+- Convert block and Rootbank chest loot tables to the Minecraft 26.4 `condition`/`modifier` schema, update `/yggdrasil locate` to use `PermissionProviderCheck`, and match `grass_block` alongside `#minecraft:dirt` for groves, flush ground lights, and boulders.
+- Store world origin under `yggdrasil:world_origin` with read-only carryover from 1.21.1 `data/yggdrasil_world_origin.dat` saves.
+
+Validation: Both Fabric 26.4 and NeoForge 26.4 passed GitHub Actions CI, 14 JUnit loader tests (`MixinApplyTest`, `CommandTreeTest`, `TerrainAndSoilTest`, `WorldOriginTest`, `ExpeditionTradeTest`, `BaseHeightTest`, `StructureLookupTest`), `DataPackCheck26_4`, Dedicated Server 2-boot + `.mca` chunk verification, and author in-game playtesting. Full multiplayer coverage and upgrading existing 1.21.1 worlds to 26.4 remain unverified.
+
+Requires Minecraft Java 26.4 and Java 25, with either Fabric Loader 0.20.1+ and Fabric API for 26.4, or NeoForge 26.4.0.16-beta+.
+
 ## Yggdrasil Basin 1.0.1 — Multi-Loader Release (NeoForge 1.21.1 & Fabric 1.21.1)
 
 - Add Fabric support for Minecraft Java 1.21.1 alongside NeoForge 1.21.1, sharing the same world-generation planner, terrain, Rootbank towns, Canopy Walks, river journals, expedition maps, and stronghold lowering rules.

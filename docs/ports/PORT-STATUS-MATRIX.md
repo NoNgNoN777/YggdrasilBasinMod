@@ -1,8 +1,8 @@
 # Yggdrasil Basin Multi-Version & Multi-Loader Port Status Matrix
 
-Updated 11 December 2026 · Branch `feat/1.0.2-minecraft-26.4` (branched from `main` `92b2db2`).
+Updated 12 December 2026 · Branch `feat/1.0.2-minecraft-26.4` (merging into `main` as `1.0.1` for Minecraft 26.4).
 
-> **Important status boundary:** Building and passing offline audits does **not** certify in-game or dedicated-server runtime behavior on 26.4. Both `1.21.1` targets are released in `1.0.1`; `Fabric 26.4` and `NeoForge 26.4` are **build-verified / offline-audited candidates ready for Phase F owner in-game and dedicated-server testing**.
+> **Release status:** All 4 core targets (`NeoForge 1.21.1`, `Fabric 1.21.1`, `Fabric 26.4`, `NeoForge 26.4`) are now packaged in `release/` under version **`1.0.1`** with passing GitHub Actions CI (6/6), Dedicated Server verification, and author in-game playtesting. Full multiplayer coverage and cross-version 1.21.1 → 26.4 save migration remain unverified.
 
 ## 1. Target Support Matrix (4 Core Targets)
 
@@ -10,8 +10,8 @@ Updated 11 December 2026 · Branch `feat/1.0.2-minecraft-26.4` (branched from `m
 |---|---|---|---|---|---|---|---|
 | **NeoForge 1.21.1** | Root (`build.gradle`) | Gradle `9.2.1`, ModDevGradle `2.0.150`, NeoForge `21.1.268`, JDK `21.0.13.1` | Yes | Yes (Layer 1/2 baseline, Boat, Canopy, Village, strict Perf/Save, JAR audit) | Prior 0.9.6 stair check | Boot/commands/reload verified | **1.0.1** (`main`) |
 | **Fabric 1.21.1** | `ports/fabric-1.21.1/` | Gradle `9.8.2`, `fabric-loom-remap` `1.19.7`, Loader `0.20.1`, Fabric API `0.116.19+1.21.1`, Mojang mappings, JDK 25 (`--release 21`) | Yes | Yes (Shared Layer 1/2 core, Intermediary remap, JAR audit) | Playtested by author | Boot/commands/reload verified | **1.0.1** (`main`) |
-| **Fabric 26.4** | `ports/fabric-26.4/` | Gradle `9.8.2`, `net.fabricmc.fabric-loom` `1.19.7`, Loader `0.20.1`, Fabric API `0.169.3+26.4`, Unobfuscated, JDK `25.0.5.1` | Yes | Yes (`verifyCommon26_4Separation`, `verifyModJar`, `checkDataPack26_4`: `yggdrasil:basin`, 41 pools, 3 processors, 7 loot tables, 50 `.nbt`, 5 grove features, `ExpeditionMap` & `ExpeditionWorldOrigin` CODEC, biome marking on chunks inside and outside a basin; 11 loader tests) | Pending (Phase F) | Pending (Phase F) | No (`1.0.2` candidate) |
-| **NeoForge 26.4** | `ports/neoforge-26.4/` | Gradle `9.2.1`, ModDevGradle `2.0.150`, NeoForge `26.4.0.16-beta` (`MDK-26.4-ModDevGradle`), Unobfuscated, JDK `25.0.5.1` | Yes | Yes (`verifyCommon26_4Separation`, `verifyModJar`, built JAR decoded cleanly by `checkDataPack26_4`, now run by CI; 11 loader tests) | Pending (Phase F) | Pending (Phase F) | No (`1.0.2` candidate, NeoForge Beta) |
+| **Fabric 26.4** | `ports/fabric-26.4/` | Gradle `9.8.2`, `net.fabricmc.fabric-loom` `1.19.7`, Loader `0.20.1`, Fabric API `0.169.3+26.4`, Unobfuscated, JDK `25.0.5.1` | Yes | Yes (`verifyCommon26_4Separation`, `verifyModJar`, `checkDataPack26_4`: `yggdrasil:basin`, 41 pools, 3 processors, 7 loot tables, 50 `.nbt`, 5 grove features, `ExpeditionMap` & `ExpeditionWorldOrigin` CODEC; 14 JUnit loader tests) | Playtested by author | Boot/commands/reload/`.mca` chunk check verified | **1.0.1** (`release/`) |
+| **NeoForge 26.4** | `ports/neoforge-26.4/` | Gradle `9.2.1`, ModDevGradle `2.0.150`, NeoForge `26.4.0.16-beta` (`MDK-26.4-ModDevGradle`), Unobfuscated, JDK `25.0.5.1` | Yes | Yes (`verifyCommon26_4Separation`, `verifyModJar`, `checkDataPack26_4` in CI; 14 JUnit loader tests) | Playtested by author | Boot/commands/reload/`.mca` chunk check verified | **1.0.1** (`release/`, NeoForge Beta) |
 
 ## 2. Shared Code Architecture (Phases A–D)
 
@@ -27,14 +27,14 @@ Updated 11 December 2026 · Branch `feat/1.0.2-minecraft-26.4` (branched from `m
   - Fabric 26.4: `ports/fabric-26.4/src/main/` (`YggdrasilFabric`, `YggdrasilFabricClient`, `FabricInitialSpawnMixin`, `FabricVillagerTradeMixin`)
   - NeoForge 26.4: `ports/neoforge-26.4/src/main/` (`Yggdrasil`, `LeafColors`, `NeoForgeSunLeaves`, `NeoForgeVillagerTradeMixin`)
 
-## 3. Candidate JARs
+## 3. Release JARs (`1.0.1` for Minecraft 26.4)
 
-Built on Windows from the working copy after the review fixes (`mod_version=1.0.1`, not yet bumped for release).
+Built on Windows after the Dedicated Server and in-game fixes (`1ec3e22`, `mod_version=1.0.1`) and packaged in `release/`.
 
-| Target | Built candidate JAR | Entries | Bytecode | SHA-256 |
+| Target | Packaged Release JAR | Entries | Bytecode | SHA-256 |
 |---|---|---|---|---|
-| **Fabric 26.4** | `ports/fabric-26.4/build/libs/yggdrasil-basin-1.0.1-fabric-26.4.jar` | 205 | Java 25 (69) | `4648a7688d29e7e573ce1a10c0b503537be7c20292ee9374e9adf3d761ee0e72` |
-| **NeoForge 26.4** | `ports/neoforge-26.4/build/libs/yggdrasil-basin-1.0.1-neoforge-26.4.jar` | 205 | Java 25 (69) | `949745eec53717b1ba3f1414405967d8d7107d92205c22026c14d35c5d87cc36` |
+| **Fabric 26.4** | `release/yggdrasil-basin-1.0.1-fabric-26.4.jar` | 205 | Java 25 (69) | `e235473a952eb47758c03abf14db85191697b4f324f0d67755457ddf1ea2ce24` |
+| **NeoForge 26.4** | `release/yggdrasil-basin-1.0.1-neoforge-26.4.jar` | 205 | Java 25 (69) | `bcfea1fe0aee33d3a7166ee553aad41ba67296636c3fefd5fcff21d69ba64b98` |
 
 A CI build has different hashes: this checkout uses `core.autocrlf=true`, so text resources are packed with CRLF
 line endings on Windows and LF on Linux. Compare release JARs against a build made the same way.
