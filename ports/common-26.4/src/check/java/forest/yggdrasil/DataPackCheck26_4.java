@@ -136,6 +136,7 @@ public final class DataPackCheck26_4 {
                 resources, reloadLookups, RegistryDataLoader.RELOADABLE_REGISTRIES, Runnable::run).join();
             RegistryAccess.Frozen access = new RegistryAccess.ImmutableRegistryAccess(
                 Stream.concat(worldAccess.registries(), reloadable.registries()).map(RegistryAccess.RegistryEntry::value).toList()).freeze();
+            BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(access).forEach(pending -> pending.apply());
 
             // 1. Verify yggdrasil:basin biome decoded cleanly
             var biomeReg = access.lookupOrThrow(Registries.BIOME);
@@ -319,6 +320,9 @@ public final class DataPackCheck26_4 {
                                 System.err.println("NBT_FAIL " + name + ": empty size");
                                 failures++;
                             } else {
+                                if (name.startsWith("data/yggdrasil/structure/heartwood/")) {
+                                    verifyHeartwoodBlockEntityNbt(name, tag, nbtOps);
+                                }
                                 nbtOk++;
                             }
                         } catch (Exception ex) {
@@ -341,6 +345,37 @@ public final class DataPackCheck26_4 {
             System.out.printf(Locale.ROOT,
                 "DATAPACK_26_4_CHECK OK biome=%s pools=%d processors=%d loot_tables=%d recipes=%d adv=%d structures_nbt=%d%n",
                 basinBiome.key().identifier(), pools, procs, lootOk, recipeOk, advOk, nbtOk);
+        }
+    }
+
+    private static void verifyHeartwoodBlockEntityNbt(String name, net.minecraft.nbt.CompoundTag root,
+            RegistryOps<net.minecraft.nbt.Tag> nbtOps) {
+        var blocks = root.getList("blocks").orElseThrow(() -> new AssertionError(name + ": missing blocks list"));
+        var block0 = blocks.getCompound(0).orElseThrow(() -> new AssertionError(name + ": missing blocks[0]"));
+        var beNbt = block0.getCompound("nbt").orElseThrow(() -> new AssertionError(name + ": missing block entity nbt"));
+        if (name.endsWith("/vault.nbt")) {
+            var cfgTag = beNbt.get("config");
+            if (cfgTag == null) throw new AssertionError(name + ": missing config tag");
+            var cfg = net.minecraft.world.level.block.entity.vault.VaultConfig.CODEC.parse(nbtOps, cfgTag).getOrThrow();
+            var keyId = BuiltInRegistries.ITEM.getKey(cfg.keyItem().getItem());
+            if (!keyId.equals(Identifier.fromNamespaceAndPath("yggdrasil", "root_key"))) {
+                throw new AssertionError(name + ": unexpected vault key_item=" + keyId);
+            }
+            if (!cfg.lootTable().identifier().equals(Identifier.fromNamespaceAndPath("yggdrasil", "vaults/heartwood/root"))) {
+                throw new AssertionError(name + ": unexpected vault loot_table=" + cfg.lootTable().identifier());
+            }
+        } else if (name.contains("/spawner_")) {
+            int range = beNbt.getIntOr("required_player_range", -1);
+            if (range != 10) throw new AssertionError(name + ": expected required_player_range=10, got " + range);
+            var cfgTag = beNbt.get("normal_config");
+            if (cfgTag == null) throw new AssertionError(name + ": missing normal_config tag");
+            var cfg = net.minecraft.world.level.block.entity.trialspawner.TrialSpawnerConfig.DIRECT_CODEC.parse(nbtOps, cfgTag).getOrThrow();
+            if (cfg.spawnPotentialsDefinition().isEmpty()) {
+                throw new AssertionError(name + ": empty spawn_potentials");
+            }
+            if (cfg.lootTablesToEject().isEmpty()) {
+                throw new AssertionError(name + ": empty loot_tables_to_eject");
+            }
         }
     }
 

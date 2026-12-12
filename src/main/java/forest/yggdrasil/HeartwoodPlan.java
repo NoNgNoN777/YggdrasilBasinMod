@@ -820,9 +820,23 @@ public final class HeartwoodPlan {
                     }
                 }
 
-                // Carve fight room (circle R=6.2, height 6)
+                // Carve fight room (circle R=6.2, height 6) + 2 pillars hugging the inter-ring wood wall (never blocking doorways)
                 if (hasFight[f]) {
                     carveCylinder(fightX[f] + 0.5, fightZ[f] + 0.5, y, FIGHT_R, FIGHT_H);
+                    double radX = fightX[f] + 0.5 - centerX[f], radZ = fightZ[f] + 0.5 - centerZ[f];
+                    double radLen = Math.max(1.0, Math.hypot(radX, radZ));
+                    double tanX = -radZ / radLen, tanZ = radX / radLen;
+                    Kind pillarKind = (zoneOf(f) == Zone.SUBROOT) ? Kind.WALL_BARK : Kind.WALL_STRIPPED;
+                    for (int side : new int[]{-1, 1}) {
+                        int px = (int) Math.round(fightX[f] + tanX * 4.2 * side);
+                        int pz = (int) Math.round(fightZ[f] + tanZ * 4.2 * side);
+                        if (hasStairUp[f] && Math.hypot(px - stairUpX[f], pz - stairUpZ[f]) < 4.5) continue;
+                        if (hasStairDown[f] && Math.hypot(px - stairDownX[f], pz - stairDownZ[f]) < 4.5) continue;
+                        if (Math.hypot(px - fightX[f], pz - fightZ[f]) < 3.0) continue;
+                        for (int dy = 1; dy <= FIGHT_H; dy++) {
+                            set(px, y + dy, pz, pillarKind, 0, false);
+                        }
+                    }
                 }
 
                 // Stamp stair shafts BEFORE connecting top/bottom entryways so entry/exit always stay clear
@@ -1134,11 +1148,13 @@ public final class HeartwoodPlan {
             if (lookout != null) {
                 set(dxDoor, y + 1, dzDoor, Kind.IRON_DOOR_LOWER, outDir, true);
                 set(dxDoor, y + 2, dzDoor, Kind.IRON_DOOR_UPPER, outDir, true);
-                // Stone button on the INSIDE wall next to the iron door (opening from inside only!)
-                int btnX = dxDoor + DX[inDir] + perpX;
-                int btnZ = dzDoor + DZ[inDir] + perpZ;
-                set(btnX + perpX, y + 2, btnZ + perpZ, Kind.WALL_BARK, 0, true);
-                set(btnX, y + 2, btnZ, Kind.STONE_BUTTON, perpX != 0 ? DIR_W : DIR_N, true);
+                // Mount stone button directly on the INSIDE face of the solid door jamb (dxDoor+perpX, y+2, dzDoor+perpZ)
+                // facing inDir: pressing it strongly powers the adjacent door jamb, opening the iron door from inside only!
+                int btnX = dxDoor + perpX + DX[inDir];
+                int btnZ = dzDoor + perpZ + DZ[inDir];
+                set(btnX, y, btnZ, Kind.PLANKS, 0, true);
+                set(btnX, y + 1, btnZ, Kind.AIR, 0, true);
+                set(btnX, y + 2, btnZ, Kind.STONE_BUTTON, inDir, true);
             } else {
                 set(dxDoor, y + 1, dzDoor, Kind.WOOD_DOOR_LOWER, outDir, true);
                 set(dxDoor, y + 2, dzDoor, Kind.WOOD_DOOR_UPPER, outDir, true);
