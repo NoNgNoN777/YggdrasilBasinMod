@@ -5,7 +5,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -31,7 +30,7 @@ final class WorldTree {
             int y = chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, x & 15, z & 15);
             BlockState top = chunk.getBlockState(pos.set(x, y, z));
             if (!chunk.getBlockState(pos.set(x, y + 1, z)).getFluidState().isEmpty()) continue;
-            if (top.is(BlockTags.DIRT) || top.is(Blocks.DIRT_PATH)) chunk.setBlockState(pos.set(x, y, z), GLOW, 0);
+            if (Worldgen.isSoil(top) || top.is(Blocks.DIRT_PATH)) chunk.setBlockState(pos.set(x, y, z), GLOW, 0);
         }
         for (TreeShape.Crown c : tree.crowns) {
             int w = (int) Math.ceil(c.w());

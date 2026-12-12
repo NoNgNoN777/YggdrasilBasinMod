@@ -1,6 +1,7 @@
 package forest.yggdrasil;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -53,6 +54,11 @@ public final class Worldgen {
 
     public static boolean isOverworldGenerator(ChunkGenerator generator) {
         return generator != null && generator == overworld;
+    }
+
+    /** MC 26.4 removed grass_block from #minecraft:dirt; match both so groves, ground lights, and boulders work on grass. */
+    static boolean isSoil(BlockState state) {
+        return state.is(Blocks.GRASS_BLOCK) || state.is(BlockTags.DIRT);
     }
 
     private static final BlockState AIR = Blocks.AIR.defaultBlockState(), STONE = Blocks.STONE.defaultBlockState(),
@@ -119,6 +125,10 @@ public final class Worldgen {
         int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ();
         BasinLayout layout = layout(seed, x0, z0);
         if (layout == null || !layout.touchesChunk(x0, z0)) return;
+        // MC 26.4 ChunkTerrainBuilder writes sections directly without updating WORLD_SURFACE_WG / OCEAN_FLOOR_WG;
+        // chunks touched at STRUCTURE_STARTS can hold stale all-zero heightmaps until ChunkStatusTasks primes them
+        // after buildTerrain returns. Re-prime both here so carving always sees the true vanilla surface height.
+        Heightmap.primeHeightmaps(chunk, EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG, Heightmap.Types.OCEAN_FLOOR_WG));
         int sea = region.getSeaLevel(), minY = chunk.getMinY() + 1, maxY = chunk.getMaxY() - 1;
         var pos = new BlockPos.MutableBlockPos();
 
@@ -389,7 +399,7 @@ public final class Worldgen {
                         if (inBoulder(dx, y + .5 - cy, dz, b.r(), ry) > rough) continue;
                         BlockState old = region.getBlockState(pos.set(x, y, z));
                         if (!old.getFluidState().isEmpty() || old.is(BlockTags.LOGS)) continue;
-                        if (!old.isAir() && !old.canBeReplaced() && !old.is(BlockTags.DIRT) && !old.is(BlockTags.BASE_STONE_OVERWORLD)) continue;
+                        if (!old.isAir() && !old.canBeReplaced() && !isSoil(old) && !old.is(BlockTags.BASE_STONE_OVERWORLD)) continue;
                         boolean top = inBoulder(dx, y + 1.5 - cy, dz, b.r(), ry) > rough;
                         double roll = Noise.unit(Noise.mix(h));
                         BlockState state = top ? (roll < .7 ? Blocks.MOSS_BLOCK : Blocks.MOSSY_COBBLESTONE).defaultBlockState()
@@ -497,7 +507,7 @@ public final class Worldgen {
             // Separate hash: the low bits of h already placed the candidate inside its cell.
             if (Noise.unit(Noise.mix(h ^ 0x9E3779B97F4A7C15L)) >= density) continue;
             BlockPos at = new BlockPos(x, region.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z), z);
-            if (!region.getBlockState(at.below()).is(BlockTags.DIRT)) continue;
+            if (!isSoil(region.getBlockState(at.below()))) continue;
             String id = pick(layout, Noise.unit(Noise.hash(layout.seed + 77, x, z)));
             Holder<Feature> feature = features.get(ResourceKey.create(Registries.FEATURE,
                 Identifier.withDefaultNamespace(id))).orElse(null);
