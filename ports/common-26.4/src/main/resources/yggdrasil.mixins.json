@@ -1,0 +1,1 @@
+{"required":true,"minVersion":"0.8","package":"forest.yggdrasil.mixin","compatibilityLevel":"JAVA_25","mixins":["TerrainMixin","DecorationMixin","StructureMixin","StructureCheckMixin","BaseHeightMixin"],"injectors":{"defaultRequire":1}}

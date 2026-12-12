@@ -59,3 +59,49 @@ jobs:
       - name: Build and verify Fabric 1.21.1 JAR (Java 21 bytecode)
         working-directory: ports/fabric-1.21.1
         run: ./gradlew build verifyModJar --no-daemon --stacktrace
+
+  build-fabric-26-4:
+    name: Build Fabric 26.4 JAR and verify data-pack codecs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4.3.1
+      - name: Make Fabric 26.4 gradlew executable
+        run: chmod +x ./ports/fabric-26.4/gradlew
+      - name: Build, audit JAR, and verify MC 26.4 data-pack codecs
+        working-directory: ports/fabric-26.4
+        run: ./gradlew build --no-daemon --stacktrace
+
+  build-neoforge-26-4:
+    name: Build NeoForge 26.4 JAR and audit contents
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4.3.1
+      - name: Make NeoForge 26.4 gradlew executable
+        run: chmod +x ./ports/neoforge-26.4/gradlew
+      - name: Build and verify NeoForge 26.4 mod JAR
+        working-directory: ports/neoforge-26.4
+        run: ./gradlew build --no-daemon --stacktrace
+      - name: Verify the NeoForge JAR's data pack with the 26.4 codecs
+        run: |
+          # The checker lives in the Fabric project; point it at the JAR built above, whatever its version.
+          jars=(ports/neoforge-26.4/build/libs/*-neoforge-*.jar)
+          [ "${#jars[@]}" -eq 1 ] && [ -f "${jars[0]}" ] || { echo "Expected exactly one NeoForge JAR, found: ${jars[*]}"; exit 1; }
+          chmod +x ./ports/fabric-26.4/gradlew
+          cd ports/fabric-26.4
+          ./gradlew checkDataPack26_4 -PtargetJar="$GITHUB_WORKSPACE/${jars[0]}" --no-daemon --stacktrace

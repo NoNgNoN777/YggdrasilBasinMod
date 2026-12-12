@@ -4,3 +4,5 @@
 d962cf9c2a3b3566993c459441e3eaf5544d105b444517caa1dbef6c3834400c  yggdrasil-basin-0.9.6.jar
 930996c37f9f32f10601c1ec75c34c4e17c88c3fba1b59f52979253c50d4e209  yggdrasil-basin-1.0.1.jar
 71e7f1ba7e296e70cf9afe2fa26b024aba9bbfabe5bd789cf222d39ae234023d  yggdrasil-basin-1.0.1-fabric-1.21.1.jar
+e235473a952eb47758c03abf14db85191697b4f324f0d67755457ddf1ea2ce24  yggdrasil-basin-1.0.1-fabric-26.4.jar
+bcfea1fe0aee33d3a7166ee553aad41ba67296636c3fefd5fcff21d69ba64b98  yggdrasil-basin-1.0.1-neoforge-26.4.jar
