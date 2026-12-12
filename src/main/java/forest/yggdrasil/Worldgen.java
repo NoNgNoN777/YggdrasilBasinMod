@@ -271,10 +271,11 @@ public final class Worldgen {
             dock(region, layout, x0, z0);
         }
         var rooms = portalRooms(structures, chunk.getPos());
-        WorldTree.draw(region, chunk, tree, rooms);
         ServerLevel level = region.getLevel();
+        TreeWood wood = TreeWood.forLevel(level);
+        WorldTree.draw(region, chunk, tree, rooms, wood);
         if (ExpeditionWorldOrigin.canopy(level) && level.getServer().getWorldData().worldGenOptions().generateStructures())
-            CanopyWalk.draw(level, layout, chunk);
+            CanopyWalk.draw(level, layout, chunk, wood);
         if (ExpeditionWorldOrigin.landings(level) && layout.touchesChunk(x0,z0)) {
             var village = layout.village();
             if (village != null) {
@@ -354,7 +355,7 @@ public final class Worldgen {
                         double rough = 1 + (Noise.unit(h) - .5) * .25;
                         if (inBoulder(dx, y + .5 - cy, dz, b.r(), ry) > rough) continue;
                         BlockState old = region.getBlockState(pos.set(x, y, z));
-                        if (!old.getFluidState().isEmpty() || old.is(BlockTags.LOGS)) continue;
+                        if (!old.getFluidState().isEmpty() || old.is(BlockTags.LOGS) || old.is(YggdrasilCommon.WOOD_TAG)) continue;
                         if (!old.isAir() && !old.canBeReplaced() && !old.is(BlockTags.DIRT) && !old.is(BlockTags.BASE_STONE_OVERWORLD)) continue;
                         boolean top = inBoulder(dx, y + 1.5 - cy, dz, b.r(), ry) > rough;
                         double roll = Noise.unit(Noise.mix(h));

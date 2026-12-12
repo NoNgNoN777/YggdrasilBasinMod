@@ -72,6 +72,7 @@ def generateModVersion = tasks.register('generateModVersion') {
 }
 
 sourceSets.main.resources.srcDir generateModMetadata
+sourceSets.main.resources.srcDir 'src/neoforge/resources'
 sourceSets.main.java.srcDir generateModVersion
 sourceSets.main.java.srcDir 'src/neoforge/java'
 neoForge.ideSyncTask generateModMetadata

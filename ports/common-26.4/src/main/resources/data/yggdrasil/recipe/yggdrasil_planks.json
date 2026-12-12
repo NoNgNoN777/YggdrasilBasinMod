@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "planks",
+  "ingredients": [
+    "#yggdrasil:wood"
+  ],
+  "result": {
+    "count": 4,
+    "id": "yggdrasil:yggdrasil_planks"
+  }
+}

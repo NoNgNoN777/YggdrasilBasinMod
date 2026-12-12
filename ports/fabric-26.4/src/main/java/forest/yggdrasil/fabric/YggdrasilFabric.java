@@ -3,10 +3,12 @@ package forest.yggdrasil.fabric;
 import forest.yggdrasil.BasinVillagePlacement;
 import forest.yggdrasil.SunLeaves;
 import forest.yggdrasil.SwapBlockProcessor;
+import forest.yggdrasil.TreeWood;
 import forest.yggdrasil.YggdrasilCommon;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
+import net.fabricmc.fabric.api.item.v1.BlockTransformerHelper;
 import net.fabricmc.fabric.api.registry.FlammableBlockRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -15,7 +17,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 /** Fabric 26.4 common entrypoint (server + client safe; never loads client classes). */
@@ -24,13 +28,26 @@ public final class YggdrasilFabric implements ModInitializer {
     public void onInitialize() {
         Identifier leavesId = Identifier.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, "yggdrasil_leaves");
         SunLeaves leaves = Registry.register(BuiltInRegistries.BLOCK, leavesId,
-            new SunLeaves(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LEAVES)
+            new SunLeaves(TreeWood.leavesProperties()
                 .setId(ResourceKey.create(Registries.BLOCK, leavesId))));
         Registry.register(BuiltInRegistries.ITEM, leavesId,
             new BlockItem(leaves, new Item.Properties()
                 .setId(ResourceKey.create(Registries.ITEM, leavesId))
                 .useBlockDescriptionPrefix()));
-        FlammableBlockRegistry.getDefaultInstance().add(leaves, 30, 60);
+
+        RotatedPillarBlock wood = registerWood("yggdrasil_wood", props -> new RotatedPillarBlock(props));
+        RotatedPillarBlock strippedWood = registerWood("stripped_yggdrasil_wood", props -> new RotatedPillarBlock(props));
+        Block planks = registerWood("yggdrasil_planks", Block::new);
+        StairBlock stairs = registerWood("yggdrasil_stairs", props -> new StairBlock(planks.defaultBlockState(), props));
+
+        FlammableBlockRegistry flammable = FlammableBlockRegistry.getDefaultInstance();
+        flammable.add(leaves, 0, 20);
+        flammable.add(wood, 0, 10);
+        flammable.add(strippedWood, 0, 10);
+        flammable.add(planks, 0, 10);
+        flammable.add(stairs, 0, 10);
+
+        BlockTransformerHelper.registerStripping(wood, strippedWood);
 
         Registry.register(BuiltInRegistries.STRUCTURE_PLACEMENT,
             Identifier.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, "basin_village"),
@@ -40,10 +57,23 @@ public final class YggdrasilFabric implements ModInitializer {
             SwapBlockProcessor.CODEC);
 
         YggdrasilCommon.bindLeaves(() -> leaves);
+        YggdrasilCommon.bindWood(() -> wood, () -> strippedWood, () -> planks, () -> stairs);
 
         ServerLevelEvents.LOAD.register((server, level) -> YggdrasilCommon.onLevelLoaded(level));
         ServerLevelEvents.UNLOAD.register((server, level) -> YggdrasilCommon.onLevelUnloaded(level));
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
             YggdrasilCommon.registerCommands(dispatcher));
+    }
+
+    private static <T extends Block> T registerWood(String name, java.util.function.Function<BlockBehaviour.Properties, T> factory) {
+        Identifier id = Identifier.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, name);
+        T block = Registry.register(BuiltInRegistries.BLOCK, id,
+            factory.apply(TreeWood.woodProperties().setId(ResourceKey.create(Registries.BLOCK, id))));
+        Registry.register(BuiltInRegistries.ITEM, id,
+            new BlockItem(block, new Item.Properties()
+                .setId(ResourceKey.create(Registries.ITEM, id))
+                .useBlockDescriptionPrefix()
+                .cookingFuel(YggdrasilCommon.WOOD_FUEL)));
+        return block;
     }
 }

@@ -16,14 +16,16 @@ final class CanopyWalk {
     }
     private record Tile(int y, Direction ascent) {}
     private record Lookout(Column fork, int height, double obstruction) {}
+    private record Variant(boolean modern, boolean rooted, TreeWood wood) {}
     private final boolean rooted;
+    private final TreeWood wood;
     BlockPos entryFloor, lookoutFloor;
     static boolean nearTree(BasinLayout layout, net.minecraft.world.level.ChunkPos chunk) {
         return chunk.getMaxBlockX() >= layout.treeX-110 && chunk.getMinBlockX() <= layout.treeX+110
             && chunk.getMaxBlockZ() >= layout.treeZ-110 && chunk.getMinBlockZ() <= layout.treeZ+110;
     }
     final Map<Long, List<Map.Entry<BlockPos,BlockState>>> chunks = new HashMap<>();
-    private static final Map<TreeShape,CanopyWalk> CACHE = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<TreeShape, Map<Variant, CanopyWalk>> CACHE = Collections.synchronizedMap(new WeakHashMap<>());
 
     static void clearCache() {
         CACHE.clear();
@@ -34,11 +36,17 @@ final class CanopyWalk {
     }
 
     static CanopyWalk getOrCreate(BasinLayout layout, TreeShape tree, boolean modern, boolean rooted) {
+        return getOrCreate(layout, tree, modern, rooted, TreeWood.DARK_OAK);
+    }
+
+    static CanopyWalk getOrCreate(BasinLayout layout, TreeShape tree, boolean modern, boolean rooted, TreeWood wood) {
+        Variant key = new Variant(modern, rooted, wood);
         synchronized (tree) {
-            CanopyWalk plan = CACHE.get(tree);
+            Map<Variant, CanopyWalk> byVariant = CACHE.computeIfAbsent(tree, k -> new HashMap<>());
+            CanopyWalk plan = byVariant.get(key);
             if (plan == null) {
-                plan = new CanopyWalk(layout, tree, modern, rooted);
-                CACHE.put(tree, plan);
+                plan = new CanopyWalk(layout, tree, modern, rooted, wood);
+                byVariant.put(key, plan);
             }
             return plan;
         }
@@ -52,9 +60,13 @@ final class CanopyWalk {
     static final int STRONGHOLD_CHUNKS = RiverJournal.LANDING_CHUNKS + 7;
 
     static void draw(ServerLevel level, BasinLayout layout, ChunkAccess chunk) {
+        draw(level, layout, chunk, TreeWood.forLevel(level));
+    }
+
+    static void draw(ServerLevel level, BasinLayout layout, ChunkAccess chunk, TreeWood wood) {
         if (!nearTree(layout,chunk.getPos())) return;
         if (!RiverJournal.clearOfStrongholds(level,(int)Math.floor(layout.treeX),(int)Math.floor(layout.treeZ),STRONGHOLD_CHUNKS)) return;
-        CanopyWalk plan = getOrCreate(layout, layout.tree(), ExpeditionWorldOrigin.spiral(level), ExpeditionWorldOrigin.rooted(level));
+        CanopyWalk plan = getOrCreate(layout, layout.tree(), ExpeditionWorldOrigin.spiral(level), ExpeditionWorldOrigin.rooted(level), wood);
         var blocks = plan.chunks.get(chunk.getPos().toLong());
         if (blocks == null) return;
         for (var block : blocks) {
@@ -64,11 +76,20 @@ final class CanopyWalk {
     }
 
     CanopyWalk(BasinLayout layout, TreeShape tree) {
-        this(layout,tree,true,true);
+        this(layout, tree, true, true, TreeWood.DARK_OAK);
+    }
+
+    CanopyWalk(BasinLayout layout, TreeShape tree, TreeWood wood) {
+        this(layout, tree, true, true, wood);
     }
 
     private CanopyWalk(BasinLayout layout, TreeShape tree, boolean modern, boolean rooted) {
+        this(layout, tree, modern, rooted, TreeWood.DARK_OAK);
+    }
+
+    private CanopyWalk(BasinLayout layout, TreeShape tree, boolean modern, boolean rooted, TreeWood wood) {
         this.rooted=rooted;
+        this.wood=wood;
         if(modern) { spiral(layout,tree); return; }
         List<Lookout> candidates=new ArrayList<>();
         var town=layout.village();
@@ -228,8 +249,8 @@ final class CanopyWalk {
         int index=0;
         for(var e:path.entrySet()) {
             Column c=e.getKey(); Tile t=e.getValue();
-            put(c,t.y,t.ascent==null?Blocks.DARK_OAK_PLANKS.defaultBlockState():
-                Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,t.ascent));
+            put(c,t.y,t.ascent==null?wood.planks():
+                wood.stairs().defaultBlockState().setValue(StairBlock.FACING,t.ascent));
             for(int k=1;k<=3;k++) put(c,t.y+k,Blocks.AIR.defaultBlockState());
             if(index++%8==0) support(l,tree,c,t.y-1,path);
             for(Direction d:Direction.Plane.HORIZONTAL) {
@@ -241,9 +262,9 @@ final class CanopyWalk {
         int lights=0;
         for(var e:rails.entrySet()) {
             Column c=e.getKey(); int y=e.getValue();
-            if(!wood(tree,c,y)) put(c,y,Blocks.DARK_OAK_PLANKS.defaultBlockState());
+            if(!wood(tree,c,y)) put(c,y,wood.planks());
             if(!wood(tree,c,y+1)) {
-                put(c,y+1,Blocks.STRIPPED_DARK_OAK_LOG.defaultBlockState());
+                put(c,y+1,wood.stripped());
                 if(rooted && lights%27==9 && !wood(tree,c,y) && !wood(tree,c,y-1) && y>tree.baseY+15)
                     put(c,y-1,Blocks.HANGING_ROOTS.defaultBlockState());
                 if(lights++%(rooted?16:32)==0 && !wood(tree,c,y+2)) put(c,y+2,Blocks.LANTERN.defaultBlockState());
@@ -254,7 +275,7 @@ final class CanopyWalk {
     private void support(BasinLayout l,TreeShape tree,Column from,int y,Map<Column,Tile> path) {
         if(rooted && y<tree.baseY+65) {
             for(int depth=0;depth<=7;depth++) if(wood(tree,from,y-depth)) {
-                for(int i=0;i<depth;i++) put(from,y-i,Blocks.DARK_OAK_LOG.defaultBlockState());
+                for(int i=0;i<depth;i++) put(from,y-i,wood.beam());
                 return;
             }
         }
@@ -262,7 +283,7 @@ final class CanopyWalk {
         Column c=from;
         for(int i=0;i<=9;i++) {
             if(wood(tree,c,y)) {
-                for(Column b:beam) put(b,y,Blocks.DARK_OAK_LOG.defaultBlockState());
+                for(Column b:beam) put(b,y,wood.beam());
                 return;
             }
             Tile crossing=path.get(c);
@@ -370,13 +391,13 @@ boolean overlaps(OldLandingPlan.Result river) {
                 || (t.y==bridgeY && Math.floorMod(Math.abs(dx)>Math.abs(dz) ? c.x-fork.x : c.z-fork.z,16)==8)) {
                 brace(layout,tree,c,t.y,path);
             }
-            put(c,t.y,t.ascent==null?Blocks.DARK_OAK_PLANKS.defaultBlockState():Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,t.ascent));
+            put(c,t.y,t.ascent==null?wood.planks():wood.stairs().defaultBlockState().setValue(StairBlock.FACING,t.ascent));
             for(int k=1;k<=3;k++) put(c,t.y+k,Blocks.AIR.defaultBlockState());
             for(Direction d:Direction.Plane.HORIZONTAL) {
                 Column edge=c.move(d,1);
                 if(path.containsKey(edge) || Math.abs(edge.x-entrance.x)+Math.abs(edge.z-entrance.z)<=4) continue;
-                put(edge,t.y,Blocks.DARK_OAK_PLANKS.defaultBlockState());
-                put(edge,t.y+1,Blocks.STRIPPED_DARK_OAK_LOG.defaultBlockState());
+                put(edge,t.y,wood.planks());
+                put(edge,t.y+1,wood.stripped());
             }
         }
         for(int a : new int[]{-2,2}) for(int b : new int[]{-2,2}) {
@@ -385,7 +406,7 @@ boolean overlaps(OldLandingPlan.Result river) {
                 boolean wood=false;
                 for(var limb:tree.limbs) if(limb.contains(foot.x,h,foot.z)) { wood=true; break; }
                 if(wood) break;
-                put(foot,h,Blocks.DARK_OAK_LOG.defaultBlockState());
+                put(foot,h,this.wood.beam());
             }
         }
         return true;
@@ -413,7 +434,7 @@ boolean overlaps(OldLandingPlan.Result river) {
                 }
             }
             if(anchored) {
-                for(BlockPos p:beam) put(new Column(p.getX(),p.getZ()),p.getY(),Blocks.DARK_OAK_LOG.defaultBlockState());
+                for(BlockPos p:beam) put(new Column(p.getX(),p.getZ()),p.getY(),wood.beam());
                 return;
             }
             Tile crossing=path.get(c);

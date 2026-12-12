@@ -4,20 +4,24 @@ import forest.yggdrasil.BasinVillagePlacement;
 import forest.yggdrasil.ExpeditionMap;
 import forest.yggdrasil.SunLeaves;
 import forest.yggdrasil.SwapBlockProcessor;
+import forest.yggdrasil.TreeWood;
 import forest.yggdrasil.YggdrasilCommon;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
 import net.fabricmc.fabric.api.object.builder.v1.trade.TradeOfferHelper;
 import net.fabricmc.fabric.api.registry.FlammableBlockRegistry;
+import net.fabricmc.fabric.api.registry.FuelRegistry;
+import net.fabricmc.fabric.api.registry.StrippableBlockRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
 
@@ -30,10 +34,23 @@ public final class YggdrasilFabric implements ModInitializer {
     public void onInitialize() {
         ResourceLocation leavesId = ResourceLocation.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, "yggdrasil_leaves");
         SunLeaves leaves = Registry.register(BuiltInRegistries.BLOCK, leavesId,
-            new SunLeaves(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LEAVES)));
+            new SunLeaves(TreeWood.leavesProperties()));
         Registry.register(BuiltInRegistries.ITEM, leavesId, new BlockItem(leaves, new Item.Properties()));
-        // Match NeoForgeSunLeaves / oak leaves flammability: fireSpreadSpeed=30, flammability=60
-        FlammableBlockRegistry.getDefaultInstance().add(leaves, 30, 60);
+
+        RotatedPillarBlock wood = registerBlockWithItem("yggdrasil_wood", new RotatedPillarBlock(TreeWood.woodProperties()), true);
+        RotatedPillarBlock strippedWood = registerBlockWithItem("stripped_yggdrasil_wood", new RotatedPillarBlock(TreeWood.woodProperties()), true);
+        Block planks = registerBlockWithItem("yggdrasil_planks", new Block(TreeWood.woodProperties()), true);
+        StairBlock stairs = registerBlockWithItem("yggdrasil_stairs", new StairBlock(planks.defaultBlockState(), TreeWood.woodProperties()), true);
+
+        // Slow-burning fire values: ignite=0, burn=20 (leaves) / burn=10 (wood); FabricFireBlockMixin lets fire catch dry blocks
+        FlammableBlockRegistry flammable = FlammableBlockRegistry.getDefaultInstance();
+        flammable.add(leaves, 0, 20);
+        flammable.add(wood, 0, 10);
+        flammable.add(strippedWood, 0, 10);
+        flammable.add(planks, 0, 10);
+        flammable.add(stairs, 0, 10);
+
+        StrippableBlockRegistry.register(wood, strippedWood);
 
         StructurePlacementType<BasinVillagePlacement> placement = Registry.register(
             BuiltInRegistries.STRUCTURE_PLACEMENT,
@@ -46,6 +63,7 @@ public final class YggdrasilFabric implements ModInitializer {
             () -> SwapBlockProcessor.CODEC);
 
         YggdrasilCommon.bindRegistries(() -> leaves, () -> placement, () -> processor);
+        YggdrasilCommon.bindWood(() -> wood, () -> strippedWood, () -> planks, () -> stairs);
 
         // World lifecycle: LOAD reads existing origin without upgrading it; initialSpawn is handled by FabricInitialSpawnMixin
         ServerWorldEvents.LOAD.register((server, world) -> YggdrasilCommon.onLevelLoaded(world));
@@ -58,5 +76,15 @@ public final class YggdrasilFabric implements ModInitializer {
         // Journeyman (level 3) cartographer expedition map trade
         TradeOfferHelper.registerVillagerOffers(VillagerProfession.CARTOGRAPHER, 3,
             factories -> factories.add(ExpeditionMap::createOffer));
+    }
+
+    private static <T extends Block> T registerBlockWithItem(String name, T block, boolean fuel) {
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, name);
+        T registered = Registry.register(BuiltInRegistries.BLOCK, id, block);
+        Item item = Registry.register(BuiltInRegistries.ITEM, id, new BlockItem(registered, new Item.Properties()));
+        if (fuel) {
+            FuelRegistry.INSTANCE.add(item, 600);
+        }
+        return registered;
     }
 }

@@ -37,7 +37,10 @@ class MixinApplyTest {
         missing.addAll(missing("net.minecraft.world.level.levelgen.structure.StructureCheck", "yggdrasil$basin"));
         missing.addAll(missing("net.minecraft.world.entity.npc.villager.Villager",
             "yggdrasil$captureOffersBefore", "yggdrasil$expeditionMapTrade"));
-        if (fabric()) missing.addAll(missing("net.minecraft.server.MinecraftServer", "yggdrasil$initialSpawn"));
+        if (fabric()) {
+            missing.addAll(missing("net.minecraft.server.MinecraftServer", "yggdrasil$initialSpawn"));
+            missing.addAll(missing("net.minecraft.world.level.block.FireBlock", "yggdrasil$slowBurningCanBurn"));
+        }
         assertTrue(missing.isEmpty(), "Mixin handlers not applied: " + missing);
     }
 }
