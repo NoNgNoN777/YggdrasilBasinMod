@@ -56,8 +56,13 @@ public final class YggdrasilFabric implements ModInitializer {
             Identifier.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, "swap_blocks"),
             SwapBlockProcessor.CODEC);
 
+        Identifier rootKeyId = Identifier.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, "root_key");
+        Item rootKey = Registry.register(BuiltInRegistries.ITEM, rootKeyId,
+            new Item(new Item.Properties().setId(ResourceKey.create(Registries.ITEM, rootKeyId))));
+
         YggdrasilCommon.bindLeaves(() -> leaves);
         YggdrasilCommon.bindWood(() -> wood, () -> strippedWood, () -> planks, () -> stairs);
+        YggdrasilCommon.bindRootKey(() -> rootKey);
 
         ServerLevelEvents.LOAD.register((server, level) -> YggdrasilCommon.onLevelLoaded(level));
         ServerLevelEvents.UNLOAD.register((server, level) -> YggdrasilCommon.onLevelUnloaded(level));

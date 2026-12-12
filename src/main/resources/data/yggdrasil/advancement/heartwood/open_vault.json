@@ -1,0 +1,34 @@
+{
+  "parent": "yggdrasil:heartwood/root_key",
+  "display": {
+    "icon": { "id": "minecraft:vault" },
+    "title": { "translate": "advancement.yggdrasil.open_vault.title" },
+    "description": { "translate": "advancement.yggdrasil.open_vault.desc" },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "unlock_vault": {
+      "trigger": "minecraft:item_used_on_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:location_check",
+            "predicate": {
+              "block": {
+                "blocks": "minecraft:vault"
+              }
+            }
+          },
+          {
+            "condition": "minecraft:match_tool",
+            "predicate": {
+              "items": "yggdrasil:root_key"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -59,7 +59,8 @@ def generateModVersion = tasks.register('generateModVersion') {
 // Share the exact 8 pure-planner files directly from ../../src/main/java (zero copy-paste in git, zero seed drift!)
 def purePlannerFiles = [
     'Noise.java', 'Basin.java', 'BasinLayout.java', 'TreeShape.java',
-    'Terrain.java', 'RootLightPaths.java', 'VillageSite.java', 'OldLandingPlan.java'
+    'Terrain.java', 'RootLightPaths.java', 'VillageSite.java', 'OldLandingPlan.java',
+    'HeartwoodPlan.java'
 ]
 def syncPurePlanner = tasks.register('syncPurePlanner', Sync) {
     from(file('../../src/main/java')) {

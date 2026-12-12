@@ -1,0 +1,21 @@
+{
+  "parent": "yggdrasil:heartwood/root",
+  "display": {
+    "icon": { "id": "yggdrasil:yggdrasil_wood" },
+    "title": { "translate": "advancement.yggdrasil.enter_heartwood.title" },
+    "description": { "translate": "advancement.yggdrasil.enter_heartwood.desc" },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "has_yggdrasil_wood": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          { "items": "#yggdrasil:wood" }
+        ]
+      }
+    }
+  }
+}

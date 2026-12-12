@@ -19,7 +19,7 @@ final class CanopyWalk {
     private record Variant(boolean modern, boolean rooted, TreeWood wood) {}
     private final boolean rooted;
     private final TreeWood wood;
-    BlockPos entryFloor, lookoutFloor;
+    BlockPos entryFloor, lookoutFloor, lookoutCenter;
     static boolean nearTree(BasinLayout layout, net.minecraft.world.level.ChunkPos chunk) {
         return chunk.getMaxBlockX() >= layout.treeX-110 && chunk.getMinBlockX() <= layout.treeX+110
             && chunk.getMaxBlockZ() >= layout.treeZ-110 && chunk.getMinBlockZ() <= layout.treeZ+110;
@@ -64,6 +64,10 @@ final class CanopyWalk {
     }
 
     static void draw(ServerLevel level, BasinLayout layout, ChunkAccess chunk, TreeWood wood) {
+        draw(level, layout, chunk, wood, null);
+    }
+
+    static void draw(ServerLevel level, BasinLayout layout, ChunkAccess chunk, TreeWood wood, HeartwoodPlan heartwood) {
         if (!nearTree(layout,chunk.getPos())) return;
         if (!RiverJournal.clearOfStrongholds(level,(int)Math.floor(layout.treeX),(int)Math.floor(layout.treeZ),STRONGHOLD_CHUNKS)) return;
         CanopyWalk plan = getOrCreate(layout, layout.tree(), ExpeditionWorldOrigin.spiral(level), ExpeditionWorldOrigin.rooted(level), wood);
@@ -71,6 +75,7 @@ final class CanopyWalk {
         if (blocks == null) return;
         for (var block : blocks) {
             BlockPos p = block.getKey();
+            if (heartwood != null && heartwood.isCanopyOpening(p.getX(), p.getY(), p.getZ())) continue;
             if (!chunk.isOutsideBuildHeight(p)) chunk.setBlockState(p,block.getValue(),false);
         }
     }
@@ -237,6 +242,7 @@ final class CanopyWalk {
                     path.put(new Column(center.x+u,center.z+v),new Tile(y,null));
                 entryFloor=new BlockPos(start.x,base,start.z);
                 lookoutFloor=new BlockPos(p.x,y,p.z);
+                lookoutCenter=new BlockPos(center.x,y,center.z);
                 buildSpiral(l,tree,path,start);
                 return true;
             }

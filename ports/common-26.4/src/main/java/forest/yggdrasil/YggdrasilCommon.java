@@ -15,6 +15,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProvider;
@@ -33,6 +34,7 @@ public final class YggdrasilCommon {
     private static volatile Supplier<? extends Block> strippedWood;
     private static volatile Supplier<? extends Block> planks;
     private static volatile Supplier<? extends Block> stairs;
+    private static volatile Supplier<? extends Item> rootKey;
 
     private YggdrasilCommon() {}
 
@@ -49,6 +51,14 @@ public final class YggdrasilCommon {
         strippedWood = strippedSupplier;
         planks = planksSupplier;
         stairs = stairsSupplier;
+    }
+
+    public static void bindRootKey(Supplier<? extends Item> keySupplier) {
+        rootKey = keySupplier;
+    }
+
+    public static Item rootKey() {
+        return rootKey.get();
     }
 
     public static Block leaves() {
@@ -90,6 +100,7 @@ public final class YggdrasilCommon {
         }
         BasinLayout.clearWorldContext();
         CanopyWalk.clearCache();
+        Heartwood.clearCache();
     }
 
     public static void onInitialSpawn(ServerLevel level) {

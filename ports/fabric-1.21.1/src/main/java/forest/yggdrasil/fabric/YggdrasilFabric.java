@@ -62,8 +62,13 @@ public final class YggdrasilFabric implements ModInitializer {
             ResourceLocation.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, "swap_blocks"),
             () -> SwapBlockProcessor.CODEC);
 
+        Item rootKey = Registry.register(BuiltInRegistries.ITEM,
+            ResourceLocation.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, "root_key"),
+            new Item(new Item.Properties()));
+
         YggdrasilCommon.bindRegistries(() -> leaves, () -> placement, () -> processor);
         YggdrasilCommon.bindWood(() -> wood, () -> strippedWood, () -> planks, () -> stairs);
+        YggdrasilCommon.bindRootKey(() -> rootKey);
 
         // World lifecycle: LOAD reads existing origin without upgrading it; initialSpawn is handled by FabricInitialSpawnMixin
         ServerWorldEvents.LOAD.register((server, world) -> YggdrasilCommon.onLevelLoaded(world));

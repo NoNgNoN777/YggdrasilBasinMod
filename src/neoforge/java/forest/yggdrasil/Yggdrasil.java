@@ -35,6 +35,8 @@ public final class Yggdrasil {
         "yggdrasil_stairs", () -> new NeoForgeYggdrasilWood.Stairs(PLANKS.get().defaultBlockState(), TreeWood.woodProperties()));
     private static final DeferredRegister.Items ITEMS =
         DeferredRegister.createItems(YggdrasilCommon.MOD_ID);
+    static final DeferredHolder<net.minecraft.world.item.Item, net.minecraft.world.item.Item> ROOT_KEY =
+        ITEMS.registerSimpleItem("root_key");
     static {
         ITEMS.registerSimpleBlockItem(LEAVES);
         ITEMS.registerSimpleBlockItem(WOOD);
@@ -56,6 +58,7 @@ public final class Yggdrasil {
     static {
         YggdrasilCommon.bindRegistries(LEAVES, VILLAGE_PLACEMENT, SWAP_BLOCKS);
         YggdrasilCommon.bindWood(WOOD, STRIPPED_WOOD, PLANKS, STAIRS);
+        YggdrasilCommon.bindRootKey(ROOT_KEY);
     }
 
     public Yggdrasil(IEventBus bus) {

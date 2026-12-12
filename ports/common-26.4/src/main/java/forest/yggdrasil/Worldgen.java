@@ -318,8 +318,9 @@ public final class Worldgen {
         ServerLevel level = region.getLevel();
         TreeWood wood = TreeWood.forLevel(level);
         WorldTree.draw(region, chunk, tree, rooms, wood);
+        HeartwoodPlan heartwood = Heartwood.draw(region, chunk, layout, wood);
         if (ExpeditionWorldOrigin.canopy(level) && level.structureManager().shouldGenerateStructures())
-            CanopyWalk.draw(level, layout, chunk, wood);
+            CanopyWalk.draw(level, layout, chunk, wood, heartwood);
         if (ExpeditionWorldOrigin.landings(level) && layout.touchesChunk(x0,z0)) {
             var village = layout.village();
             if (village != null) {

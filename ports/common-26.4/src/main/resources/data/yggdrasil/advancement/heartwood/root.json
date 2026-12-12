@@ -1,0 +1,27 @@
+{
+  "display": {
+    "icon": { "id": "yggdrasil:yggdrasil_leaves" },
+    "title": { "translate": "advancement.yggdrasil.basin.title" },
+    "description": { "translate": "advancement.yggdrasil.basin.desc" },
+    "background": "minecraft:block/dark_oak_log",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "in_basin": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "biomes": "yggdrasil:basin"
+            }
+          }
+        }
+      }
+    }
+  }
+}

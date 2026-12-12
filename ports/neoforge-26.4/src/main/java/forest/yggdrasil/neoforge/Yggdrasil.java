@@ -38,6 +38,8 @@ public final class Yggdrasil {
         NeoForgeYggdrasilWood.Planks::new, TreeWood::woodProperties);
     public static final DeferredBlock<NeoForgeYggdrasilWood.Stairs> STAIRS = BLOCKS.registerBlock("yggdrasil_stairs",
         props -> new NeoForgeYggdrasilWood.Stairs(PLANKS.get().defaultBlockState(), props), TreeWood::woodProperties);
+    public static final net.neoforged.neoforge.registries.DeferredItem<Item> ROOT_KEY =
+        ITEMS.registerSimpleItem("root_key");
 
     static {
         ITEMS.registerSimpleBlockItem(LEAVES);
@@ -57,6 +59,7 @@ public final class Yggdrasil {
 
         YggdrasilCommon.bindLeaves(LEAVES);
         YggdrasilCommon.bindWood(WOOD, STRIPPED_WOOD, PLANKS, STAIRS);
+        YggdrasilCommon.bindRootKey(ROOT_KEY);
 
         NeoForge.EVENT_BUS.addListener(Yggdrasil::levelLoaded);
         NeoForge.EVENT_BUS.addListener(Yggdrasil::levelUnloaded);

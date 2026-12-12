@@ -13,6 +13,7 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
@@ -33,6 +34,7 @@ public final class YggdrasilCommon {
     private static volatile Supplier<? extends Block> strippedWood;
     private static volatile Supplier<? extends Block> planks;
     private static volatile Supplier<? extends Block> stairs;
+    private static volatile Supplier<? extends Item> rootKey;
     private static volatile Supplier<StructurePlacementType<BasinVillagePlacement>> villagePlacement;
     private static volatile Supplier<StructureProcessorType<SwapBlockProcessor>> swapBlocks;
 
@@ -56,6 +58,14 @@ public final class YggdrasilCommon {
         strippedWood = strippedSupplier;
         planks = planksSupplier;
         stairs = stairsSupplier;
+    }
+
+    public static void bindRootKey(Supplier<? extends Item> keySupplier) {
+        rootKey = keySupplier;
+    }
+
+    public static Item rootKey() {
+        return rootKey.get();
     }
 
     public static Block leaves() {
@@ -105,6 +115,7 @@ public final class YggdrasilCommon {
         }
         BasinLayout.clearWorldContext();
         CanopyWalk.clearCache();
+        Heartwood.clearCache();
     }
 
     /** Called by the loader adapter ONLY during initial spawn creation of a brand-new Overworld. */

@@ -90,6 +90,14 @@ public final class DataPackCheck26_4 {
         Block stairs = registerSimpleBlock("yggdrasil_stairs", id -> new net.minecraft.world.level.block.StairBlock(
             planks.defaultBlockState(), TreeWood.woodProperties().setId(ResourceKey.create(Registries.BLOCK, id))), bindValue);
         YggdrasilCommon.bindWood(() -> wood, () -> strippedWood, () -> planks, () -> stairs);
+        Identifier rootKeyId = Identifier.fromNamespaceAndPath("yggdrasil", "root_key");
+        if (!BuiltInRegistries.ITEM.containsKey(rootKeyId)) {
+            var rootKey = new net.minecraft.world.item.Item(new net.minecraft.world.item.Item.Properties()
+                .setId(ResourceKey.create(Registries.ITEM, rootKeyId)));
+            var keyRef = Registry.registerForHolder(BuiltInRegistries.ITEM, rootKeyId, rootKey);
+            bindValue.invoke(keyRef, rootKey);
+            YggdrasilCommon.bindRootKey(() -> rootKey);
+        }
         Identifier placementId = Identifier.fromNamespaceAndPath("yggdrasil", "basin_village");
         if (!BuiltInRegistries.STRUCTURE_PLACEMENT.containsKey(placementId)) {
             var ref = Registry.registerForHolder(BuiltInRegistries.STRUCTURE_PLACEMENT, placementId, BasinVillagePlacement.CODEC);
@@ -255,16 +263,19 @@ public final class DataPackCheck26_4 {
             access.lookupOrThrow(Registries.CONTEXT_INT_PROVIDER).get(YggdrasilCommon.WOOD_FUEL)
                 .orElseThrow(() -> new AssertionError("Missing cooking fuel provider " + YggdrasilCommon.WOOD_FUEL.identifier()));
 
-            // 3. Verify all loot tables, recipes, advancements, and structure .nbt files inside the built JAR
+            // 3. Verify all loot tables, recipes, advancements, item definitions, and structure .nbt files inside the built JAR
             var jsonOps = RegistryOps.create(JsonOps.INSTANCE, access);
             int lootOk = 0, nbtOk = 0, recipeOk = 0, advOk = 0, failures = 0;
+            boolean hasRootKeyItemDef = false;
             try (ZipFile zf = new ZipFile(jarPath.toFile())) {
                 Enumeration<? extends ZipEntry> en = zf.entries();
                 while (en.hasMoreElements()) {
                     ZipEntry e = en.nextElement();
                     if (e.isDirectory()) continue;
                     String name = e.getName();
-                    if (name.startsWith("data/yggdrasil/loot_table/") && name.endsWith(".json")) {
+                    if (name.equals("assets/yggdrasil/items/root_key.json")) {
+                        hasRootKeyItemDef = true;
+                    } else if (name.startsWith("data/yggdrasil/loot_table/") && name.endsWith(".json")) {
                         String json;
                         try (InputStream in = zf.getInputStream(e)) {
                             json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
@@ -317,9 +328,12 @@ public final class DataPackCheck26_4 {
                     }
                 }
             }
-            if (lootOk != 11 || nbtOk != 50 || recipeOk != 3 || advOk != 3) {
-                throw new AssertionError("Unexpected asset counts in JAR: loot=" + lootOk + " (expected 11), nbt=" + nbtOk
-                    + " (expected 50), recipes=" + recipeOk + " (expected 3), adv=" + advOk + " (expected 3)");
+            if (!hasRootKeyItemDef) {
+                throw new AssertionError("Missing 26.4 item model definition: assets/yggdrasil/items/root_key.json");
+            }
+            if (lootOk != 17 || nbtOk != 55 || recipeOk != 3 || advOk != 8) {
+                throw new AssertionError("Unexpected asset counts in JAR: loot=" + lootOk + " (expected 17), nbt=" + nbtOk
+                    + " (expected 55), recipes=" + recipeOk + " (expected 3), adv=" + advOk + " (expected 8)");
             }
             if (failures > 0) {
                 throw new AssertionError("MC 26.4 data-pack codec verification failed with " + failures + " error(s)");
