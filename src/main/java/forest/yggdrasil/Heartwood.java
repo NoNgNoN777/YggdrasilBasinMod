@@ -129,6 +129,10 @@ final class Heartwood {
                 case BUBBLE_COLUMN -> {
                     region.setBlock(pos, Blocks.BUBBLE_COLUMN.defaultBlockState().setValue(BubbleColumnBlock.DRAG_DOWN, false), 2);
                 }
+                case COMPARATOR -> {
+                    region.setBlock(pos, Blocks.COMPARATOR.defaultBlockState().setValue(ComparatorBlock.FACING, dir), 2);
+                    region.scheduleTick(pos.immutable(), Blocks.COMPARATOR, 2);
+                }
                 default -> {
                     BlockState state = stateFor(kind, dir, wood);
                     if (state != null) {
@@ -151,7 +155,8 @@ final class Heartwood {
             case SHROOMLIGHT -> Blocks.SHROOMLIGHT.defaultBlockState();
             case FROGLIGHT -> Blocks.OCHRE_FROGLIGHT.defaultBlockState();
             case GLASS -> Blocks.GLASS.defaultBlockState();
-            case FENCE_GATE -> Blocks.DARK_OAK_FENCE_GATE.defaultBlockState().setValue(FenceGateBlock.FACING, dir);
+            case FENCE_GATE -> Blocks.DARK_OAK_FENCE_GATE.defaultBlockState()
+                .setValue(FenceGateBlock.FACING, dir).setValue(FenceGateBlock.OPEN, true);
             case MANGROVE_ROOTS -> Blocks.MANGROVE_ROOTS.defaultBlockState();
             case MOSS_CARPET -> Blocks.MOSS_CARPET.defaultBlockState();
             case COBWEB -> Blocks.COBWEB.defaultBlockState();
@@ -168,6 +173,14 @@ final class Heartwood {
                 .setValue(DoorBlock.FACING, dir).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER);
             case STONE_BUTTON -> Blocks.STONE_BUTTON.defaultBlockState()
                 .setValue(ButtonBlock.FACE, AttachFace.WALL).setValue(ButtonBlock.FACING, dir);
+            case WOOD_BUTTON -> Blocks.DARK_OAK_BUTTON.defaultBlockState()
+                .setValue(ButtonBlock.FACE, AttachFace.WALL).setValue(ButtonBlock.FACING, dir);
+            case STICKY_PISTON -> Blocks.STICKY_PISTON.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.piston.PistonBaseBlock.FACING, dir)
+                .setValue(net.minecraft.world.level.block.piston.PistonBaseBlock.EXTENDED, false);
+            case COPPER_BULB_LIT -> Blocks.COPPER_BULB.defaultBlockState()
+                .setValue(CopperBulbBlock.LIT, true).setValue(CopperBulbBlock.POWERED, false);
+            case REDSTONE_WIRE -> Blocks.REDSTONE_WIRE.defaultBlockState();
             case PLINTH_STONE -> Blocks.CHISELED_STONE_BRICKS.defaultBlockState();
             default -> null;
         };

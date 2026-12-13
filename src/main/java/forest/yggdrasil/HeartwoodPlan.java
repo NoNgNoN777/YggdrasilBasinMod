@@ -72,6 +72,11 @@ public final class HeartwoodPlan {
         WOOD_DOOR_LOWER,   // meta = facing (0..3)
         WOOD_DOOR_UPPER,   // meta = facing (0..3)
         STONE_BUTTON,      // meta = facing (0..3)
+        WOOD_BUTTON,       // meta = facing (0..3)
+        STICKY_PISTON,     // meta = facing (0..3)
+        COPPER_BULB_LIT,   // lit=true at gen time so door closes 2 ticks after load
+        COMPARATOR,        // meta = facing (0..3) pointing toward input (Copper Bulb)
+        REDSTONE_WIRE,
         CHEST_KEY,         // meta = facing (0..3)
         CHEST_COMMON,      // meta = facing (0..3)
         CHEST_SECRET,      // meta = facing (0..3)
@@ -1000,7 +1005,10 @@ public final class HeartwoodPlan {
                 }
             }
 
-            // Walk down clockwise around SPIRAL_RING starting at startCorner
+            // Walk down clockwise around SPIRAL_RING starting at startCorner:
+            // Each straight side places 3 STAIRS at curY, curY-1, curY-2 (flush with preceding corner),
+            // and each corner places flat PLANKS at curY (0.5 block smooth drop from previous stair).
+            // Loop stops with final STAIRS at botY+1 stepping smoothly down onto floor botY.
             int curY = topY;
             int stepIdx = startCorner & 15;
             int entryDx = SPIRAL_RING[stepIdx][0], entryDz = SPIRAL_RING[stepIdx][1];
@@ -1013,15 +1021,18 @@ public final class HeartwoodPlan {
                 int dx = SPIRAL_RING[stepIdx][0], dz = SPIRAL_RING[stepIdx][1];
                 int ascent = SPIRAL_ASCENT_DIR[stepIdx];
                 if (ascent >= 0) {
-                    curY--;
                     set(sx + dx, curY, sz + dz, Kind.STAIRS, ascent, true);
                     set(sx + dx, curY - 1, sz + dz, coreKind, 0, false);
+                    for (int h = 1; h <= 3; h++) {
+                        set(sx + dx, curY + h, sz + dz, Kind.AIR, 0, true);
+                    }
+                    curY--;
                 } else {
                     set(sx + dx, curY, sz + dz, Kind.PLANKS, 0, true);
                     set(sx + dx, curY - 1, sz + dz, coreKind, 0, false);
-                }
-                for (int h = 1; h <= 3; h++) {
-                    set(sx + dx, curY + h, sz + dz, Kind.AIR, 0, true);
+                    for (int h = 1; h <= 3; h++) {
+                        set(sx + dx, curY + h, sz + dz, Kind.AIR, 0, true);
+                    }
                 }
             }
 
@@ -1130,34 +1141,88 @@ public final class HeartwoodPlan {
                     }
                 }
             }
-            // Place doorway frame + door at doorR
+            // Place 1x2 Hidden Bark Sticky Piston + Copper Bulb Redstone Door at doorR:
+            // Recessed 1 block inside the bark alcove so it blends seamlessly with yggdrasil_wood.
+            // Starts with Copper Bulb lit=true & Comparator scheduled to tick in 2 ticks -> pushes 2 yggdrasil_wood blocks shut.
             int dxDoor = (int) Math.round(cx + doorR * cos);
             int dzDoor = (int) Math.round(cz + doorR * sin);
             int outDir = cardinalToward(cx, cz, dxDoor, dzDoor);
             int inDir = (outDir + 2) & 3;
-            int perpX = Math.abs(DX[outDir]) == 1 ? 0 : 1;
-            int perpZ = Math.abs(DZ[outDir]) == 1 ? 0 : 1;
-            // Frame side jambs & lintel so player can't walk around the iron door
-            for (int side : new int[]{-1, 1}) {
-                for (int h = 1; h <= 3; h++) {
-                    set(dxDoor + perpX * side, y + h, dzDoor + perpZ * side, Kind.WALL_BARK, 0, true);
-                }
+            int sideDir = (outDir + 1) & 3;
+            int oppSideDir = (sideDir + 2) & 3;
+            int sx = DX[sideDir], sz = DZ[sideDir];
+
+            // Left jamb (-sideDir) & lintel (y+3) & floor (y)
+            for (int h = 1; h <= 3; h++) {
+                set(dxDoor - sx, y + h, dzDoor - sz, Kind.WALL_BARK, 0, true);
             }
+            set(dxDoor, y, dzDoor, Kind.PLANKS, 0, true);
+            set(dxDoor, y + 1, dzDoor, Kind.AIR, 0, true);
+            set(dxDoor, y + 2, dzDoor, Kind.AIR, 0, true);
             set(dxDoor, y + 3, dzDoor, Kind.WALL_BARK, 0, true);
 
-            if (lookout != null) {
-                set(dxDoor, y + 1, dzDoor, Kind.IRON_DOOR_LOWER, outDir, true);
-                set(dxDoor, y + 2, dzDoor, Kind.IRON_DOOR_UPPER, outDir, true);
-                // Mount stone button directly on the INSIDE face of the solid door jamb (dxDoor+perpX, y+2, dzDoor+perpZ)
-                // facing inDir: pressing it strongly powers the adjacent door jamb, opening the iron door from inside only!
-                int btnX = dxDoor + perpX + DX[inDir];
-                int btnZ = dzDoor + perpZ + DZ[inDir];
-                set(btnX, y, btnZ, Kind.PLANKS, 0, true);
-                set(btnX, y + 1, btnZ, Kind.AIR, 0, true);
-                set(btnX, y + 2, btnZ, Kind.STONE_BUTTON, inDir, true);
-            } else {
-                set(dxDoor, y + 1, dzDoor, Kind.WOOD_DOOR_LOWER, outDir, true);
-                set(dxDoor, y + 2, dzDoor, Kind.WOOD_DOOR_UPPER, outDir, true);
+            // Movable 1x2 bark door blocks sitting in the right-side pocket (+1*sideDir), directly in front of the 2 Sticky Pistons
+            set(dxDoor + sx, y, dzDoor + sz, Kind.WALL_BARK, 0, true);
+            set(dxDoor + sx, y + 1, dzDoor + sz, Kind.WALL_BARK, 0, true);
+            set(dxDoor + sx, y + 2, dzDoor + sz, Kind.WALL_BARK, 0, true);
+            set(dxDoor + sx, y + 3, dzDoor + sz, Kind.WALL_BARK, 0, true);
+
+            // 2 Sticky Pistons (+2*sideDir) facing oppSideDir (toward doorway center), retracted at gen time
+            set(dxDoor + 2 * sx, y, dzDoor + 2 * sz, Kind.WALL_BARK, 0, true);
+            set(dxDoor + 2 * sx, y + 1, dzDoor + 2 * sz, Kind.STICKY_PISTON, oppSideDir, true);
+            set(dxDoor + 2 * sx, y + 2, dzDoor + 2 * sz, Kind.STICKY_PISTON, oppSideDir, true);
+            set(dxDoor + 2 * sx, y + 3, dzDoor + 2 * sz, Kind.WALL_BARK, 0, true);
+
+            // Piston power conduit (+3*sideDir): solid block at y+1 + redstone dust at y+2 powers BOTH upper & lower pistons
+            set(dxDoor + 3 * sx, y, dzDoor + 3 * sz, Kind.WALL_BARK, 0, true);
+            set(dxDoor + 3 * sx, y + 1, dzDoor + 3 * sz, Kind.WALL_BARK, 0, true);
+            set(dxDoor + 3 * sx, y + 2, dzDoor + 3 * sz, Kind.REDSTONE_WIRE, 0, true);
+            set(dxDoor + 3 * sx, y + 3, dzDoor + 3 * sz, Kind.WALL_BARK, 0, true);
+
+            // Comparator (+3*sideDir + 1*inDir) facing inDir (reads Copper Bulb at +2*inDir, outputs outDir into Redstone Wire)
+            int cmpX = dxDoor + 3 * sx + DX[inDir], cmpZ = dzDoor + 3 * sz + DZ[inDir];
+            set(cmpX, y + 1, cmpZ, Kind.WALL_BARK, 0, true);
+            set(cmpX, y + 2, cmpZ, Kind.COMPARATOR, inDir, true);
+            set(cmpX, y + 3, cmpZ, Kind.WALL_BARK, 0, true);
+
+            // Copper Bulb T-Flip-Flop (+3*sideDir + 2*inDir), starts lit=true so door closes 2 ticks after load
+            int bulbX = dxDoor + 3 * sx + 2 * DX[inDir], bulbZ = dzDoor + 3 * sz + 2 * DZ[inDir];
+            set(bulbX, y + 1, bulbZ, Kind.WALL_BARK, 0, true);
+            set(bulbX, y + 2, bulbZ, Kind.COPPER_BULB_LIT, 0, true);
+            set(bulbX, y + 3, bulbZ, Kind.WALL_BARK, 0, true);
+
+            // Inside Stone Button (mounted on right tunnel wall 2 blocks inside, connected via 1 hidden redstone wire to Copper Bulb)
+            int inWallX = dxDoor + 2 * sx + 2 * DX[inDir], inWallZ = dzDoor + 2 * sz + 2 * DZ[inDir];
+            set(inWallX, y + 1, inWallZ, Kind.WALL_BARK, 0, true);
+            set(inWallX, y + 2, inWallZ, Kind.WALL_BARK, 0, true);
+            // Redstone wire on top of inWall (y+3) or beside it: wait, button powers inWall (y+2) strongly,
+            // which is DIRECTLY orthogonally adjacent to Copper Bulb at (bulbX, y+2, bulbZ)! No wire even needed!
+            int btnInX = dxDoor + sx + 2 * DX[inDir], btnInZ = dzDoor + sz + 2 * DZ[inDir];
+            set(btnInX, y, btnInZ, Kind.PLANKS, 0, true);
+            set(btnInX, y + 1, btnInZ, Kind.AIR, 0, true);
+            set(btnInX, y + 2, btnInZ, Kind.STONE_BUTTON, oppSideDir, true);
+
+            // Outside hidden Dark Oak Button (ONLY when no Canopy Walk, so player can open the bark door from outside!)
+            if (lookout == null) {
+                // Mount Dark Oak Button on right outer bark wall 1 block outside door, wired around behind the bulb (+4*sideDir)
+                int outWallX = dxDoor + 2 * sx + DX[outDir], outWallZ = dzDoor + 2 * sz + DZ[outDir];
+                set(outWallX, y + 1, outWallZ, Kind.WALL_BARK, 0, true);
+                set(outWallX, y + 2, outWallZ, Kind.WALL_BARK, 0, true);
+                int btnOutX = dxDoor + sx + DX[outDir], btnOutZ = dzDoor + sz + DZ[outDir];
+                set(btnOutX, y, btnOutZ, Kind.PLANKS, 0, true);
+                set(btnOutX, y + 1, btnOutZ, Kind.AIR, 0, true);
+                set(btnOutX, y + 2, btnOutZ, Kind.WOOD_BUTTON, oppSideDir, true);
+                // Isolated redstone line from outWall (y+2) -> +3*sideDir+outDir -> +4*sideDir+outDir..+2*inDir -> Copper Bulb!
+                int w1x = dxDoor + 3 * sx + DX[outDir], w1z = dzDoor + 3 * sz + DZ[outDir];
+                set(w1x, y + 1, w1z, Kind.WALL_BARK, 0, true);
+                set(w1x, y + 2, w1z, Kind.REDSTONE_WIRE, 0, true);
+                for (int step = -1; step <= 2; step++) {
+                    int wx = dxDoor + 4 * sx + DX[inDir] * step;
+                    int wz = dzDoor + 4 * sz + DZ[inDir] * step;
+                    set(wx, y + 1, wz, Kind.WALL_BARK, 0, true);
+                    set(wx, y + 2, wz, Kind.REDSTONE_WIRE, 0, true);
+                    set(wx, y + 3, wz, Kind.WALL_BARK, 0, true);
+                }
             }
             rootDoorX = dxDoor; rootDoorY = y + 1; rootDoorZ = dzDoor;
         }
@@ -1216,26 +1281,29 @@ public final class HeartwoodPlan {
                     }
                 }
             }
-            // Soul sand at botY (level with bottom hall floor) + bubble column from botY+1 to topY+1
+            // Soul sand at botY (level with bottom hall floor) + bubble column from botY+1 to topY (flush with top hall floor!)
             set(lx, botY, lz, Kind.SOUL_SAND, 0, true);
             soulSand.add(new int[]{lx, botY, lz});
-            for (int y = botY + 1; y <= topY + 1; y++) {
+            for (int y = botY + 1; y <= topY; y++) {
                 set(lx, y, lz, Kind.BUBBLE_COLUMN, 0, true);
             }
-            // Air headroom above top of bubble column
+            // Open air above topY so the bubble column pops the player effortlessly onto the top floor!
+            set(lx, topY + 1, lz, Kind.AIR, 0, true);
             set(lx, topY + 2, lz, Kind.AIR, 0, true);
             set(lx, topY + 3, lz, Kind.AIR, 0, true);
             // Roof cap above topY+3
             set(lx, topY + 4, lz, Kind.WALL_BARK, 0, true);
 
-            // Fence gate doorways at bottom hall (botY+1, botY+2) and top hall (topY+1, topY+2)
+            // Bottom entrance: open fence gates (block water 100% while allowing seamless walk-in!)
+            // Top exit: wide open AIR (water stops flush at topY surrounded by solid floor, zero spill!)
             int gx = lx + DX[doorDir], gz = lz + DZ[doorDir];
             set(gx, botY + 1, gz, Kind.FENCE_GATE, doorDir, true);
             set(gx, botY + 2, gz, Kind.FENCE_GATE, doorDir, true);
-            set(gx, topY + 1, gz, Kind.FENCE_GATE, doorDir, true);
-            set(gx, topY + 2, gz, Kind.FENCE_GATE, doorDir, true);
+            set(gx, topY, gz, Kind.PLANKS, 0, true);
+            set(gx, topY + 1, gz, Kind.AIR, 0, true);
+            set(gx, topY + 2, gz, Kind.AIR, 0, true);
+            set(gx, topY + 3, gz, Kind.AIR, 0, true);
             flammableSpots.add(new int[]{gx, botY + 1, gz});
-            flammableSpots.add(new int[]{gx, topY + 1, gz});
 
             // Clear 2-block landing right outside both fence gates
             for (int k = 2; k <= 3; k++) {
@@ -1437,7 +1505,12 @@ public final class HeartwoodPlan {
                         for (int d = 0; d < 6; d++) {
                             int nx = x + dxs[d], ny = y + dys[d], nz = z + dzs[d];
                             if (get(nx, ny, nz) == null && inWood(nx, ny, nz)) {
-                                toSkin.add(new int[]{nx, ny, nz});
+                                // Only skin solid interior wall blocks (require >= 3 inWood neighbors so outer bark slivers never float)
+                                int woodNbs = 0;
+                                for (int k2 = 0; k2 < 6; k2++) {
+                                    if (inWood(nx + dxs[k2], ny + dys[k2], nz + dzs[k2])) woodNbs++;
+                                }
+                                if (woodNbs >= 3) toSkin.add(new int[]{nx, ny, nz});
                             }
                         }
                     }
@@ -1459,7 +1532,7 @@ public final class HeartwoodPlan {
 
         boolean isOpenInterior(Kind k) {
             return k == Kind.AIR || k == Kind.MOSS_CARPET || k == Kind.COBWEB || k == Kind.HANGING_ROOTS
-                || k == Kind.STONE_BUTTON || k == Kind.FENCE_GATE || k == Kind.BUBBLE_COLUMN;
+                || k == Kind.STONE_BUTTON || k == Kind.WOOD_BUTTON || k == Kind.FENCE_GATE || k == Kind.BUBBLE_COLUMN;
         }
 
         boolean isLightSource(Kind k) {
@@ -1541,19 +1614,21 @@ public final class HeartwoodPlan {
                     for (int x = Math.max(ox + 1, minX + 1); x <= Math.min(ox + sx - 2, maxX - 1); x++) {
                         Kind feet = get(x, y, z);
                         if (feet == null || !isOpenInterior(feet)) continue;
+                        // Skip outdoor positions (on lookout platform or outside root door): they have natural sky light!
+                        if (!inWood(x, y, z)) continue;
                         Kind below = get(x, y - 1, z);
                         if (below == null || !isWalkableSupport(below)) continue;
                         int i = idx(x, y, z);
                         if (lightGrid[i] > 0) continue;
 
-                        // Place light on the first ceiling block above clear air, or adjacent wall at y/y+1, or floor block (y-1)
+                        // Place light on the first SOLID ceiling block above clear air, or adjacent solid wall, or floor (never floating in air!)
                         Kind lightKind = (y >= floorY[5] && y < floorY[2]) ? Kind.FROGLIGHT : Kind.SHROOMLIGHT;
                         int placedIdx = -1;
-                        // 1) Walk straight up through transparent air until the first solid ceiling block
+                        // 1) Walk straight up through transparent air until the first solid ceiling block inside wood
                         for (int dy = 1; dy <= 5; dy++) {
                             Kind above = get(x, y + dy, z);
                             if (above == null || !isLightTransparent(above)) {
-                                if (dy >= 2 && (lockGrid[idx(x, y + dy, z)] & 1) == 0) {
+                                if (dy >= 2 && inWood(x, y + dy, z) && (lockGrid[idx(x, y + dy, z)] & 1) == 0) {
                                     set(x, y + dy, z, lightKind);
                                     placedIdx = idx(x, y + dy, z);
                                 }
@@ -1566,7 +1641,7 @@ public final class HeartwoodPlan {
                                 int wx = x + DX[d], wz = z + DZ[d];
                                 for (int wy : new int[]{y + 1, y}) {
                                     Kind wk = get(wx, wy, wz);
-                                    if (wk != null && !isLightTransparent(wk) && (lockGrid[idx(wx, wy, wz)] & 1) == 0) {
+                                    if (wk != null && !isLightTransparent(wk) && inWood(wx, wy, wz) && (lockGrid[idx(wx, wy, wz)] & 1) == 0) {
                                         set(wx, wy, wz, lightKind);
                                         placedIdx = idx(wx, wy, wz);
                                         break;
@@ -1574,21 +1649,14 @@ public final class HeartwoodPlan {
                                 }
                             }
                         }
-                        // 3) Guaranteed fallback: embed light directly in the floor block (y-1) if flat PLANKS,
-                        //    or adjacent solid wall (ignoring lock), or ceiling above head
+                        // 3) Guaranteed non-floating fallback: embed light directly in the floor block (y-1)
                         if (placedIdx < 0) {
-                            if (below == Kind.PLANKS) {
-                                set(x, y - 1, z, lightKind, 0, true);
-                                placedIdx = idx(x, y - 1, z);
-                            } else {
-                                set(x, y + 2, z, lightKind, 0, true);
-                                placedIdx = idx(x, y + 2, z);
-                            }
+                            set(x, y - 1, z, lightKind, 0, true);
+                            placedIdx = idx(x, y - 1, z);
                         }
                         lightGrid[placedIdx] = 15;
                         queue[0] = placedIdx;
                         propagateLight(lightGrid, queue, 0, 1);
-                        // If a light at y+2 was blocked by an intervening block at y+1, also illuminate directly at y-1
                         if (lightGrid[i] == 0) {
                             set(x, y - 1, z, lightKind, 0, true);
                             int fIdx = idx(x, y - 1, z);
@@ -1600,13 +1668,14 @@ public final class HeartwoodPlan {
                 }
             }
 
-            // Final verification count of dark standing positions
+            // Final verification count of dark indoor standing positions
             int dark = 0;
             for (int y = Math.max(oy + 1, minY + 1); y <= Math.min(oy + sy - 3, maxY - 1); y++) {
                 for (int z = Math.max(oz + 1, minZ + 1); z <= Math.min(oz + sz - 2, maxZ - 1); z++) {
                     for (int x = Math.max(ox + 1, minX + 1); x <= Math.min(ox + sx - 2, maxX - 1); x++) {
                         Kind feet = get(x, y, z);
                         if (feet == null || !isOpenInterior(feet)) continue;
+                        if (!inWood(x, y, z)) continue;
                         Kind below = get(x, y - 1, z);
                         if (below == null || !isWalkableSupport(below)) continue;
                         if (lightGrid[idx(x, y, z)] == 0) dark++;

@@ -86,18 +86,17 @@ class HeartwoodTest {
                 assertEquals(0, plan.darkStandingPositions, "0 dark spots at lookout +" + hOff);
                 assertEquals(0, countWaterLeaks(plan), "0 water leaks at lookout +" + hOff);
                 assertFalse(plan.isCanopyOpening(lx, tree.baseY + hOff, lz), "Canopy opening must never cut platform floor");
-                assertEquals(HeartwoodPlan.Kind.IRON_DOOR_LOWER, plan.blockAt(plan.rootDoorX, plan.rootDoorY, plan.rootDoorZ),
-                    "Lookout mode must use iron root door");
-                assertTrue(hasButtonOnAdjacentDoorJamb(plan), "Stone button must mount directly on door jamb adjacent to iron door");
+                assertTrue(hasHiddenPistonDoor(plan, false),
+                    "Lookout mode must have 1x2 Sticky Piston + Copper Bulb bark door with inside button only");
                 assertTrue(verifyWalkable(plan, null), "Lookout +" + hOff + " must reach Vault + 3 key chests");
             }
 
-            // Mode 2: Without Lookout (Core Lift + wood root door)
+            // Mode 2: Without Lookout (Core Lift + 1x2 Sticky Piston bark door with outside hidden wood button)
             HeartwoodPlan noLookout = new HeartwoodPlan(layout, tree, null);
             assertEquals(0, noLookout.darkStandingPositions);
             assertEquals(0, countWaterLeaks(noLookout));
-            assertEquals(HeartwoodPlan.Kind.WOOD_DOOR_LOWER, noLookout.blockAt(noLookout.rootDoorX, noLookout.rootDoorY, noLookout.rootDoorZ),
-                "No-lookout mode must use wooden root door");
+            assertTrue(hasHiddenPistonDoor(noLookout, true),
+                "No-lookout mode must have 1x2 Sticky Piston + Copper Bulb bark door with outside hidden wood button");
             assertEquals(2, noLookout.soulSandPositions.size(), "No-lookout mode must have both Root Lift and Core Lift");
             assertTrue(verifyWalkable(noLookout, null), "Core Lift mode must reach Vault + 3 key chests");
         } finally {
@@ -171,25 +170,22 @@ class HeartwoodTest {
         }
     }
 
-    private static boolean hasButtonOnAdjacentDoorJamb(HeartwoodPlan plan) {
-        int dx = plan.rootDoorX, dy = plan.rootDoorY + 1, dz = plan.rootDoorZ;
-        // Look for a STONE_BUTTON whose attached wall block (opposite its facing) is orthogonally adjacent to the iron door
-        for (int ox = -2; ox <= 2; ox++) {
-            for (int oz = -2; oz <= 2; oz++) {
-                int bx = dx + ox, bz = dz + oz;
-                long e = plan.editAt(bx, dy, bz);
-                if (e == -1L || HeartwoodPlan.editKind(e) != HeartwoodPlan.Kind.STONE_BUTTON) continue;
-                int facing = HeartwoodPlan.editMeta(e) & 3;
-                int opp = (facing + 2) & 3;
-                int jambX = bx + HeartwoodPlan.DX[opp];
-                int jambZ = bz + HeartwoodPlan.DZ[opp];
-                int manhattanToDoor = Math.abs(jambX - dx) + Math.abs(jambZ - dz);
-                if (manhattanToDoor == 1 && plan.blockAt(jambX, dy, jambZ) == HeartwoodPlan.Kind.WALL_BARK) {
-                    return true;
+    private static boolean hasHiddenPistonDoor(HeartwoodPlan plan, boolean expectOutsideWoodButton) {
+        int pistons = 0, bulbs = 0, comparators = 0, stoneButtons = 0, woodButtons = 0;
+        for (int ox = -5; ox <= 5; ox++) {
+            for (int oz = -5; oz <= 5; oz++) {
+                for (int dy = 0; dy <= 2; dy++) {
+                    HeartwoodPlan.Kind k = plan.blockAt(plan.rootDoorX + ox, plan.rootDoorY + dy, plan.rootDoorZ + oz);
+                    if (k == HeartwoodPlan.Kind.STICKY_PISTON) pistons++;
+                    else if (k == HeartwoodPlan.Kind.COPPER_BULB_LIT) bulbs++;
+                    else if (k == HeartwoodPlan.Kind.COMPARATOR) comparators++;
+                    else if (k == HeartwoodPlan.Kind.STONE_BUTTON) stoneButtons++;
+                    else if (k == HeartwoodPlan.Kind.WOOD_BUTTON) woodButtons++;
                 }
             }
         }
-        return false;
+        return pistons == 2 && bulbs == 1 && comparators == 1 && stoneButtons == 1
+            && (expectOutsideWoodButton ? woodButtons == 1 : woodButtons == 0);
     }
 
     private static int countWaterLeaks(HeartwoodPlan plan) {
@@ -273,7 +269,7 @@ class HeartwoodTest {
         var k = g.get(packPos(x, y, z));
         if (k == null) return false;
         return switch (k) {
-            case AIR, BUBBLE_COLUMN, FENCE_GATE, MOSS_CARPET, COBWEB, HANGING_ROOTS, STONE_BUTTON,
+            case AIR, BUBBLE_COLUMN, FENCE_GATE, MOSS_CARPET, COBWEB, HANGING_ROOTS, STONE_BUTTON, WOOD_BUTTON,
                  IRON_DOOR_LOWER, IRON_DOOR_UPPER, WOOD_DOOR_LOWER, WOOD_DOOR_UPPER -> true;
             default -> false;
         };
