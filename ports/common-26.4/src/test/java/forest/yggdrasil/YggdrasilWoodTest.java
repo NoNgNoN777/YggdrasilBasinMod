@@ -72,6 +72,23 @@ class YggdrasilWoodTest {
     }
 
     @Test
+    void waterloggedStairsAndLeavesHaveNonEmptyFluidState() {
+        var dryStairs = stairs.defaultBlockState().setValue(StairBlock.WATERLOGGED, false);
+        var wetStairs = stairs.defaultBlockState().setValue(StairBlock.WATERLOGGED, true);
+        dryStairs.initCache();
+        wetStairs.initCache();
+        assertTrue(dryStairs.getFluidState().isEmpty());
+        assertFalse(wetStairs.getFluidState().isEmpty(), "Waterlogged stairs must have fluid state so fire hooks reject them");
+
+        var dryLeaves = leaves.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.WATERLOGGED, false);
+        var wetLeaves = leaves.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.WATERLOGGED, true);
+        dryLeaves.initCache();
+        wetLeaves.initCache();
+        assertTrue(dryLeaves.getFluidState().isEmpty());
+        assertFalse(wetLeaves.getFluidState().isEmpty(), "Waterlogged leaves must have fluid state so fire hooks reject them");
+    }
+
+    @Test
     void heartwoodOriginThresholdPreserves10xWorlds() {
         assertFalse(ExpeditionWorldOrigin.parse("0.9.6") >= ExpeditionWorldOrigin.HEARTWOOD);
         assertFalse(ExpeditionWorldOrigin.parse("1.0.0") >= ExpeditionWorldOrigin.HEARTWOOD);
