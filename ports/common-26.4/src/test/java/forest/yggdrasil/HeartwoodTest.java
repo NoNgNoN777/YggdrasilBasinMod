@@ -170,6 +170,124 @@ class HeartwoodTest {
         }
     }
 
+    @Test
+    void waterLiftStopsFlushAtTopFloorWithOpenExit() {
+        BasinLayout.useRules(VillageSite.Rules.TOWNS);
+        BasinLayout.useVillages(true);
+        BasinLayout.useBiomes(12345L, (x, z) -> 0);
+        try {
+            BasinLayout layout = Basin.cell(12345L, 0, 0).layout(12345L);
+            HeartwoodPlan plan = new HeartwoodPlan(layout, layout.tree(), null);
+            assertEquals(2, plan.soulSandPositions.size(), "Expected both Root Lift and Core Lift");
+
+            for (int[] ss : plan.soulSandPositions) {
+                int lx = ss[0], botY = ss[1], lz = ss[2];
+                assertEquals(HeartwoodPlan.Kind.SOUL_SAND, plan.blockAt(lx, botY, lz));
+                int topWaterY = botY;
+                while (plan.blockAt(lx, topWaterY + 1, lz) == HeartwoodPlan.Kind.BUBBLE_COLUMN) {
+                    topWaterY++;
+                }
+                assertTrue(topWaterY > botY + 10, "Lift column must span multiple floors");
+                // Water must stop flush at topY: topWaterY+1 and topWaterY+2 must be AIR
+                assertEquals(HeartwoodPlan.Kind.AIR, plan.blockAt(lx, topWaterY + 1, lz), "Air above lift top");
+                assertEquals(HeartwoodPlan.Kind.AIR, plan.blockAt(lx, topWaterY + 2, lz), "Headroom above lift top");
+                // No fence gate blocking the top exit at topWaterY+1
+                for (int d = 0; d < 4; d++) {
+                    HeartwoodPlan.Kind side = plan.blockAt(lx + HeartwoodPlan.DX[d], topWaterY + 1, lz + HeartwoodPlan.DZ[d]);
+                    assertNotEquals(HeartwoodPlan.Kind.FENCE_GATE, side, "Top lift exit must not be blocked by fence gate");
+                }
+                // At least one open AIR exit side at topWaterY+1 with solid PLANKS floor at topWaterY
+                boolean hasOpenExit = false;
+                for (int d = 0; d < 4; d++) {
+                    int ex = lx + HeartwoodPlan.DX[d], ez = lz + HeartwoodPlan.DZ[d];
+                    if (plan.blockAt(ex, topWaterY, ez) == HeartwoodPlan.Kind.PLANKS
+                        && plan.blockAt(ex, topWaterY + 1, ez) == HeartwoodPlan.Kind.AIR) {
+                        hasOpenExit = true;
+                    }
+                }
+                assertTrue(hasOpenExit, "Water lift top must open flush onto PLANKS floor");
+            }
+        } finally {
+            Heartwood.clearCache();
+            BasinLayout.clearWorldContext();
+        }
+    }
+
+    @Test
+    void noFloatingLightsOrMossOutsideTrunk() {
+        BasinLayout.useRules(VillageSite.Rules.TOWNS);
+        BasinLayout.useVillages(true);
+        BasinLayout.useBiomes(12345L, (x, z) -> 0);
+        try {
+            BasinLayout layout = Basin.cell(12345L, 0, 0).layout(12345L);
+            TreeShape tree = layout.tree();
+            double ang = layout.treeAngle + 1.1;
+            HeartwoodPlan.Lookout lo = new HeartwoodPlan.Lookout(
+                (int) Math.round(layout.treeX + 26 * Math.cos(ang)), tree.baseY + 104,
+                (int) Math.round(layout.treeZ + 26 * Math.sin(ang)),
+                (int) Math.round(layout.treeX + 58 * Math.cos(ang + 1.5)),
+                (int) Math.round(layout.treeZ + 58 * Math.sin(ang + 1.5)));
+            HeartwoodPlan plan = new HeartwoodPlan(layout, tree, lo);
+
+            List<TreeShape.Limb> woodLimbs = new ArrayList<>();
+            for (var limb : tree.limbs) {
+                if (limb.part() == TreeShape.Part.TRUNK || limb.part() == TreeShape.Part.ROOT || limb.part() == TreeShape.Part.GATE) {
+                    woodLimbs.add(limb);
+                }
+            }
+            for (long key : plan.touchedChunkKeys()) {
+                int cx = (int) (key >> 32), cz = (int) key;
+                int x0 = cx << 4, z0 = cz << 4;
+                for (long e : plan.editsInChunk(cx, cz)) {
+                    HeartwoodPlan.Kind k = HeartwoodPlan.editKind(e);
+                    if (k != HeartwoodPlan.Kind.SHROOMLIGHT && k != HeartwoodPlan.Kind.FROGLIGHT && k != HeartwoodPlan.Kind.WALL_MOSS) continue;
+                    int x = x0 + HeartwoodPlan.editLocalX(e), y = HeartwoodPlan.editY(e), z = z0 + HeartwoodPlan.editLocalZ(e);
+                    boolean insideWood = false;
+                    for (var limb : woodLimbs) {
+                        if (limb.contains(x, y, z)) { insideWood = true; break; }
+                    }
+                    assertTrue(insideWood, "Floating " + k + " outside trunk wood at (" + x + "," + y + "," + z + ")");
+                }
+            }
+        } finally {
+            Heartwood.clearCache();
+            BasinLayout.clearWorldContext();
+        }
+    }
+
+    @Test
+    void spiralStairsHaveNoUpwardCornerBump() {
+        BasinLayout.useRules(VillageSite.Rules.TOWNS);
+        BasinLayout.useVillages(true);
+        BasinLayout.useBiomes(12345L, (x, z) -> 0);
+        try {
+            BasinLayout layout = Basin.cell(12345L, 0, 0).layout(12345L);
+            HeartwoodPlan plan = new HeartwoodPlan(layout, layout.tree(), null);
+            Map<Long, HeartwoodPlan.Kind> grid = indexPlan(plan);
+            int stairsChecked = 0;
+            for (long key : plan.touchedChunkKeys()) {
+                int cx = (int) (key >> 32), cz = (int) key;
+                int x0 = cx << 4, z0 = cz << 4;
+                for (long e : plan.editsInChunk(cx, cz)) {
+                    if (HeartwoodPlan.editKind(e) != HeartwoodPlan.Kind.STAIRS) continue;
+                    int x = x0 + HeartwoodPlan.editLocalX(e), y = HeartwoodPlan.editY(e), z = z0 + HeartwoodPlan.editLocalZ(e);
+                    int ascent = HeartwoodPlan.editMeta(e) & 3;
+                    int descent = (ascent + 2) & 3;
+                    // On the descending side of a stair at y, the next block at the SAME y must NEVER be a full PLANKS block
+                    // (a smooth corner landing must sit at y-1, never bumping upward at y!)
+                    HeartwoodPlan.Kind frontSameY = grid.get(packPos(x + HeartwoodPlan.DX[descent], y, z + HeartwoodPlan.DZ[descent]));
+                    assertNotEquals(HeartwoodPlan.Kind.PLANKS, frontSameY,
+                        "Stair at (" + x + "," + y + "," + z + ") bumps into full PLANKS at same Y on descending side");
+                    stairsChecked++;
+                }
+            }
+            assertTrue(stairsChecked >= 100, "Expected >= 100 spiral stairs checked, got " + stairsChecked);
+        } finally {
+            Heartwood.clearCache();
+            BasinLayout.clearWorldContext();
+        }
+    }
+
     private static boolean hasHiddenPistonDoor(HeartwoodPlan plan, boolean expectOutsideWoodButton) {
         int pistons = 0, bulbs = 0, comparators = 0, stoneButtons = 0, woodButtons = 0;
         for (int ox = -5; ox <= 5; ox++) {
