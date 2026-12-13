@@ -3,8 +3,16 @@ name: Basin preview CI
 on:
   pull_request:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'concept/**'
+      - '**.md'
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'concept/**'
+      - '**.md'
   workflow_dispatch:
 
 permissions:
