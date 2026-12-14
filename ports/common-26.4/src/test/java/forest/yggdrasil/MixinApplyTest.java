@@ -37,6 +37,7 @@ class MixinApplyTest {
         missing.addAll(missing("net.minecraft.world.level.levelgen.structure.StructureCheck", "yggdrasil$basin"));
         missing.addAll(missing("net.minecraft.world.entity.npc.villager.Villager",
             "yggdrasil$captureOffersBefore", "yggdrasil$expeditionMapTrade"));
+        missing.addAll(missing("net.minecraft.world.entity.animal.fish.WaterAnimal", "yggdrasil$basinFish"));
         if (fabric()) {
             missing.addAll(missing("net.minecraft.server.MinecraftServer", "yggdrasil$initialSpawn"));
             missing.addAll(missing("net.minecraft.world.level.block.FireBlock", "yggdrasil$slowBurningCanBurn"));

@@ -22,6 +22,8 @@ A Minecraft world-generation mod that carves deep sunken basins beneath giant wo
 2. Download the matching `1.0.1` JAR from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/yggdrasil-basin) or from `release/` ([NeoForge 1.21.1](release/yggdrasil-basin-1.0.1.jar) / [Fabric 1.21.1](release/yggdrasil-basin-1.0.1-fabric-1.21.1.jar) / [Fabric 26.4](release/yggdrasil-basin-1.0.1-fabric-26.4.jar) / [NeoForge 26.4](release/yggdrasil-basin-1.0.1-neoforge-26.4.jar)), and place it in your `mods` folder. Make sure only one copy of Yggdrasil Basin is installed.
 3. Start a **new world** with **Generate Structures** turned on to get Rootbank towns, Canopy Walks, and expedition features. For multiplayer, install the same version on both client and server.
 
+> **Removing the mod from a 1.1.0 world deletes the world tree trunk**, because it is built from the mod's own wood.
+
 > **Upgrading an existing world?** Back up your save first. Existing chunks won't regenerate, and older worlds automatically keep their original generation rules instead of switching mid-save. Compatibility with Distant Horizons and other terrain mods hasn't been verified yet.
 
 ## Finding a basin

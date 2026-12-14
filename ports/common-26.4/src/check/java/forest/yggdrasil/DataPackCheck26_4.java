@@ -335,8 +335,8 @@ public final class DataPackCheck26_4 {
             if (!hasRootKeyItemDef) {
                 throw new AssertionError("Missing 26.4 item model definition: assets/yggdrasil/items/root_key.json");
             }
-            if (lootOk != 17 || nbtOk != 55 || recipeOk != 3 || advOk != 8) {
-                throw new AssertionError("Unexpected asset counts in JAR: loot=" + lootOk + " (expected 17), nbt=" + nbtOk
+            if (lootOk != 19 || nbtOk != 55 || recipeOk != 3 || advOk != 8) {
+                throw new AssertionError("Unexpected asset counts in JAR: loot=" + lootOk + " (expected 19), nbt=" + nbtOk
                     + " (expected 55), recipes=" + recipeOk + " (expected 3), adv=" + advOk + " (expected 8)");
             }
             if (failures > 0) {

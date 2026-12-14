@@ -31,7 +31,7 @@
   "advancement.yggdrasil.basin.title": "Beneath the Great Canopy",
   "advancement.yggdrasil.basin.desc": "Discover a Yggdrasil Basin",
   "advancement.yggdrasil.enter_heartwood.title": "Into the Heartwood",
-  "advancement.yggdrasil.enter_heartwood.desc": "Gather fire-resistant Yggdrasil wood from a world tree",
+  "advancement.yggdrasil.enter_heartwood.desc": "Open a chest inside the Heartwood labyrinth",
   "advancement.yggdrasil.root_key.title": "Key to the Deep",
   "advancement.yggdrasil.root_key.desc": "Obtain a Root Key inside the Heartwood",
   "advancement.yggdrasil.open_vault.title": "Heart of Yggdrasil",
@@ -43,5 +43,8 @@
   "book.yggdrasil.seafall.1": "East of some basins the sea itself pours over the rim. The first time I heard it I took it for a storm that never moved.",
   "book.yggdrasil.seafall.2": "Do not row under the curtain. Moor in the plunge pool, walk the boardwalk, and look up. The rocks on the lip have not moved in my lifetime.",
   "book.yggdrasil.roots.1": "The first families moored here because the great tree keeps the nights warm: its roots shine, and a boat can find home by them.",
-  "book.yggdrasil.roots.2": "We cut no living root. What falls across the creek we leave as a bridge, and what falls on the meadow we build with."
+  "book.yggdrasil.roots.2": "We cut no living root. What falls across the creek we leave as a bridge, and what falls on the meadow we build with.",
+  "book.yggdrasil.warden.1": "Dry heartwood. My lantern lasts a day here. I cut each ring as the tree grew it, and left a wall wherever the grain closed.",
+  "book.yggdrasil.warden.2": "The sap runs warm below. Three keys I hide in quiet corners, and the chambers give more to those who stay and fight.",
+  "book.yggdrasil.warden.3": "Under the roots the moss takes everything. One vault remains. Each visitor may open it once, so the last to arrive is not left with nothing."
 }

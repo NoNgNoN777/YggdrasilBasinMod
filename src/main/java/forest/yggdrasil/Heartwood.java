@@ -36,7 +36,9 @@ final class Heartwood {
 
     private static final ResourceKey<LootTable> LOOT_KEY = lootKey("chests/heartwood/key");
     private static final ResourceKey<LootTable> LOOT_COMMON = lootKey("chests/heartwood/common");
-    private static final ResourceKey<LootTable> LOOT_SECRET = lootKey("chests/heartwood/secret");
+    /** One table per zone; each holds a different page of the warden's journal. */
+    private static final List<ResourceKey<LootTable>> LOOT_SECRET = List.of(
+        lootKey("chests/heartwood/secret_dry"), lootKey("chests/heartwood/secret_sap"), lootKey("chests/heartwood/secret_subroot"));
 
     private static final ResourceLocation TPL_VAULT = ResourceLocation.fromNamespaceAndPath("yggdrasil", "heartwood/vault");
     private static final ResourceLocation TPL_SPAWNER_DRY = ResourceLocation.fromNamespaceAndPath("yggdrasil", "heartwood/spawner_dry");
@@ -120,7 +122,7 @@ final class Heartwood {
                 case SPAWNER_VAULT -> placeTemplate(region, level, pos, TPL_SPAWNER_VAULT, Blocks.TRIAL_SPAWNER);
                 case CHEST_KEY -> placeChest(region, pos, dir, LOOT_KEY);
                 case CHEST_COMMON -> placeChest(region, pos, dir, LOOT_COMMON);
-                case CHEST_SECRET -> placeChest(region, pos, dir, LOOT_SECRET);
+                case CHEST_SECRET -> placeChest(region, pos, dir, LOOT_SECRET.get(Math.min(2, meta >> 2)));
                 case LECTERN -> placeLectern(region, pos, dir);
                 case SOUL_SAND -> {
                     region.setBlock(pos, Blocks.SOUL_SAND.defaultBlockState(), 2);
@@ -128,10 +130,6 @@ final class Heartwood {
                 }
                 case BUBBLE_COLUMN -> {
                     region.setBlock(pos, Blocks.BUBBLE_COLUMN.defaultBlockState().setValue(BubbleColumnBlock.DRAG_DOWN, false), 2);
-                }
-                case COMPARATOR -> {
-                    region.setBlock(pos, Blocks.COMPARATOR.defaultBlockState().setValue(ComparatorBlock.FACING, dir), 2);
-                    region.scheduleTick(pos.immutable(), Blocks.COMPARATOR, 2);
                 }
                 default -> {
                     BlockState state = stateFor(kind, dir, wood);
@@ -175,12 +173,9 @@ final class Heartwood {
                 .setValue(ButtonBlock.FACE, AttachFace.WALL).setValue(ButtonBlock.FACING, dir);
             case WOOD_BUTTON -> Blocks.DARK_OAK_BUTTON.defaultBlockState()
                 .setValue(ButtonBlock.FACE, AttachFace.WALL).setValue(ButtonBlock.FACING, dir);
-            case STICKY_PISTON -> Blocks.STICKY_PISTON.defaultBlockState()
-                .setValue(net.minecraft.world.level.block.piston.PistonBaseBlock.FACING, dir)
-                .setValue(net.minecraft.world.level.block.piston.PistonBaseBlock.EXTENDED, false);
-            case COPPER_BULB_LIT -> Blocks.COPPER_BULB.defaultBlockState()
-                .setValue(CopperBulbBlock.LIT, true).setValue(CopperBulbBlock.POWERED, false);
-            case REDSTONE_WIRE -> Blocks.REDSTONE_WIRE.defaultBlockState();
+            case BANNER -> Blocks.GREEN_WALL_BANNER.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.WallBannerBlock.FACING, dir);
+            case GUIDE_LIGHT -> Blocks.VERDANT_FROGLIGHT.defaultBlockState();
             case PLINTH_STONE -> Blocks.CHISELED_STONE_BRICKS.defaultBlockState();
             default -> null;
         };

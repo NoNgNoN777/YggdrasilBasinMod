@@ -1,5 +1,15 @@
 # Changelog
 
+## Yggdrasil Basin 1.1.0 — Heartwood (in testing, not released)
+
+- Add the Heartwood labyrinth inside each world tree: ten floors from the Canopy Walk lookout down to a vault hall under the roots, with ring corridors, fight rooms, secret rooms behind root curtains, a lift to climb back, and a green light in the floor near each stair down.
+- Add the root key (from chests, fight rooms and the old landing) and a vault that each player can open once.
+- Add Yggdrasil wood, stripped wood, planks and stairs: the same dark bark, but harder, slow to burn and barely spreading fire, twice the furnace time, and not tagged as logs so tree-felling mods leave the giant trunk alone. Yggdrasil leaves now barely spread fire too.
+- Salmon now appear in basin water.
+- Only new worlds created with 1.1.0 get the labyrinth and the new wood; older worlds keep their trees as before. The leaf fire change applies to all worlds.
+
+**Before updating:** back up your save. If the mod is removed from a 1.1.0 world, the whole trunk disappears, because it is now built from the mod's own blocks.
+
 ## Yggdrasil Basin 1.0.1 — Minecraft 26.4 Support (Fabric 26.4 & NeoForge 26.4)
 
 - Add Minecraft Java 26.4 support for both **Fabric** and **NeoForge**, sharing the same pure world-generation planner (`src/main/java`) and a loader-neutral 26.4 integration layer (`ports/common-26.4`).

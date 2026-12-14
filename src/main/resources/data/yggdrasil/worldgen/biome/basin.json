@@ -194,12 +194,6 @@
         "maxCount": 5,
         "minCount": 1,
         "weight": 5
-      },
-      {
-        "type": "minecraft:cod",
-        "maxCount": 6,
-        "minCount": 2,
-        "weight": 5
       }
     ],
     "water_creature": []

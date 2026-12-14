@@ -73,10 +73,8 @@ public final class HeartwoodPlan {
         WOOD_DOOR_UPPER,   // meta = facing (0..3)
         STONE_BUTTON,      // meta = facing (0..3)
         WOOD_BUTTON,       // meta = facing (0..3)
-        STICKY_PISTON,     // meta = facing (0..3)
-        COPPER_BULB_LIT,   // lit=true at gen time so door closes 2 ticks after load
-        COMPARATOR,        // meta = facing (0..3) pointing toward input (Copper Bulb)
-        REDSTONE_WIRE,
+        BANNER,            // meta = facing (0..3); a green wall banner marking the root door
+        GUIDE_LIGHT,       // floor light leading to the stairs down
         CHEST_KEY,         // meta = facing (0..3)
         CHEST_COMMON,      // meta = facing (0..3)
         CHEST_SECRET,      // meta = facing (0..3)
@@ -118,6 +116,10 @@ public final class HeartwoodPlan {
 
     private static final Kind[] KINDS = Kind.values();
 
+    static long packPos(int x, int y, int z) {
+        return (((long) (x & 0x3FFFFFF)) << 38) | (((long) (z & 0x3FFFFFF)) << 12) | ((long) (y + 1024) & 0xFFFL);
+    }
+
     public static long chunkKey(int cx, int cz) {
         return (((long) cx) << 32) | (cz & 0xFFFFFFFFL);
     }
@@ -144,13 +146,15 @@ public final class HeartwoodPlan {
     public final int totalEdits;
     public final int darkStandingPositions;          // verified 0 after S2 lighting pass
 
-    // CanopyWalk rail cutout box (empty when !hasLookout)
-    private final int cutMinX, cutMaxX, cutMinY, cutMaxY, cutMinZ, cutMaxZ;
+    // Columns of the lookout tunnel above the platform floor, where CanopyWalk places nothing
+    private final Set<Long> opening;
 
     // Per-chunk packed edits (canonical order)
     private final Map<Long, long[]> chunkEdits;
     public final List<FeaturePoint> features;
     public final List<int[]> soulSandPositions;
+    /** Points at foot height where a wall of the maze must stand (not beside stairs, lifts or fight rooms). */
+    public final List<int[]> wallProbes;
 
     // ------------------------------------------------------------------ Public queries
     public boolean touchesChunk(int cx, int cz) {
@@ -168,7 +172,7 @@ public final class HeartwoodPlan {
 
     /** True if (x,y,z) is inside the 3-block-wide lookout tunnel mouth where CanopyWalk must omit rails/lanterns. */
     public boolean isCanopyOpening(int x, int y, int z) {
-        return hasLookout && x >= cutMinX && x <= cutMaxX && y >= cutMinY && y <= cutMaxY && z >= cutMinZ && z <= cutMaxZ;
+        return opening.contains(packPos(x, y, z));
     }
 
     /** Lookup a single block kind in the finished plan (returns null if untouched). Used by offline verifiers. */
@@ -209,11 +213,10 @@ public final class HeartwoodPlan {
         this.rootDoorX = b.rootDoorX; this.rootDoorY = b.rootDoorY; this.rootDoorZ = b.rootDoorZ;
         this.coreLiftTopX = b.coreLiftTopX; this.coreLiftTopY = b.coreLiftTopY; this.coreLiftTopZ = b.coreLiftTopZ;
         this.vaultX = b.vaultX; this.vaultY = b.vaultY; this.vaultZ = b.vaultZ;
-        this.cutMinX = b.cutMinX; this.cutMaxX = b.cutMaxX;
-        this.cutMinY = b.cutMinY; this.cutMaxY = b.cutMaxY;
-        this.cutMinZ = b.cutMinZ; this.cutMaxZ = b.cutMaxZ;
+        this.opening = Set.copyOf(b.opening);
         this.features = List.copyOf(b.features);
         this.soulSandPositions = List.copyOf(b.soulSand);
+        this.wallProbes = List.copyOf(b.wallProbes);
         this.darkStandingPositions = b.darkCount;
         this.chunkEdits = b.packByChunk();
         this.totalEdits = b.totalPacked;
@@ -244,7 +247,7 @@ public final class HeartwoodPlan {
         int rootDoorX, rootDoorY, rootDoorZ;
         int coreLiftTopX, coreLiftTopY, coreLiftTopZ;
         int vaultX, vaultY, vaultZ;
-        int cutMinX, cutMaxX, cutMinY, cutMaxY, cutMinZ, cutMaxZ;
+        final Set<Long> opening = new HashSet<>();
 
         // Voxel grid stored in flat dense array over bounding box around trunk
         final int ox, oy, oz;
@@ -261,6 +264,7 @@ public final class HeartwoodPlan {
 
         final List<FeaturePoint> features = new ArrayList<>();
         final List<int[]> soulSand = new ArrayList<>();
+        final List<int[]> wallProbes = new ArrayList<>();
         final List<int[]> flammableSpots = new ArrayList<>();
         final List<int[]> secretCurtainCenters = new ArrayList<>();
 
@@ -280,7 +284,12 @@ public final class HeartwoodPlan {
             }
         }
 
-        record Edge(int a, int b, boolean radial) {}
+        /** radial: joins two rings, through a doorway at angle. Otherwise the shared boundary of two cells of one ring. */
+        record Edge(int a, int b, boolean radial, double angle) {}
+
+        /** The openings the maze asked for, per floor. Cells that are not linked keep a wall between them. */
+        @SuppressWarnings("unchecked")
+        final List<Edge>[] floorLinks = new List[FLOORS];
 
         @SuppressWarnings("unchecked")
         final List<Cell>[] floorCells = new List[FLOORS];
@@ -388,6 +397,8 @@ public final class HeartwoodPlan {
             carveLifts();
             placeLootAndFeatures();
             skinWalls();
+            placeGuideLights();
+            recordWalls();
             applyLightingPass();
         }
 
@@ -578,20 +589,31 @@ public final class HeartwoodPlan {
                         if (a.ringIdx == b.ringIdx) {
                             int n = Math.max(6, (int) Math.round(2 * Math.PI * a.r / CELL_ARC));
                             int diff = Math.abs(a.sector - b.sector);
-                            if (diff == 1 || diff == n - 1) allEdges.add(new Edge(a.id, b.id, false));
-                        } else if (Math.abs(a.ringIdx - b.ringIdx) == 1) {
-                            if (Math.abs(wrapAngle(a.aMid - b.aMid)) < Math.max(a.a1 - a.a0, b.a1 - b.a0) * 0.65) {
-                                // Don't open radial corridor straight through rootLift on floors 7-8
-                                int mx = (a.cx + b.cx) / 2, mz = (a.cz + b.cz) / 2;
-                                if (f >= 7 && Math.hypot(mx - rootLiftX, mz - rootLiftZ) < 3.0) continue;
-                                allEdges.add(new Edge(a.id, b.id, true));
+                            if (diff == 1 || diff == n - 1) {
+                                double boundary = (diff == 1) ? Math.max(a.a0, b.a0) : 0.0;
+                                allEdges.add(new Edge(a.id, b.id, false, boundary));
                             }
+                        } else if (Math.abs(a.ringIdx - b.ringIdx) == 1) {
+                            // The doorway lies where the two arcs overlap, clear of both side walls.
+                            double half = (a.a1 - a.a0) / 2, otherHalf = (b.a1 - b.a0) / 2;
+                            double m = wrapAngle(b.aMid - a.aMid);
+                            double pad = (CORRIDOR_HALF_W + 1.6) / Math.min(a.r, b.r);
+                            double lo = Math.max(-half, m - otherHalf) + pad, hi = Math.min(half, m + otherHalf) - pad;
+                            if (hi < lo) continue;
+                            double angle = a.aMid + (lo + hi) / 2;
+                            double mid = (a.r + b.r) / 2.0;
+                            // Don't open radial corridor straight through rootLift on floors 7-8
+                            if (f >= 7 && Math.hypot(centerX[f] + mid * Math.cos(angle) - rootLiftX,
+                                    centerZ[f] + mid * Math.sin(angle) - rootLiftZ) < 3.5) continue;
+                            allEdges.add(new Edge(a.id, b.id, true, angle));
                         }
                     }
                 }
 
                 // Shuffle edges & run Kruskal union-find
                 UnionFind uf = new UnionFind(cells.size());
+                List<Edge> links = new ArrayList<>();
+                floorLinks[f] = links;
                 // First merge all cells inside the fight room into one group
                 int firstFight = -1;
                 for (Cell c : cells) {
@@ -605,6 +627,7 @@ public final class HeartwoodPlan {
                     if (cells.get(e.a).inFightRoom && cells.get(e.b).inFightRoom) {
                         cells.get(e.a).neighbors.add(e.b);
                         cells.get(e.b).neighbors.add(e.a);
+                        links.add(e);
                     }
                 }
                 shuffle(allEdges, rng);
@@ -613,6 +636,7 @@ public final class HeartwoodPlan {
                     if (uf.union(e.a, e.b)) {
                         cells.get(e.a).neighbors.add(e.b);
                         cells.get(e.b).neighbors.add(e.a);
+                        links.add(e);
                     } else {
                         remaining.add(e);
                     }
@@ -633,6 +657,8 @@ public final class HeartwoodPlan {
                         uf.union(a.id, best.id);
                         a.neighbors.add(best.id);
                         best.neighbors.add(a.id);
+                        // Not geometric neighbours: a straight passage between the two cell centres.
+                        links.add(new Edge(a.id, best.id, true, Double.NaN));
                     }
                 }
                 // Open 10% of remaining walls for loops
@@ -641,6 +667,7 @@ public final class HeartwoodPlan {
                     Edge e = remaining.get(i);
                     cells.get(e.a).neighbors.add(e.b);
                     cells.get(e.b).neighbors.add(e.a);
+                    links.add(e);
                 }
 
                 // Pick Down-Stair cell (connects floor f -> floor f+1)
@@ -805,24 +832,14 @@ public final class HeartwoodPlan {
                     continue;
                 }
 
-                // Maze floor: carve each active cell's arc & its open doorways
+                // Maze floor: ring corridors with a wall at every cell boundary the maze did not open
                 List<Cell> cells = floorCells[f];
-                for (Cell c : cells) {
-                    carveArc(centerX[f], centerZ[f], y, c.r, c.a0 + 0.04, c.a1 - 0.04, CORRIDOR_HALF_W, CORRIDOR_H);
-                    for (int nbId : c.neighbors) {
-                        if (nbId < c.id) continue;
-                        Cell nb = cells.get(nbId);
-                        if (c.ringIdx == nb.ringIdx) {
-                            // Open angular doorway between c and nb
-                            double da = wrapAngle(nb.aMid - c.aMid);
-                            double aStart = c.aMid;
-                            double aEnd = c.aMid + da;
-                            carveArc(centerX[f], centerZ[f], y, c.r, Math.min(aStart, aEnd), Math.max(aStart, aEnd), CORRIDOR_HALF_W, CORRIDOR_H);
-                        } else {
-                            // Open radial passage between c and nb
-                            carveLine(c.cx, c.cz, nb.cx, nb.cz, y, CORRIDOR_HALF_W, CORRIDOR_H);
-                        }
-                    }
+                carveRings(f, y, cells);
+                for (Edge e : floorLinks[f]) {
+                    if (!e.radial) continue;
+                    Cell a = cells.get(e.a), b = cells.get(e.b);
+                    if (Double.isNaN(e.angle)) carveLine(a.cx, a.cz, b.cx, b.cz, y, CORRIDOR_HALF_W, CORRIDOR_H);
+                    else carveRadial(centerX[f], centerZ[f], y, Math.min(a.r, b.r), Math.max(a.r, b.r), e.angle);
                 }
 
                 // Carve fight room (circle R=6.2, height 6) + 2 pillars hugging the inter-ring wood wall (never blocking doorways)
@@ -845,6 +862,95 @@ public final class HeartwoodPlan {
                 }
 
                 // Stamp stair shafts BEFORE connecting top/bottom entryways so entry/exit always stay clear
+            }
+        }
+
+        /** Where two neighbouring cells of a ring were not linked, the middle of the wall between them. */
+        void recordWalls() {
+            for (int f = 0; f < FLOORS; f++) {
+                if (f == ROOT_HALL_FLOOR || f == VAULT_HALL_FLOOR) continue;
+                Set<Long> open = new HashSet<>();
+                for (Edge e : floorLinks[f]) open.add(pairKey(e.a, e.b));
+                List<Cell> cells = floorCells[f];
+                for (Cell a : cells) {
+                    for (Cell b : cells) {
+                        if (a.r != b.r || Math.abs(wrapAngle(a.a1 - b.a0)) > 1e-6 || open.contains(pairKey(a.id, b.id))) continue;
+                        int x = (int) Math.floor(centerX[f] + a.r * Math.cos(a.a1)), z = (int) Math.floor(centerZ[f] + a.r * Math.sin(a.a1));
+                        if (hasStairUp[f] && Math.hypot(x - stairUpX[f], z - stairUpZ[f]) < 8) continue;
+                        if (hasStairDown[f] && Math.hypot(x - stairDownX[f], z - stairDownZ[f]) < 8) continue;
+                        if (hasFight[f] && Math.hypot(x - fightX[f], z - fightZ[f]) < FIGHT_R + 2.5) continue;
+                        if (Math.hypot(x - rootLiftX, z - rootLiftZ) < 6) continue;
+                        if (hasCoreLift && Math.hypot(x - coreLiftX, z - coreLiftZ) < 7) continue;
+                        wallProbes.add(new int[]{x, floorY[f] + 1, z});
+                    }
+                }
+            }
+        }
+
+        /** Half the thickness of the wall left between two cells of one ring. */
+        static final double WALL_HALF = 1.0;
+
+        void carveRings(int f, int y, List<Cell> cells) {
+            Set<Long> open = new HashSet<>();
+            for (Edge e : floorLinks[f]) if (!e.radial) open.add(pairKey(e.a, e.b));
+            Map<Integer, List<Cell>> byRing = new HashMap<>();
+            double outer = 0;
+            for (Cell c : cells) {
+                byRing.computeIfAbsent(c.r, k -> new ArrayList<>()).add(c);
+                outer = Math.max(outer, c.r);
+            }
+            int reach = (int) Math.ceil(outer) + CORRIDOR_HALF_W + 1;
+            int bx = (int) Math.floor(centerX[f]), bz = (int) Math.floor(centerZ[f]);
+            for (int x = bx - reach; x <= bx + reach; x++) {
+                for (int z = bz - reach; z <= bz + reach; z++) {
+                    double dx = x + 0.5 - centerX[f], dz = z + 0.5 - centerZ[f];
+                    double d = Math.hypot(dx, dz);
+                    double a = Math.atan2(dz, dx);
+                    if (a < 0) a += 2 * Math.PI;
+                    for (Map.Entry<Integer, List<Cell>> ring : byRing.entrySet()) {
+                        if (Math.abs(d - ring.getKey()) > CORRIDOR_HALF_W + 0.5) continue;
+                        for (Cell c : ring.getValue()) {
+                            if (a < c.a0 || a >= c.a1) continue;
+                            if (walled(cells, ring.getValue(), c, a, d, open)) continue;
+                            set(x, y, z, Kind.PLANKS);
+                            for (int dy = 1; dy <= CORRIDOR_H; dy++) set(x, y + dy, z, Kind.AIR);
+                        }
+                    }
+                }
+            }
+        }
+
+        /** Whether (angle a, radius d) lies in the wall on either end of cell c. */
+        private boolean walled(List<Cell> cells, List<Cell> ring, Cell c, double a, double d, Set<Long> open) {
+            for (int side = 0; side < 2; side++) {
+                double boundary = side == 0 ? c.a0 : c.a1;
+                if (Math.abs(wrapAngle(a - boundary)) * d >= WALL_HALF) continue;
+                Cell other = null;
+                for (Cell o : ring) {
+                    if (o != c && Math.abs(wrapAngle((side == 0 ? o.a1 : o.a0) - boundary)) < 1e-6) other = o;
+                }
+                if (other == null || !open.contains(pairKey(c.id, other.id))) return true;
+            }
+            return false;
+        }
+
+        static long pairKey(int a, int b) {
+            return ((long) Math.min(a, b) << 32) | Math.max(a, b);
+        }
+
+        /** A straight doorway, three wide, from one ring to the next. */
+        void carveRadial(double cx, double cz, int y, int r0, int r1, double angle) {
+            double ux = Math.cos(angle), uz = Math.sin(angle);
+            int x0 = (int) Math.floor(cx + Math.min(r0 * ux, r1 * ux)) - 3, x1 = (int) Math.ceil(cx + Math.max(r0 * ux, r1 * ux)) + 3;
+            int z0 = (int) Math.floor(cz + Math.min(r0 * uz, r1 * uz)) - 3, z1 = (int) Math.ceil(cz + Math.max(r0 * uz, r1 * uz)) + 3;
+            for (int x = x0; x <= x1; x++) {
+                for (int z = z0; z <= z1; z++) {
+                    double dx = x + 0.5 - cx, dz = z + 0.5 - cz;
+                    double along = dx * ux + dz * uz, across = -dx * uz + dz * ux;
+                    if (along < r0 || along > r1 || Math.abs(across) > CORRIDOR_HALF_W + 0.5) continue;
+                    set(x, y, z, Kind.PLANKS);
+                    for (int dy = 1; dy <= CORRIDOR_H; dy++) set(x, y + dy, z, Kind.AIR);
+                }
             }
         }
 
@@ -1093,7 +1199,10 @@ public final class HeartwoodPlan {
                             int bx = px + dx, bz = pz + dz;
                             if (Math.abs(bx - tx) <= 1 && Math.abs(bz - tz) <= 1) continue;
                             set(bx, ly, bz, Kind.PLANKS, 0, true);
-                            for (int h = 1; h <= 3; h++) set(bx, ly + h, bz, Kind.AIR, 0, true);
+                            for (int h = 1; h <= 3; h++) {
+                                set(bx, ly + h, bz, Kind.AIR, 0, true);
+                                opening.add(packPos(bx, ly + h, bz));
+                            }
                         }
                     }
                 }
@@ -1103,147 +1212,88 @@ public final class HeartwoodPlan {
                 } else {
                     connectAroundCore(0, entryX, entryZ, tx, tz, floorY[0]);
                 }
-                // CanopyWalk rail cutout box around the tunnel mouth on the lookout platform edge
-                double ang = Math.atan2(entryZ - lz, entryX - lx);
-                int mx = (int) Math.round(lx + 3.0 * Math.cos(ang));
-                int mz = (int) Math.round(lz + 3.0 * Math.sin(ang));
-                cutMinX = Math.min(lx, mx) - 2; cutMaxX = Math.max(lx, mx) + 2;
-                cutMinZ = Math.min(lz, mz) - 2; cutMaxZ = Math.max(lz, mz) + 2;
-                cutMinY = ly + 1; cutMaxY = ly + 3;
-
                 startX = lx; startY = ly + 1; startZ = lz;
             } else {
                 // Without lookout: player enters Root Door -> takes Core Lift -> arrives at floor 0 hub
                 startX = coreLiftTopX; startY = coreLiftTopY; startZ = coreLiftTopZ;
             }
 
-            // Root Door at Floor 6 (Root Hall, y = baseY)
-            // Pick an approach angle that does not collide with CanopyWalk's lower entry
-            double chosenAngle = chooseRootDoorAngle();
-            double cos = Math.cos(chosenAngle), sin = Math.sin(chosenAngle);
+            // Root door at floor 6 (root hall, y = baseY): a straight tunnel along one axis, so a 1x2 door can close it.
+            int outDir = chooseRootDoorDir();
             int y = floorY[ROOT_HALL_FLOOR];
             int cx = (int) Math.floor(centerX[ROOT_HALL_FLOOR]);
             int cz = (int) Math.floor(centerZ[ROOT_HALL_FLOOR]);
+            int ux = DX[outDir], uz = DZ[outDir];
+            int sideX = -uz, sideZ = ux;
 
-            // Walk outward from Root Hall rim (r=14) until 2 blocks outside bark (r<14 is already open Root Hall!)
+            // Walk outward from the root hall rim until past the bark.
             int outerR = 14;
-            while (outerR < 88 && inWood((int) Math.floor(cx + outerR * cos), y + 1, (int) Math.floor(cz + outerR * sin))) {
-                outerR++;
-            }
-            int doorR = Math.max(16, outerR - 2);
-            for (int r = 14; r <= outerR + 2; r++) {
-                int px = (int) Math.round(cx + r * cos);
-                int pz = (int) Math.round(cz + r * sin);
-                for (int dx = -1; dx <= 1; dx++) {
-                    for (int dz = -1; dz <= 1; dz++) {
-                        set(px + dx, y, pz + dz, Kind.PLANKS, 0, false);
-                        for (int h = 1; h <= 3; h++) set(px + dx, y + h, pz + dz, Kind.AIR, 0, false);
-                    }
+            while (outerR < 88 && inWood(cx + ux * outerR, y + 1, cz + uz * outerR)) outerR++;
+            // The door sits well inside the trunk so that no way leads around it.
+            int doorR = Math.max(17, outerR - 7);
+            for (int rr = 13; rr <= outerR + 2; rr++) {
+                for (int w = -1; w <= 1; w++) {
+                    int px = cx + ux * rr + sideX * w, pz = cz + uz * rr + sideZ * w;
+                    set(px, y, pz, Kind.PLANKS, 0, false);
+                    for (int h = 1; h <= 3; h++) set(px, y + h, pz, Kind.AIR, 0, false);
                 }
             }
-            // Place 1x2 Hidden Bark Sticky Piston + Copper Bulb Redstone Door at doorR:
-            // Recessed 1 block inside the bark alcove so it blends seamlessly with yggdrasil_wood.
-            // Starts with Copper Bulb lit=true & Comparator scheduled to tick in 2 ticks -> pushes 2 yggdrasil_wood blocks shut.
-            int dxDoor = (int) Math.round(cx + doorR * cos);
-            int dzDoor = (int) Math.round(cz + doorR * sin);
-            int outDir = cardinalToward(cx, cz, dxDoor, dzDoor);
-            int inDir = (outDir + 2) & 3;
-            int sideDir = (outDir + 1) & 3;
-            int oppSideDir = (sideDir + 2) & 3;
-            int sx = DX[sideDir], sz = DZ[sideDir];
 
-            // Left jamb (-sideDir) & lintel (y+3) & floor (y)
-            for (int h = 1; h <= 3; h++) {
-                set(dxDoor - sx, y + h, dzDoor - sz, Kind.WALL_BARK, 0, true);
-            }
-            set(dxDoor, y, dzDoor, Kind.PLANKS, 0, true);
-            set(dxDoor, y + 1, dzDoor, Kind.AIR, 0, true);
-            set(dxDoor, y + 2, dzDoor, Kind.AIR, 0, true);
-            set(dxDoor, y + 3, dzDoor, Kind.WALL_BARK, 0, true);
-
-            // Movable 1x2 bark door blocks sitting in the right-side pocket (+1*sideDir), directly in front of the 2 Sticky Pistons
-            set(dxDoor + sx, y, dzDoor + sz, Kind.WALL_BARK, 0, true);
-            set(dxDoor + sx, y + 1, dzDoor + sz, Kind.WALL_BARK, 0, true);
-            set(dxDoor + sx, y + 2, dzDoor + sz, Kind.WALL_BARK, 0, true);
-            set(dxDoor + sx, y + 3, dzDoor + sz, Kind.WALL_BARK, 0, true);
-
-            // 2 Sticky Pistons (+2*sideDir) facing oppSideDir (toward doorway center), retracted at gen time
-            set(dxDoor + 2 * sx, y, dzDoor + 2 * sz, Kind.WALL_BARK, 0, true);
-            set(dxDoor + 2 * sx, y + 1, dzDoor + 2 * sz, Kind.STICKY_PISTON, oppSideDir, true);
-            set(dxDoor + 2 * sx, y + 2, dzDoor + 2 * sz, Kind.STICKY_PISTON, oppSideDir, true);
-            set(dxDoor + 2 * sx, y + 3, dzDoor + 2 * sz, Kind.WALL_BARK, 0, true);
-
-            // Piston power conduit (+3*sideDir): solid block at y+1 + redstone dust at y+2 powers BOTH upper & lower pistons
-            set(dxDoor + 3 * sx, y, dzDoor + 3 * sz, Kind.WALL_BARK, 0, true);
-            set(dxDoor + 3 * sx, y + 1, dzDoor + 3 * sz, Kind.WALL_BARK, 0, true);
-            set(dxDoor + 3 * sx, y + 2, dzDoor + 3 * sz, Kind.REDSTONE_WIRE, 0, true);
-            set(dxDoor + 3 * sx, y + 3, dzDoor + 3 * sz, Kind.WALL_BARK, 0, true);
-
-            // Comparator (+3*sideDir + 1*inDir) facing inDir (reads Copper Bulb at +2*inDir, outputs outDir into Redstone Wire)
-            int cmpX = dxDoor + 3 * sx + DX[inDir], cmpZ = dzDoor + 3 * sz + DZ[inDir];
-            set(cmpX, y + 1, cmpZ, Kind.WALL_BARK, 0, true);
-            set(cmpX, y + 2, cmpZ, Kind.COMPARATOR, inDir, true);
-            set(cmpX, y + 3, cmpZ, Kind.WALL_BARK, 0, true);
-
-            // Copper Bulb T-Flip-Flop (+3*sideDir + 2*inDir), starts lit=true so door closes 2 ticks after load
-            int bulbX = dxDoor + 3 * sx + 2 * DX[inDir], bulbZ = dzDoor + 3 * sz + 2 * DZ[inDir];
-            set(bulbX, y + 1, bulbZ, Kind.WALL_BARK, 0, true);
-            set(bulbX, y + 2, bulbZ, Kind.COPPER_BULB_LIT, 0, true);
-            set(bulbX, y + 3, bulbZ, Kind.WALL_BARK, 0, true);
-
-            // Inside Stone Button (mounted on right tunnel wall 2 blocks inside, connected via 1 hidden redstone wire to Copper Bulb)
-            int inWallX = dxDoor + 2 * sx + 2 * DX[inDir], inWallZ = dzDoor + 2 * sz + 2 * DZ[inDir];
-            set(inWallX, y + 1, inWallZ, Kind.WALL_BARK, 0, true);
-            set(inWallX, y + 2, inWallZ, Kind.WALL_BARK, 0, true);
-            // Redstone wire on top of inWall (y+3) or beside it: wait, button powers inWall (y+2) strongly,
-            // which is DIRECTLY orthogonally adjacent to Copper Bulb at (bulbX, y+2, bulbZ)! No wire even needed!
-            int btnInX = dxDoor + sx + 2 * DX[inDir], btnInZ = dzDoor + sz + 2 * DZ[inDir];
-            set(btnInX, y, btnInZ, Kind.PLANKS, 0, true);
-            set(btnInX, y + 1, btnInZ, Kind.AIR, 0, true);
-            set(btnInX, y + 2, btnInZ, Kind.STONE_BUTTON, oppSideDir, true);
-
-            // Outside hidden Dark Oak Button (ONLY when no Canopy Walk, so player can open the bark door from outside!)
-            if (lookout == null) {
-                // Mount Dark Oak Button on right outer bark wall 1 block outside door, wired around behind the bulb (+4*sideDir)
-                int outWallX = dxDoor + 2 * sx + DX[outDir], outWallZ = dzDoor + 2 * sz + DZ[outDir];
-                set(outWallX, y + 1, outWallZ, Kind.WALL_BARK, 0, true);
-                set(outWallX, y + 2, outWallZ, Kind.WALL_BARK, 0, true);
-                int btnOutX = dxDoor + sx + DX[outDir], btnOutZ = dzDoor + sz + DZ[outDir];
-                set(btnOutX, y, btnOutZ, Kind.PLANKS, 0, true);
-                set(btnOutX, y + 1, btnOutZ, Kind.AIR, 0, true);
-                set(btnOutX, y + 2, btnOutZ, Kind.WOOD_BUTTON, oppSideDir, true);
-                // Isolated redstone line from outWall (y+2) -> +3*sideDir+outDir -> +4*sideDir+outDir..+2*inDir -> Copper Bulb!
-                int w1x = dxDoor + 3 * sx + DX[outDir], w1z = dzDoor + 3 * sz + DZ[outDir];
-                set(w1x, y + 1, w1z, Kind.WALL_BARK, 0, true);
-                set(w1x, y + 2, w1z, Kind.REDSTONE_WIRE, 0, true);
-                for (int step = -1; step <= 2; step++) {
-                    int wx = dxDoor + 4 * sx + DX[inDir] * step;
-                    int wz = dzDoor + 4 * sz + DZ[inDir] * step;
-                    set(wx, y + 1, wz, Kind.WALL_BARK, 0, true);
-                    set(wx, y + 2, wz, Kind.REDSTONE_WIRE, 0, true);
-                    set(wx, y + 3, wz, Kind.WALL_BARK, 0, true);
+            int doorX = cx + ux * doorR, doorZ = cz + uz * doorR;
+            boolean iron = lookout != null;   // with a lookout the root door only opens from inside
+            // The bulkhead: everything across the tunnel is bark, except the doorway itself.
+            for (int w = -2; w <= 2; w++) {
+                for (int h = 1; h <= 3; h++) {
+                    int px = doorX + sideX * w, pz = doorZ + sideZ * w;
+                    if (w == 0 && h <= 2) continue;
+                    set(px, y + h, pz, Kind.WALL_BARK, 0, true);
                 }
             }
-            rootDoorX = dxDoor; rootDoorY = y + 1; rootDoorZ = dzDoor;
+            set(doorX, y, doorZ, Kind.PLANKS, 0, true);
+            set(doorX, y + 1, doorZ, iron ? Kind.IRON_DOOR_LOWER : Kind.WOOD_DOOR_LOWER, outDir, true);
+            set(doorX, y + 2, doorZ, iron ? Kind.IRON_DOOR_UPPER : Kind.WOOD_DOOR_UPPER, outDir, true);
+            if (iron) {
+                // A stone button on the bulkhead, inside: it powers that block, which touches the door.
+                int bx = doorX - ux + sideX, bz = doorZ - uz + sideZ;
+                set(bx, y + 2, bz, Kind.STONE_BUTTON, (outDir + 2) & 3, true);
+            }
+            // Lamps and banners mark the way in: on the tunnel walls, just inside the bark and beside the door.
+            for (int w : new int[]{-2, 2}) {
+                for (int rr : new int[]{doorR + 1, outerR - 2}) {
+                    int px = cx + ux * rr + sideX * w, pz = cz + uz * rr + sideZ * w;
+                    if (inWood(px, y + 2, pz)) set(px, y + 2, pz, Kind.SHROOMLIGHT, 0, true);
+                }
+            }
+            for (int w : new int[]{-1, 1}) {
+                int px = doorX + ux + sideX * w, pz = doorZ + uz + sideZ * w;
+                set(px, y + 3, pz, Kind.BANNER, outDir, true);
+            }
+
+            rootDoorX = doorX; rootDoorY = y + 1; rootDoorZ = doorZ;
         }
 
-        double chooseRootDoorAngle() {
-            List<Double> candidates = !layout.approaches.isEmpty() ? layout.approaches : List.of(0.0, 2.09, 4.19);
-            if (lookout == null) return candidates.get(0);
-            double entryAngle = Math.atan2(lookout.entryZ - layout.treeZ, lookout.entryX - layout.treeX);
-            double bestA = candidates.get(0);
-            double bestSep = -1;
-            for (double a : candidates) {
-                double sep = Math.abs(wrapAngle(a - entryAngle));
-                if (sep > bestSep) {
-                    bestSep = sep;
-                    bestA = a;
+        /** The axis closest to a main approach that stays clear of the foot of the Canopy Walk. */
+        int chooseRootDoorDir() {
+            List<Double> wanted = !layout.approaches.isEmpty() ? layout.approaches : List.of(0.0);
+            double entryAngle = lookout == null ? Double.NaN
+                : Math.atan2(lookout.entryZ - layout.treeZ, lookout.entryX - layout.treeX);
+            int best = DIR_S;
+            double bestScore = -1e9;
+            for (int dir = 0; dir < 4; dir++) {
+                double a = Math.atan2(DZ[dir], DX[dir]);
+                double off = Math.PI;
+                for (double w : wanted) off = Math.min(off, Math.abs(wrapAngle(a - w)));
+                double score = -off;
+                if (lookout != null && Math.abs(wrapAngle(a - entryAngle)) < 0.8) score -= 10;
+                // The lift column stands near the hall rim; never start the tunnel through it.
+                double liftOff = Math.abs(wrapAngle(a - Math.atan2(rootLiftZ - layout.treeZ, rootLiftX - layout.treeX)));
+                if (liftOff < 0.5) score -= 5;
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = dir;
                 }
             }
-            if (bestSep < 0.25) {
-                bestA = bestA + (wrapAngle(bestA - entryAngle) >= 0 ? 0.35 : -0.35);
-            }
-            return bestA;
+            return best;
         }
 
         // 7. Carve Root Lift (Vault Hall -> Root Hall) and Core Lift (Root Hall -> Floor 0 hub)
@@ -1258,8 +1308,12 @@ public final class HeartwoodPlan {
                 carveCylinder(coreLiftX + 0.5, coreLiftZ + 0.5, y0, 4.2, CORRIDOR_H);
                 Cell nearest = nearestCell(floorCells[0], coreLiftX, coreLiftZ);
                 if (nearest != null) {
-                    carveLine(coreLiftX, coreLiftZ, nearest.cx, nearest.cz, y0, 1, CORRIDOR_H);
                     coreLiftDir = cardinalToward(coreLiftX, coreLiftZ, nearest.cx, nearest.cz);
+                    // Lead out from the gate side, so the lift casing can never cut the passage.
+                    int tx = coreLiftX + DX[coreLiftDir] * 3, tz = coreLiftZ + DZ[coreLiftDir] * 3;
+                    carveLine(coreLiftX, coreLiftZ, tx, tz, y0, 1, CORRIDOR_H);
+                    Cell from = nearestCell(floorCells[0], tx, tz);
+                    carveLine(tx, tz, from.cx, from.cz, y0, 1, CORRIDOR_H);
                 }
                 stampWaterLift(coreLiftX, coreLiftZ, floorY[ROOT_HALL_FLOOR], y0, coreLiftDir);
                 coreLiftTopX = coreLiftX + DX[coreLiftDir] * 2;
@@ -1387,56 +1441,45 @@ public final class HeartwoodPlan {
                     features.add(new FeaturePoint(c.cx, cy, c.cz, Kind.CHEST_KEY, facing, z));
                 }
 
-                // 2) Secret Room (prefer a degree-1 dead end so sealing its mouth never disconnects anything!)
+                // 2) Secret room: a dead end whose only doorway a root curtain can seal. Every candidate is walked
+                // afterwards; one that can still be reached around the curtain is undone and the next one tried.
                 boolean placedSecret = false;
-                for (int i = cursor; i < deadEnds.size(); i++) {
-                    int[] pick = deadEnds.get(i);
-                    int f = pick[0];
-                    Cell c = floorCells[f].get(pick[1]);
-                    if (c.neighbors.size() != 1) continue;
-                    Cell nb = floorCells[f].get(c.neighbors.get(0));
-                    int mx = (c.cx + nb.cx) / 2, mz = (c.cz + nb.cz) / 2;
-                    int fy = floorY[f];
-                    if (hasStairUp[f] && Math.hypot(mx - stairUpX[f], mz - stairUpZ[f]) < 6.0) continue;
-                    if (hasStairDown[f] && Math.hypot(mx - stairDownX[f], mz - stairDownZ[f]) < 6.0) continue;
-                    if (!canPlaceFlammable(mx, fy + 1, mz)) continue;
-                    // Seal mouth with 2-block-thick mangrove_roots curtain + moss_carpet clue on outside
-                    int dirOut = cardinalToward(c.cx, c.cz, nb.cx, nb.cz);
-                    int perpX = Math.abs(DX[dirOut]) == 1 ? 0 : 1;
-                    int perpZ = Math.abs(DZ[dirOut]) == 1 ? 0 : 1;
-                    for (int t = 0; t <= 1; t++) {
-                        for (int s = -1; s <= 1; s++) {
-                            int rx = mx + DX[dirOut] * t + perpX * s;
-                            int rz = mz + DZ[dirOut] * t + perpZ * s;
-                            for (int h = 1; h <= CORRIDOR_H; h++) {
-                                if (get(rx, fy + h, rz) == Kind.AIR && (lockGrid[idx(rx, fy + h, rz)] & 1) == 0) {
-                                    set(rx, fy + h, rz, Kind.MANGROVE_ROOTS, 0, true);
-                                }
+                for (int attempt = 0; attempt < 2 && !placedSecret; attempt++) {
+                    for (int i = cursor; i < pool.size() && !placedSecret; i++) {
+                        int[] pick = pool.get(i);
+                        int f = pick[0];
+                        Cell c = floorCells[f].get(pick[1]);
+                        Edge way = onlyLink(f, c.id);
+                        if (way == null || Double.isNaN(way.angle)) continue;
+                        int fy = floorY[f];
+                        List<int[]> plug = curtain(f, way);
+                        // The first pass also keeps clear of the other flammable things.
+                        if (plug.isEmpty() || attempt == 0 && !canPlaceFlammable(plug.get(0)[0], fy + 1, plug.get(0)[2])) continue;
+                        int before = walkFloor(f).size();
+                        for (int[] p : plug) set(p[0], p[1], p[2], Kind.MANGROVE_ROOTS, 0, false);
+                        Set<Long> after = walkFloor(f);
+                        // Sealed means the chest is out of reach, and nothing but the little room behind the curtain went with it.
+                        if (nearReached(after, c.cx, c.cz) || before - after.size() > SECRET_ROOM_MAX) {
+                            for (int[] p : plug) set(p[0], p[1], p[2], Kind.AIR, 0, false);
+                            continue;
+                        }
+                        int dirOut = cardinalToward(c.cx, c.cz, floorCells[f].get(way.a == c.id ? way.b : way.a).cx,
+                            floorCells[f].get(way.a == c.id ? way.b : way.a).cz);
+                        set(c.cx, fy + 1, c.cz, Kind.CHEST_SECRET, dirOut | (zi << 2), true);
+                        features.add(new FeaturePoint(c.cx, fy + 1, c.cz, Kind.CHEST_SECRET, dirOut, z));
+                        secretCurtainCenters.add(new int[]{plug.get(0)[0], fy + 1, plug.get(0)[2]});
+                        // Moss carpet on the outside of the curtain is the clue.
+                        for (int[] p : plug) {
+                            int ox = p[0] + DX[dirOut], oz = p[2] + DZ[dirOut];
+                            if (p[1] == fy + 1 && get(ox, fy + 1, oz) == Kind.AIR && get(ox, fy, oz) == Kind.PLANKS) {
+                                set(ox, fy + 1, oz, Kind.MOSS_CARPET, 0, true);
                             }
                         }
+                        flammableSpots.add(new int[]{plug.get(0)[0], fy + 1, plug.get(0)[2]});
+                        c.isSecret = true;
+                        pool.remove(i);
+                        placedSecret = true;
                     }
-                    // Moss carpet clue outside curtain
-                    int clueX = mx + DX[dirOut] * 2, clueZ = mz + DZ[dirOut] * 2;
-                    if (get(clueX, fy + 1, clueZ) == Kind.AIR) {
-                        set(clueX, fy + 1, clueZ, Kind.MOSS_CARPET, 0, true);
-                    }
-                    // Secret chest inside
-                    set(c.cx, fy + 1, c.cz, Kind.CHEST_SECRET, dirOut, true);
-                    features.add(new FeaturePoint(c.cx, fy + 1, c.cz, Kind.CHEST_SECRET, dirOut, z));
-                    secretCurtainCenters.add(new int[]{mx, fy + 1, mz});
-                    flammableSpots.add(new int[]{mx, fy + 1, mz});
-                    c.isSecret = true;
-                    pool.remove(pick);
-                    placedSecret = true;
-                    break;
-                }
-                // Fallback secret chest if all dead ends were too close to a lift gate
-                if (!placedSecret && cursor < pool.size()) {
-                    int[] pick = pool.get(cursor++);
-                    Cell c = floorCells[pick[0]].get(pick[1]);
-                    int fy = floorY[pick[0]];
-                    set(c.cx, fy + 1, c.cz, Kind.CHEST_SECRET, DIR_S, true);
-                    features.add(new FeaturePoint(c.cx, fy + 1, c.cz, Kind.CHEST_SECRET, DIR_S, z));
                 }
 
                 // 3) 5 Common Chests
@@ -1481,6 +1524,90 @@ public final class HeartwoodPlan {
             }
         }
 
+        /** The single doorway of a dead-end cell, or null when the cell has none or several. */
+        Edge onlyLink(int f, int cell) {
+            Edge found = null;
+            for (Edge e : floorLinks[f]) {
+                if (e.a != cell && e.b != cell) continue;
+                if (found != null) return null;
+                found = e;
+            }
+            return found;
+        }
+
+        /** The open blocks of a doorway, two blocks deep: what the root curtain fills. */
+        List<int[]> curtain(int f, Edge way) {
+            Cell a = floorCells[f].get(way.a), b = floorCells[f].get(way.b);
+            double ux = Math.cos(way.angle), uz = Math.sin(way.angle);
+            int fy = floorY[f];
+            double mid = (a.r + b.r) / 2.0;
+            double px = centerX[f] + (way.radial ? mid : a.r) * ux, pz = centerZ[f] + (way.radial ? mid : a.r) * uz;
+            List<int[]> out = new ArrayList<>();
+            for (int x = (int) Math.floor(px) - 3; x <= (int) Math.floor(px) + 3; x++) {
+                for (int z = (int) Math.floor(pz) - 3; z <= (int) Math.floor(pz) + 3; z++) {
+                    double dx = x + 0.5 - centerX[f], dz = z + 0.5 - centerZ[f];
+                    double along = dx * ux + dz * uz, across = -dx * uz + dz * ux;
+                    boolean inside = way.radial
+                        ? Math.abs(along - mid) <= 1.0 && Math.abs(across) <= CORRIDOR_HALF_W + 1.0
+                        : Math.abs(across) <= 1.0 && Math.abs(Math.hypot(dx, dz) - a.r) <= CORRIDOR_HALF_W + 1.0 && along > 0;
+                    if (!inside) continue;
+                    for (int h = 1; h <= CORRIDOR_H; h++) {
+                        if (get(x, fy + h, z) == Kind.AIR && (lockGrid[idx(x, fy + h, z)] & 1) == 0) out.add(new int[]{x, fy + h, z});
+                    }
+                }
+            }
+            return out;
+        }
+
+        /** Most foot positions a curtain may cut off: one cell of a ring. */
+        static final int SECRET_ROOM_MAX = 70;
+
+        /** Every foot position of floor f that can be walked to from where the player arrives on it. */
+        Set<Long> walkFloor(int f) {
+            int y = floorY[f] + 1;
+            List<int[]> from = new ArrayList<>();
+            if (hasStairUp[f]) from.add(new int[]{stairUpX[f], stairUpZ[f]});
+            else if (f == 0 && hasCoreLift) from.add(new int[]{coreLiftTopX, coreLiftTopZ});
+            else if (hasStairDown[f]) from.add(new int[]{stairDownX[f], stairDownZ[f]});
+            ArrayDeque<int[]> q = new ArrayDeque<>();
+            Set<Long> seen = new HashSet<>();
+            // Start from every open block around the way in.
+            for (int[] s : from) {
+                for (int dx = -4; dx <= 4; dx++) {
+                    for (int dz = -4; dz <= 4; dz++) {
+                        if (standable(s[0] + dx, y, s[1] + dz) && seen.add(pairKey2(s[0] + dx, s[1] + dz))) q.add(new int[]{s[0] + dx, s[1] + dz});
+                    }
+                }
+            }
+            while (!q.isEmpty()) {
+                int[] p = q.poll();
+                for (int d = 0; d < 4; d++) {
+                    int nx = p[0] + DX[d], nz = p[1] + DZ[d];
+                    if (standable(nx, y, nz) && seen.add(pairKey2(nx, nz))) q.add(new int[]{nx, nz});
+                }
+            }
+            return seen;
+        }
+
+        private static boolean nearReached(Set<Long> reached, int x, int z) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (Math.abs(dx) + Math.abs(dz) <= 1 && reached.contains(pairKey2(x + dx, z + dz))) return true;
+                }
+            }
+            return false;
+        }
+
+        private static long pairKey2(int x, int z) {
+            return ((long) x << 32) ^ (z & 0xFFFFFFFFL);
+        }
+
+        private boolean standable(int x, int y, int z) {
+            Kind feet = get(x, y, z), head = get(x, y + 1, z);
+            return (feet == Kind.AIR || feet == Kind.MOSS_CARPET || feet == Kind.COBWEB)
+                && (head == Kind.AIR || head == Kind.COBWEB || head == Kind.HANGING_ROOTS);
+        }
+
         boolean canPlaceFlammable(int x, int y, int z) {
             for (int[] p : flammableSpots) {
                 int hDist = Math.max(Math.abs(x - p[0]), Math.abs(z - p[2]));
@@ -1488,6 +1615,49 @@ public final class HeartwoodPlan {
                 if (hDist < FLAMMABLE_H_GAP && vDist < FLAMMABLE_V_GAP) return false;
             }
             return true;
+        }
+
+        /** The last stretch before each stair down has a green light in the floor every third block. */
+        void placeGuideLights() {
+            for (int f = 0; f < FLOORS; f++) {
+                if (f == ROOT_HALL_FLOOR || f == VAULT_HALL_FLOOR || !hasStairDown[f] || !hasStairUp[f]) continue;
+                int y = floorY[f] + 1;
+                // Walk outward from the stair down; the first block found beside the stair up closes the path.
+                Map<Long, int[]> parent = new HashMap<>();
+                ArrayDeque<int[]> q = new ArrayDeque<>();
+                for (int dx = -4; dx <= 4; dx++) {
+                    for (int dz = -4; dz <= 4; dz++) {
+                        int x = stairDownX[f] + dx, z = stairDownZ[f] + dz;
+                        if (standable(x, y, z) && !parent.containsKey(pairKey2(x, z))) {
+                            parent.put(pairKey2(x, z), null);
+                            q.add(new int[]{x, z});
+                        }
+                    }
+                }
+                int[] end = null;
+                while (!q.isEmpty() && end == null) {
+                    int[] p = q.poll();
+                    if (Math.abs(p[0] - stairUpX[f]) <= 4 && Math.abs(p[1] - stairUpZ[f]) <= 4) {
+                        end = p;
+                        break;
+                    }
+                    for (int d = 0; d < 4; d++) {
+                        int nx = p[0] + DX[d], nz = p[1] + DZ[d];
+                        if (standable(nx, y, nz) && !parent.containsKey(pairKey2(nx, nz))) {
+                            parent.put(pairKey2(nx, nz), p);
+                            q.add(new int[]{nx, nz});
+                        }
+                    }
+                }
+                List<int[]> path = new ArrayList<>();
+                for (int[] p = end; p != null; p = parent.get(pairKey2(p[0], p[1]))) path.add(p);
+                // path runs from the stair up to the stair down; only its last twelve blocks are lit
+                for (int i = path.size() - 1, step = 0; i >= 0 && step <= 12; i--, step++) {
+                    int[] p = path.get(i);
+                    if (step % 3 != 2 || get(p[0], floorY[f], p[1]) != Kind.PLANKS) continue;
+                    set(p[0], floorY[f], p[1], Kind.GUIDE_LIGHT, 0, true);
+                }
+            }
         }
 
         // 9. Skin 1-block wall around all carved interior air according to zone
@@ -1532,16 +1702,16 @@ public final class HeartwoodPlan {
 
         boolean isOpenInterior(Kind k) {
             return k == Kind.AIR || k == Kind.MOSS_CARPET || k == Kind.COBWEB || k == Kind.HANGING_ROOTS
-                || k == Kind.STONE_BUTTON || k == Kind.WOOD_BUTTON || k == Kind.FENCE_GATE || k == Kind.BUBBLE_COLUMN;
+                || k == Kind.STONE_BUTTON || k == Kind.WOOD_BUTTON || k == Kind.BANNER || k == Kind.FENCE_GATE || k == Kind.BUBBLE_COLUMN;
         }
 
         boolean isLightSource(Kind k) {
-            return k == Kind.SHROOMLIGHT || k == Kind.FROGLIGHT;
+            return k == Kind.SHROOMLIGHT || k == Kind.FROGLIGHT || k == Kind.GUIDE_LIGHT;
         }
 
         boolean isLightTransparent(Kind k) {
             return k == Kind.AIR || k == Kind.BUBBLE_COLUMN || k == Kind.FENCE_GATE || k == Kind.MOSS_CARPET
-                || k == Kind.COBWEB || k == Kind.HANGING_ROOTS || k == Kind.STONE_BUTTON
+                || k == Kind.COBWEB || k == Kind.HANGING_ROOTS || k == Kind.STONE_BUTTON || k == Kind.BANNER
                 || k == Kind.STAIRS || k == Kind.GLASS
                 || k == Kind.IRON_DOOR_LOWER || k == Kind.IRON_DOOR_UPPER
                 || k == Kind.WOOD_DOOR_LOWER || k == Kind.WOOD_DOOR_UPPER
@@ -1551,7 +1721,7 @@ public final class HeartwoodPlan {
         }
 
         boolean isWalkableSupport(Kind k) {
-            return k == Kind.PLANKS || k == Kind.STAIRS || k == Kind.PLINTH_STONE || k == Kind.SOUL_SAND;
+            return k == Kind.PLANKS || k == Kind.STAIRS || k == Kind.PLINTH_STONE || k == Kind.SOUL_SAND || k == Kind.GUIDE_LIGHT;
         }
 
         // 10. S2 Lighting Pass: place zone lights + exact 3D BFS light propagation until 0 standing positions are dark
