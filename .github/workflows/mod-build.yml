@@ -53,7 +53,7 @@ jobs:
             tools/heartwood/HeartwoodVerify.java
           java -Xmx2g -cp "$RUNNER_TEMP/heartwood-verify" forest.yggdrasil.HeartwoodVerify 8
       - name: Verify Layer 2 Minecraft 1.21.1 integration baseline, CanopyWalk, and Perf/Save audit
-        run: ./gradlew checkIntegrationBaseline checkCanopy checkPerfAndSaveAudit --no-daemon
+        run: ./gradlew checkIntegrationBaseline checkCanopy checkHeartwoodWalk checkPerfAndSaveAudit --no-daemon
       - name: Verify offline village jigsaw and stronghold data check (seed 12345)
         run: ./gradlew checkOfflineVillage --no-daemon
 

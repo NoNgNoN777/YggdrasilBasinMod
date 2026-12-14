@@ -138,7 +138,7 @@ public final class HeartwoodVerify {
         HeartwoodPlan.Kind k = grid.get(packPos(x, y, z));
         if (k == null) return false;
         return switch (k) {
-            case AIR, BUBBLE_COLUMN, FENCE_GATE, MOSS_CARPET, COBWEB, HANGING_ROOTS, STONE_BUTTON, WOOD_BUTTON,
+            case AIR, BUBBLE_COLUMN, FENCE_GATE, MOSS_CARPET, COBWEB, HANGING_ROOTS, STONE_BUTTON, WOOD_BUTTON, BANNER,
                  IRON_DOOR_LOWER, IRON_DOOR_UPPER, WOOD_DOOR_LOWER, WOOD_DOOR_UPPER -> true;
             default -> false;
         };
@@ -148,7 +148,7 @@ public final class HeartwoodVerify {
         HeartwoodPlan.Kind k = grid.get(packPos(x, y, z));
         if (k == null) return false;
         return switch (k) {
-            case PLANKS, STAIRS, PLINTH_STONE, SOUL_SAND, BUBBLE_COLUMN,
+            case PLANKS, STAIRS, PLINTH_STONE, SOUL_SAND, BUBBLE_COLUMN, GUIDE_LIGHT,
                  WALL_BARK, WALL_STRIPPED, WALL_MOSS, SHROOMLIGHT, FROGLIGHT -> true;
             default -> false;
         };
