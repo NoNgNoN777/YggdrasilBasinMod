@@ -72,7 +72,6 @@ public final class HeartwoodPlan {
         WOOD_DOOR_LOWER,   // meta = facing (0..3)
         WOOD_DOOR_UPPER,   // meta = facing (0..3)
         STONE_BUTTON,      // meta = facing (0..3)
-        WOOD_BUTTON,       // meta = facing (0..3)
         BANNER,            // meta = facing (0..3); a green wall banner marking the root door
         GUIDE_LIGHT,       // floor light leading to the stairs down
         CHEST_KEY,         // meta = facing (0..3)
@@ -513,9 +512,9 @@ public final class HeartwoodPlan {
                 stairUpZ[0] = (int) Math.round(centerZ[0] + entryR * Math.sin(a));
                 hasStairUp[0] = true;
             } else {
-                // Core lift hub on floor 0 connects radially to ring 0
-                stairUpX[0] = (int) Math.round(centerX[0]);
-                stairUpZ[0] = (int) Math.round(centerZ[0] + 10);
+                // The player arrives by the core lift, so the way down is the cell farthest from it.
+                stairUpX[0] = coreLiftX;
+                stairUpZ[0] = coreLiftZ;
                 hasStairUp[0] = false;
             }
 
@@ -911,7 +910,7 @@ public final class HeartwoodPlan {
                         if (Math.abs(d - ring.getKey()) > CORRIDOR_HALF_W + 0.5) continue;
                         for (Cell c : ring.getValue()) {
                             if (a < c.a0 || a >= c.a1) continue;
-                            if (walled(cells, ring.getValue(), c, a, d, open)) continue;
+                            if (walled(ring.getValue(), c, a, d, open)) continue;
                             set(x, y, z, Kind.PLANKS);
                             for (int dy = 1; dy <= CORRIDOR_H; dy++) set(x, y + dy, z, Kind.AIR);
                         }
@@ -921,7 +920,7 @@ public final class HeartwoodPlan {
         }
 
         /** Whether (angle a, radius d) lies in the wall on either end of cell c. */
-        private boolean walled(List<Cell> cells, List<Cell> ring, Cell c, double a, double d, Set<Long> open) {
+        private boolean walled(List<Cell> ring, Cell c, double a, double d, Set<Long> open) {
             for (int side = 0; side < 2; side++) {
                 double boundary = side == 0 ? c.a0 : c.a1;
                 if (Math.abs(wrapAngle(a - boundary)) * d >= WALL_HALF) continue;
@@ -1455,7 +1454,9 @@ public final class HeartwoodPlan {
                         List<int[]> plug = curtain(f, way);
                         // The first pass also keeps clear of the other flammable things.
                         if (plug.isEmpty() || attempt == 0 && !canPlaceFlammable(plug.get(0)[0], fy + 1, plug.get(0)[2])) continue;
-                        int before = walkFloor(f).size();
+                        Set<Long> reached = walkFloor(f);
+                        if (!nearReached(reached, c.cx, c.cz)) continue;   // a room nobody could enter even with the curtain gone
+                        int before = reached.size();
                         for (int[] p : plug) set(p[0], p[1], p[2], Kind.MANGROVE_ROOTS, 0, false);
                         Set<Long> after = walkFloor(f);
                         // Sealed means the chest is out of reach, and nothing but the little room behind the curtain went with it.
@@ -1463,6 +1464,8 @@ public final class HeartwoodPlan {
                             for (int[] p : plug) set(p[0], p[1], p[2], Kind.AIR, 0, false);
                             continue;
                         }
+                        // Settled: lock it, so the lighting pass cannot put a lamp in the curtain.
+                        for (int[] p : plug) set(p[0], p[1], p[2], Kind.MANGROVE_ROOTS, 0, true);
                         int dirOut = cardinalToward(c.cx, c.cz, floorCells[f].get(way.a == c.id ? way.b : way.a).cx,
                             floorCells[f].get(way.a == c.id ? way.b : way.a).cz);
                         set(c.cx, fy + 1, c.cz, Kind.CHEST_SECRET, dirOut | (zi << 2), true);
@@ -1603,8 +1606,8 @@ public final class HeartwoodPlan {
         }
 
         private boolean standable(int x, int y, int z) {
-            Kind feet = get(x, y, z), head = get(x, y + 1, z);
-            return (feet == Kind.AIR || feet == Kind.MOSS_CARPET || feet == Kind.COBWEB)
+            Kind feet = get(x, y, z), head = get(x, y + 1, z), floor = get(x, y - 1, z);
+            return floor != null && isWalkableSupport(floor) && (feet == Kind.AIR || feet == Kind.MOSS_CARPET || feet == Kind.COBWEB)
                 && (head == Kind.AIR || head == Kind.COBWEB || head == Kind.HANGING_ROOTS);
         }
 
@@ -1620,9 +1623,12 @@ public final class HeartwoodPlan {
         /** The last stretch before each stair down has a green light in the floor every third block. */
         void placeGuideLights() {
             for (int f = 0; f < FLOORS; f++) {
-                if (f == ROOT_HALL_FLOOR || f == VAULT_HALL_FLOOR || !hasStairDown[f] || !hasStairUp[f]) continue;
+                if (f == ROOT_HALL_FLOOR || f == VAULT_HALL_FLOOR || !hasStairDown[f]) continue;
+                boolean byLift = f == 0 && hasCoreLift;
+                if (!byLift && !hasStairUp[f]) continue;
+                int inX = byLift ? coreLiftTopX : stairUpX[f], inZ = byLift ? coreLiftTopZ : stairUpZ[f];
                 int y = floorY[f] + 1;
-                // Walk outward from the stair down; the first block found beside the stair up closes the path.
+                // Walk outward from the stair down; the first block found beside the way in closes the path.
                 Map<Long, int[]> parent = new HashMap<>();
                 ArrayDeque<int[]> q = new ArrayDeque<>();
                 for (int dx = -4; dx <= 4; dx++) {
@@ -1637,7 +1643,7 @@ public final class HeartwoodPlan {
                 int[] end = null;
                 while (!q.isEmpty() && end == null) {
                     int[] p = q.poll();
-                    if (Math.abs(p[0] - stairUpX[f]) <= 4 && Math.abs(p[1] - stairUpZ[f]) <= 4) {
+                    if (Math.abs(p[0] - inX) <= 4 && Math.abs(p[1] - inZ) <= 4) {
                         end = p;
                         break;
                     }
@@ -1652,10 +1658,19 @@ public final class HeartwoodPlan {
                 List<int[]> path = new ArrayList<>();
                 for (int[] p = end; p != null; p = parent.get(pairKey2(p[0], p[1]))) path.add(p);
                 // path runs from the stair up to the stair down; only its last twelve blocks are lit
+                boolean lit = false;
                 for (int i = path.size() - 1, step = 0; i >= 0 && step <= 12; i--, step++) {
                     int[] p = path.get(i);
                     if (step % 3 != 2 || get(p[0], floorY[f], p[1]) != Kind.PLANKS) continue;
                     set(p[0], floorY[f], p[1], Kind.GUIDE_LIGHT, 0, true);
+                    lit = true;
+                }
+                // Stairs only a step or two from the way in still get their marker.
+                for (int i = 0; i < path.size() && !lit; i++) {
+                    int[] p = path.get(i);
+                    if (get(p[0], floorY[f], p[1]) != Kind.PLANKS) continue;
+                    set(p[0], floorY[f], p[1], Kind.GUIDE_LIGHT, 0, true);
+                    lit = true;
                 }
             }
         }
@@ -1702,7 +1717,7 @@ public final class HeartwoodPlan {
 
         boolean isOpenInterior(Kind k) {
             return k == Kind.AIR || k == Kind.MOSS_CARPET || k == Kind.COBWEB || k == Kind.HANGING_ROOTS
-                || k == Kind.STONE_BUTTON || k == Kind.WOOD_BUTTON || k == Kind.BANNER || k == Kind.FENCE_GATE || k == Kind.BUBBLE_COLUMN;
+                || k == Kind.STONE_BUTTON || k == Kind.BANNER || k == Kind.FENCE_GATE || k == Kind.BUBBLE_COLUMN;
         }
 
         boolean isLightSource(Kind k) {

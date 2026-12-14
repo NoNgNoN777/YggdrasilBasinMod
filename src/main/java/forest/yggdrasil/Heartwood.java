@@ -171,8 +171,6 @@ final class Heartwood {
                 .setValue(DoorBlock.FACING, dir).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER);
             case STONE_BUTTON -> Blocks.STONE_BUTTON.defaultBlockState()
                 .setValue(ButtonBlock.FACE, AttachFace.WALL).setValue(ButtonBlock.FACING, dir);
-            case WOOD_BUTTON -> Blocks.DARK_OAK_BUTTON.defaultBlockState()
-                .setValue(ButtonBlock.FACE, AttachFace.WALL).setValue(ButtonBlock.FACING, dir);
             case BANNER -> Blocks.GREEN_WALL_BANNER.defaultBlockState()
                 .setValue(net.minecraft.world.level.block.WallBannerBlock.FACING, dir);
             case GUIDE_LIGHT -> Blocks.VERDANT_FROGLIGHT.defaultBlockState();

@@ -26,7 +26,7 @@ public class HeartwoodWalkCheck {
         var k = grid[i];
         if (k == null) return !wood[i] && y > base;
         return switch (k) {
-            case AIR, FENCE_GATE, MOSS_CARPET, COBWEB, HANGING_ROOTS, STONE_BUTTON, WOOD_BUTTON, BANNER -> true;
+            case AIR, FENCE_GATE, MOSS_CARPET, COBWEB, HANGING_ROOTS, STONE_BUTTON, BANNER -> true;
             case MANGROVE_ROOTS -> secretOpen;
             default -> false;
         };
@@ -38,7 +38,7 @@ public class HeartwoodWalkCheck {
         var k = grid[i];
         if (k == null) return wood[i] || y <= base;
         return switch (k) {
-            case AIR, FENCE_GATE, MOSS_CARPET, COBWEB, HANGING_ROOTS, STONE_BUTTON, WOOD_BUTTON, BANNER, BUBBLE_COLUMN, MANGROVE_ROOTS -> false;
+            case AIR, FENCE_GATE, MOSS_CARPET, COBWEB, HANGING_ROOTS, STONE_BUTTON, BANNER, BUBBLE_COLUMN, MANGROVE_ROOTS -> false;
             default -> true;
         };
     }
@@ -73,8 +73,8 @@ public class HeartwoodWalkCheck {
         net.minecraft.SharedConstants.tryDetectVersion(); net.minecraft.server.Bootstrap.bootStrap();
         BasinLayout.useRules(VillageSite.Rules.TOWNS);
         Map<String, Integer> bad = new TreeMap<>(); Map<String, String> ex = new TreeMap<>(); int basins = 0, walks = 0;
-        List<Integer> way = new ArrayList<>(), ms = new ArrayList<>(), edits = new ArrayList<>(), common = new ArrayList<>(), fights = new ArrayList<>(), keyFloor = new ArrayList<>();
-        Map<Integer, Integer> forced = new TreeMap<>(); int lightsFloor = 0, lights = 0; long wallTotal = 0, wallOpen = 0;
+        List<Integer> way = new ArrayList<>(), ms = new ArrayList<>(), edits = new ArrayList<>(), common = new ArrayList<>(), fights = new ArrayList<>();
+        int lightsFloor = 0, lights = 0; long wallTotal = 0, wallOpen = 0;
         for (long seed : new Random(Long.parseLong(a[1])).longs(Integer.parseInt(a[0])).toArray()) {
             BasinLayout.useBiomes(seed, Preview.fakeBiomes(seed));
             for (int gx = -2; gx <= 2; gx++) for (int gz = -2; gz <= 2; gz++) {
@@ -112,11 +112,19 @@ public class HeartwoodWalkCheck {
                 int sx = p.startX, sy = p.startY, sz = p.startZ; int[] d = walk(sx, sy, sz);
                 if (d[id(sx, sy, sz)] < 0) b.add("cannot stand at start " + (look != null ? "(lookout)" : "(lift)"));
                 int v = near(d, p.vaultX, p.vaultY, p.vaultZ); if (v < 0) b.add("vault not reached"); else way.add(v);
+                secretOpen = true; int[] broken = walk(sx, sy, sz); secretOpen = false;
+                if (look == null) {
+                    boolean guided = false;
+                    for (int z = z0; z < z0 + n && !guided; z++) for (int x = x0; x < x0 + n; x++) if (grid[id(x, base + 96, z)] == HeartwoodPlan.Kind.GUIDE_LIGHT) { guided = true; break; }
+                    if (!guided) b.add("floor 1 has no guide lights");
+                }
                 int com = 0, fi = 0, sec = 0;
                 for (var f : p.features) switch (f.kind()) {
                     case CHEST_KEY -> { if (near(d, f.x(), f.y(), f.z()) < 0) b.add("key chest not reached"); }
                     case CHEST_COMMON -> { com++; if (near(d, f.x(), f.y(), f.z()) < 0) b.add("common chest not reached"); }
-                    case CHEST_SECRET -> { sec++; boolean leak = false; for (int[] q : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (in(f.x() + q[0], f.y(), f.z() + q[1]) && d[id(f.x() + q[0], f.y(), f.z() + q[1])] >= 0) leak = true; if (leak) b.add("secret chest reachable without breaking the curtain"); }
+                    case CHEST_SECRET -> { sec++; boolean leak = false; for (int[] q : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (in(f.x() + q[0], f.y(), f.z() + q[1]) && d[id(f.x() + q[0], f.y(), f.z() + q[1])] >= 0) leak = true; if (leak) b.add("secret chest reachable without breaking the curtain");
+                        boolean entered = false; for (int[] q : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (in(f.x() + q[0], f.y(), f.z() + q[1]) && broken[id(f.x() + q[0], f.y(), f.z() + q[1])] >= 0) entered = true;
+                        if (!entered) b.add("secret chest not reachable after breaking the curtain"); }
                     case SPAWNER_DRY, SPAWNER_SAP, SPAWNER_SUBROOT -> { fi++; if (near(d, f.x(), f.y(), f.z()) < 0) b.add("fight room not reached"); }
                     default -> { }
                 }
@@ -146,7 +154,6 @@ public class HeartwoodWalkCheck {
                     for (int[] q : new int[][] {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}) { int i = id(x + q[0], y + q[1], z + q[2]); if (grid[i] == null && !wood[i] && !walkSolid[i] && y > base) holes++; }
                 }
                 if (holes > 0) b.add("hole in the bark");
-                // Redstone: is the outside button line joined to the piston line?
                 for (String k : b) { bad.merge(k, 1, Integer::sum); ex.putIfAbsent(k, seed + "/" + gx + "/" + gz); }
             }
         }
