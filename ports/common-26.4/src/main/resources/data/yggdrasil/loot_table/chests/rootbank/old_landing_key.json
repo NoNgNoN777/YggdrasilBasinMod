@@ -27,7 +27,7 @@
                   { "pattern": "minecraft:triangle_bottom", "color": "brown" },
                   { "pattern": "minecraft:triangles_bottom", "color": "blue" }
                 ],
-                "minecraft:item_name": "{\"translate\":\"item.yggdrasil.rootbank_banner\"}"
+                "minecraft:item_name": { "translate": "item.yggdrasil.rootbank_banner" }
               }
             }
           ]
@@ -49,7 +49,7 @@
                   "title": "Old landing log",
                   "author": "Harbourmaster",
                   "pages": [
-                    { "raw": "{\"translate\":\"book.yggdrasil.old_landing\"}" }
+                    { "raw": { "translate": "book.yggdrasil.old_landing" } }
                   ]
                 }
               }

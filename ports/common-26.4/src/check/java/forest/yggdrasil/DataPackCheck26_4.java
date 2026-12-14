@@ -281,6 +281,10 @@ public final class DataPackCheck26_4 {
                         try (InputStream in = zf.getInputStream(e)) {
                             json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
                         }
+                        if (json.contains("\\\"translate\\\"")) {
+                            System.err.println("LOOT_FAIL " + name + ": stringified JSON text component (MC 26.4 requires JSON object {\"translate\":...})");
+                            failures++;
+                        }
                         var parsed = LootTable.DIRECT_CODEC.parse(jsonOps, JsonParser.parseString(json));
                         if (parsed.error().isPresent()) {
                             System.err.println("LOOT_FAIL " + name + ": " + parsed.error().get().message());
@@ -367,14 +371,16 @@ public final class DataPackCheck26_4 {
         } else if (name.contains("/spawner_")) {
             int range = beNbt.getIntOr("required_player_range", -1);
             if (range != 10) throw new AssertionError(name + ": expected required_player_range=10, got " + range);
-            var cfgTag = beNbt.get("normal_config");
-            if (cfgTag == null) throw new AssertionError(name + ": missing normal_config tag");
-            var cfg = net.minecraft.world.level.block.entity.trialspawner.TrialSpawnerConfig.DIRECT_CODEC.parse(nbtOps, cfgTag).getOrThrow();
-            if (cfg.spawnPotentialsDefinition().isEmpty()) {
-                throw new AssertionError(name + ": empty spawn_potentials");
-            }
-            if (cfg.lootTablesToEject().isEmpty()) {
-                throw new AssertionError(name + ": empty loot_tables_to_eject");
+            for (String cfgKey : List.of("normal_config", "ominous_config")) {
+                var cfgTag = beNbt.get(cfgKey);
+                if (cfgTag == null) throw new AssertionError(name + ": missing " + cfgKey + " tag");
+                var cfg = net.minecraft.world.level.block.entity.trialspawner.TrialSpawnerConfig.DIRECT_CODEC.parse(nbtOps, cfgTag).getOrThrow();
+                if (cfg.spawnPotentialsDefinition().isEmpty()) {
+                    throw new AssertionError(name + ": empty spawn_potentials in " + cfgKey);
+                }
+                if (cfg.lootTablesToEject().isEmpty()) {
+                    throw new AssertionError(name + ": empty loot_tables_to_eject in " + cfgKey);
+                }
             }
         }
     }

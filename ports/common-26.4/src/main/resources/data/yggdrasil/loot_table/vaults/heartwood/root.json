@@ -41,7 +41,7 @@
                   { "pattern": "minecraft:triangle_bottom", "color": "brown" },
                   { "pattern": "minecraft:triangles_bottom", "color": "blue" }
                 ],
-                "minecraft:item_name": "{\"translate\":\"item.yggdrasil.rootbank_banner\"}"
+                "minecraft:item_name": { "translate": "item.yggdrasil.rootbank_banner" }
               }
             }
           ]
@@ -65,7 +65,7 @@
             {
               "type": "minecraft:set_components",
               "components": {
-                "minecraft:item_name": "{\"translate\":\"item.yggdrasil.root_splitter\"}"
+                "minecraft:item_name": { "translate": "item.yggdrasil.root_splitter" }
               }
             }
           ]
@@ -84,7 +84,7 @@
             {
               "type": "minecraft:set_components",
               "components": {
-                "minecraft:item_name": "{\"translate\":\"item.yggdrasil.boatman_boots\"}"
+                "minecraft:item_name": { "translate": "item.yggdrasil.boatman_boots" }
               }
             }
           ]
@@ -103,7 +103,7 @@
             {
               "type": "minecraft:set_components",
               "components": {
-                "minecraft:item_name": "{\"translate\":\"item.yggdrasil.sapwood_bow\"}"
+                "minecraft:item_name": { "translate": "item.yggdrasil.sapwood_bow" }
               }
             }
           ]
