@@ -235,6 +235,7 @@ abstract class StructureMixin {
 คนทำแพ็กเพิ่มโครงสร้างใต้ดินอื่นที่อยากให้กดลงได้ หรือใช้ `replace: true` ตัดออก
 
 **S2.2 `sinkStronghold`**
+- เพิ่มพารามิเตอร์ให้รับ `RegistryAccess access` (ฝั่ง 1.21.1) หรือ `Holder<Structure> holder` (ฝั่ง 26.4) จาก `StructureMixin` ซึ่งมีตัวแปรนี้อยู่แล้วทั้งสองรุ่น
 - เปลี่ยนเงื่อนไข `structure instanceof StrongholdStructure` เป็น `instanceof StrongholdStructure || holder.is(SINK_UNDER_BASIN)`
 - คง `generator != overworld` (กัน end_castle ของ Fantasy) และ `start.isValid()` ไว้
 - การกดใช้ `piece.move(0, -drop, 0)` เหมือนเดิม
@@ -247,7 +248,7 @@ abstract class StructureMixin {
 - วานิลลา: คงแบบเดิม (`StrongholdPieces.PortalRoom`)
 - โครงสร้างอื่นใน `#yggdrasil:sink_under_basin`: **หลบทุกชิ้นของ start** เพราะเดาชื่อชิ้นจากมอดอื่นไม่ได้ (YUNG's ตั้งชื่อ `portal_rooms/portal_room` แต่มอดอื่นอาจไม่ตั้งแบบนี้) รากจะเว้นรูปทรงรอบ Stronghold แทนการเจาะผ่าน
 - `startsForStructure(pos, predicate)` ต้องรับ predicate ใหม่ ซึ่งต้องรู้ RegistryAccess เพื่อเช็กแท็ก ให้ส่งมาจากจุดเรียกบรรทัด ~273 ของ `Worldgen.java`
-- **ผูกรุ่นโลก:** ใช้กฎใหม่เฉพาะ `has(origin, MODPACK)` เพราะกล่องรากเปลี่ยนบล็อกในชังก์ใหม่ โลก 1.1 จะได้รอยต่อ
+- **ผูกรุ่นโลก:** ใช้กฎใหม่เฉพาะ `has(origin, MODPACK)` เพราะกล่องรากเปลี่ยนบล็อกในชังก์ใหม่ ไม่งั้นโลก 1.1 จะได้รอยต่อ
 
 **S2.4 `RiverJournal.clearOfStrongholds` รองรับทุก placement**
 - ตอนนี้: ดึง placement ของ `BuiltinStructures.STRONGHOLD` เท่านั้น ถ้าไม่ใช่ concentric rings ก็ตอบ false
@@ -301,7 +302,7 @@ water = max(waterOf(path),
 - `#yggdrasil:allowed_in_basin` — เกิดในแอ่งได้เสมอ · ค่าเริ่มต้น `["#minecraft:eye_of_ender_located"]`
 - `#yggdrasil:blocked_in_basin` — ห้ามเสมอ ชนะทุกข้อ · ค่าเริ่มต้น `[]`
 
-**ลำดับใน `Worldgen.keep()`** (ใช้ทั้งใน `allowStructure` และ `blockedStart` ที่ StructureCheckMixin เรียก จึงแก้จุดเดียวแล้ว `/locate` กับของจริงตรงกัน แต่ต้องมี test ยืนยัน)
+**ลำดับใน `Worldgen.keep()`** (ใช้ทั้งใน `allowStructure` และ `blockedStart` ที่ StructureCheckMixin เรียก จึงแก้จุดเดียวแล้ว `/locate` กับของจริงตรงกัน แต่ต้องมี test ยืนยัน · หมายเหตุ: ทั้งสองจุดไม่ได้รับ `ServerLevel` จึงต้องอ่านสถานะรุ่นโลก 1.2 จาก flag ของ Overworld ปัจจุบันใน `ExpeditionWorldOrigin` แบบเดียวกับ `BasinLayout.rules()` และล้างค่าตอน unload)
 1. `blocked_in_basin` → ตัด
 2. `allowed_in_basin` หรือ `sink_under_basin` → เก็บ
 3. namespace `minecraft` → ตัด (เหมือน 1.1)
@@ -358,7 +359,7 @@ water = max(waterOf(path),
   - แท็ก structure: `#yggdrasil:rootbank` + ใหม่ `allowed_in_basin`, `blocked_in_basin`, `sink_under_basin`
   - แท็ก block / item: `#yggdrasil:wood`, `#yggdrasil:slow_burning` (block) · `#yggdrasil:wood` (item)
   - แท็กไบโอม: `#yggdrasil:has_structure/rootbank_village` · ไบโอม `yggdrasil:basin`
-  - กุญแจรากไม้: ชื่อแปล `item.yggdrasil.root_key` (ตรวจก่อนเขียนว่าเป็นไอเท็มลงทะเบียนเองหรือไอเท็มวานิลลาที่มี component · LootJS / KubeJS อ้างต่างกัน)
+  - ไอเท็มและบล็อกใหม่ของ 1.1: `yggdrasil:root_key` (ไอเท็มลงทะเบียนเอง อ้างด้วย id นี้ตรงๆ ใน KubeJS / LootJS ได้เลย), `yggdrasil:yggdrasil_wood`, `stripped_yggdrasil_wood`, `yggdrasil_planks`, `yggdrasil_stairs`, `yggdrasil_leaves`
 - loot table: `chests/heartwood/{key,common,secret_dry,secret_sap,secret_subroot}`, `spawners/heartwood/reward`, `vaults/heartwood/root`, `chests/rootbank/{abandoned_landing,archive,cargo,manor,old_landing,old_landing_key,trade_hall}`
 - advancement (สำหรับ FTB Quests "Advancement task"): `yggdrasil:heartwood/root`, `heartwood/enter_heartwood`, `heartwood/root_key`, `heartwood/open_vault`, `heartwood/secret_room`
 - ตัวอย่าง:
