@@ -21,7 +21,9 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.LecternBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.RedstoneSide;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
@@ -131,6 +133,10 @@ final class Heartwood {
                 case BUBBLE_COLUMN -> {
                     region.setBlock(pos, Blocks.BUBBLE_COLUMN.defaultBlockState().setValue(BubbleColumnBlock.DRAG_DOWN, false), 2);
                 }
+                case COMPARATOR -> {
+                    region.setBlock(pos, Blocks.COMPARATOR.defaultBlockState().setValue(ComparatorBlock.FACING, dir), 2);
+                    region.scheduleTick(pos.immutable(), Blocks.COMPARATOR, 2);
+                }
                 default -> {
                     BlockState state = stateFor(kind, dir, wood);
                     if (state != null) {
@@ -171,6 +177,18 @@ final class Heartwood {
                 .setValue(DoorBlock.FACING, dir).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER);
             case STONE_BUTTON -> Blocks.STONE_BUTTON.defaultBlockState()
                 .setValue(ButtonBlock.FACE, AttachFace.WALL).setValue(ButtonBlock.FACING, dir);
+            case WOOD_BUTTON -> Blocks.DARK_OAK_BUTTON.defaultBlockState()
+                .setValue(ButtonBlock.FACE, AttachFace.WALL).setValue(ButtonBlock.FACING, dir);
+            case STICKY_PISTON -> Blocks.STICKY_PISTON.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.piston.PistonBaseBlock.FACING, dir)
+                .setValue(net.minecraft.world.level.block.piston.PistonBaseBlock.EXTENDED, false);
+            case COPPER_BULB_LIT -> Blocks.COPPER_BULB.waxed().unaffected().defaultBlockState()
+                .setValue(CopperBulbBlock.LIT, true).setValue(CopperBulbBlock.POWERED, false);
+            case REDSTONE_WIRE -> Blocks.REDSTONE_WIRE.defaultBlockState()
+                .setValue(BlockStateProperties.NORTH_REDSTONE, RedstoneSide.SIDE)
+                .setValue(BlockStateProperties.EAST_REDSTONE, RedstoneSide.SIDE)
+                .setValue(BlockStateProperties.SOUTH_REDSTONE, RedstoneSide.SIDE)
+                .setValue(BlockStateProperties.WEST_REDSTONE, RedstoneSide.SIDE);
             case BANNER -> Blocks.WALL_BANNER.green().defaultBlockState()
                 .setValue(net.minecraft.world.level.block.WallBannerBlock.FACING, dir);
             case GUIDE_LIGHT -> Blocks.VERDANT_FROGLIGHT.defaultBlockState();

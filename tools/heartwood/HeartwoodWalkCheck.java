@@ -26,7 +26,7 @@ public class HeartwoodWalkCheck {
         var k = grid[i];
         if (k == null) return !wood[i] && y > base;
         return switch (k) {
-            case AIR, FENCE_GATE, MOSS_CARPET, COBWEB, HANGING_ROOTS, STONE_BUTTON, BANNER -> true;
+            case AIR, FENCE_GATE, MOSS_CARPET, COBWEB, HANGING_ROOTS, STONE_BUTTON, WOOD_BUTTON, BANNER -> true;
             case MANGROVE_ROOTS -> secretOpen;
             default -> false;
         };
@@ -38,7 +38,7 @@ public class HeartwoodWalkCheck {
         var k = grid[i];
         if (k == null) return wood[i] || y <= base;
         return switch (k) {
-            case AIR, FENCE_GATE, MOSS_CARPET, COBWEB, HANGING_ROOTS, STONE_BUTTON, BANNER, BUBBLE_COLUMN, MANGROVE_ROOTS -> false;
+            case AIR, FENCE_GATE, MOSS_CARPET, COBWEB, HANGING_ROOTS, STONE_BUTTON, WOOD_BUTTON, BANNER, BUBBLE_COLUMN, MANGROVE_ROOTS, COMPARATOR, REDSTONE_WIRE -> false;
             default -> true;
         };
     }

@@ -90,7 +90,7 @@ class HeartwoodTest {
                 assertTrue(verifyWalkable(plan, null), "Lookout +" + hOff + " must reach Vault + 3 key chests");
             }
 
-            // Mode 2: Without Lookout (core lift and a wooden door that opens by hand)
+            // Mode 2: Without Lookout (core lift + 1x2 hidden bark sticky piston door with hidden outside wood button)
             HeartwoodPlan noLookout = new HeartwoodPlan(layout, tree, null);
             assertEquals(0, noLookout.darkStandingPositions);
             assertEquals(0, countWaterLeaks(noLookout));
@@ -286,19 +286,31 @@ class HeartwoodTest {
         }
     }
 
-    /** A plain 1x2 door: iron with a button inside when there is a lookout, wood otherwise. */
-    private static void assertRootDoor(HeartwoodPlan plan, boolean iron) {
-        var lower = iron ? HeartwoodPlan.Kind.IRON_DOOR_LOWER : HeartwoodPlan.Kind.WOOD_DOOR_LOWER;
-        var upper = iron ? HeartwoodPlan.Kind.IRON_DOOR_UPPER : HeartwoodPlan.Kind.WOOD_DOOR_UPPER;
-        assertEquals(lower, plan.blockAt(plan.rootDoorX, plan.rootDoorY, plan.rootDoorZ));
-        assertEquals(upper, plan.blockAt(plan.rootDoorX, plan.rootDoorY + 1, plan.rootDoorZ));
-        int buttons = 0;
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                if (plan.blockAt(plan.rootDoorX + dx, plan.rootDoorY + 1, plan.rootDoorZ + dz) == HeartwoodPlan.Kind.STONE_BUTTON) buttons++;
+    /** Every tree (with or without Canopy Walk) must have a 1x2 Hidden Bark Sticky Piston + Waxed Copper Bulb + Comparator door. */
+    private static void assertRootDoor(HeartwoodPlan plan, boolean hasLookout) {
+        // Doorway slot starts AIR (closed by pistons 2 ticks after chunk load)
+        assertEquals(HeartwoodPlan.Kind.AIR, plan.blockAt(plan.rootDoorX, plan.rootDoorY, plan.rootDoorZ));
+        assertEquals(HeartwoodPlan.Kind.AIR, plan.blockAt(plan.rootDoorX, plan.rootDoorY + 1, plan.rootDoorZ));
+        int pistons = 0, bulbs = 0, comparators = 0, stoneButtons = 0, woodButtons = 0, wires = 0;
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dz = -6; dz <= 6; dz++) {
+                for (int dy = 0; dy <= 3; dy++) {
+                    var k = plan.blockAt(plan.rootDoorX + dx, plan.rootDoorY + dy, plan.rootDoorZ + dz);
+                    if (k == HeartwoodPlan.Kind.STICKY_PISTON) pistons++;
+                    else if (k == HeartwoodPlan.Kind.COPPER_BULB_LIT) bulbs++;
+                    else if (k == HeartwoodPlan.Kind.COMPARATOR) comparators++;
+                    else if (k == HeartwoodPlan.Kind.STONE_BUTTON) stoneButtons++;
+                    else if (k == HeartwoodPlan.Kind.WOOD_BUTTON) woodButtons++;
+                    else if (k == HeartwoodPlan.Kind.REDSTONE_WIRE) wires++;
+                }
             }
         }
-        assertEquals(iron ? 1 : 0, buttons, "Only an iron root door has a button, and it is inside");
+        assertEquals(2, pistons, "Expected 2 stacked sticky pistons for 1x2 hidden bark door");
+        assertEquals(1, bulbs, "Expected 1 waxed copper bulb T-flip-flop");
+        assertEquals(1, comparators, "Expected 1 comparator");
+        assertEquals(1, stoneButtons, "Expected 1 inside stone button on every tree");
+        assertEquals(hasLookout ? 0 : 1, woodButtons, "Expected hidden outside dark-oak button only when no Canopy Walk");
+        assertTrue(wires >= 7, "Expected redstone wiring connecting button(s) -> bulb -> top piston, got " + wires);
     }
 
     private static int countWaterLeaks(HeartwoodPlan plan) {
@@ -382,7 +394,7 @@ class HeartwoodTest {
         var k = g.get(packPos(x, y, z));
         if (k == null) return false;
         return switch (k) {
-            case AIR, BUBBLE_COLUMN, FENCE_GATE, MOSS_CARPET, COBWEB, HANGING_ROOTS, STONE_BUTTON, BANNER,
+            case AIR, BUBBLE_COLUMN, FENCE_GATE, MOSS_CARPET, COBWEB, HANGING_ROOTS, STONE_BUTTON, WOOD_BUTTON, BANNER,
                  IRON_DOOR_LOWER, IRON_DOOR_UPPER, WOOD_DOOR_LOWER, WOOD_DOOR_UPPER -> true;
             default -> false;
         };

@@ -67,12 +67,17 @@ public final class HeartwoodPlan {
         BARREL,
         BOOKSHELF,
         HANGING_ROOTS,
-        IRON_DOOR_LOWER,   // meta = facing (0..3)
-        IRON_DOOR_UPPER,   // meta = facing (0..3)
-        WOOD_DOOR_LOWER,   // meta = facing (0..3)
-        WOOD_DOOR_UPPER,   // meta = facing (0..3)
+        IRON_DOOR_LOWER,   // meta = facing (0..3) (unused; kept for enum stability)
+        IRON_DOOR_UPPER,   // meta = facing (0..3) (unused; kept for enum stability)
+        WOOD_DOOR_LOWER,   // meta = facing (0..3) (unused; kept for enum stability)
+        WOOD_DOOR_UPPER,   // meta = facing (0..3) (unused; kept for enum stability)
         STONE_BUTTON,      // meta = facing (0..3)
-        BANNER,            // meta = facing (0..3); a green wall banner marking the root door
+        WOOD_BUTTON,       // meta = facing (0..3); hidden dark-oak outside button when no Canopy Walk
+        STICKY_PISTON,     // meta = facing (0..3); hidden 1x2 bark door piston (retracted at gen)
+        COPPER_BULB_LIT,   // waxed copper bulb starting LIT=true (T-flip-flop for 1x2 bark door)
+        COMPARATOR,        // meta = facing (0..3) toward input bulb; schedules 2-tick close on chunk load
+        REDSTONE_WIRE,     // cross-connected redstone dust inside sealed bark pocket
+        BANNER,            // meta = facing (0..3) (unused; kept for enum stability)
         GUIDE_LIGHT,       // floor light leading to the stairs down
         CHEST_KEY,         // meta = facing (0..3)
         CHEST_COMMON,      // meta = facing (0..3)
@@ -1217,19 +1222,23 @@ public final class HeartwoodPlan {
                 startX = coreLiftTopX; startY = coreLiftTopY; startZ = coreLiftTopZ;
             }
 
-            // Root door at floor 6 (root hall, y = baseY): a straight tunnel along one axis, so a 1x2 door can close it.
+            // Root door at floor 6 (root hall, y = baseY): axis-aligned 1x2 Hidden Bark Sticky Piston door on EVERY tree!
+            // Starts with Waxed Copper Bulb LIT=true + Comparator scheduled tick -> closes 2 yggdrasil_wood blocks flush into the bark bulkhead.
             int outDir = chooseRootDoorDir();
+            int inDir = (outDir + 2) & 3;
+            int plusSideDir = (outDir + 1) & 3;
+            int minusSideDir = (outDir + 3) & 3;
             int y = floorY[ROOT_HALL_FLOOR];
             int cx = (int) Math.floor(centerX[ROOT_HALL_FLOOR]);
             int cz = (int) Math.floor(centerZ[ROOT_HALL_FLOOR]);
             int ux = DX[outDir], uz = DZ[outDir];
-            int sideX = -uz, sideZ = ux;
+            int sideX = -uz, sideZ = ux; // matches DX[plusSideDir], DZ[plusSideDir]
 
             // Walk outward from the root hall rim until past the bark.
             int outerR = 14;
             while (outerR < 88 && inWood(cx + ux * outerR, y + 1, cz + uz * outerR)) outerR++;
-            // The door sits well inside the trunk so that no way leads around it.
-            int doorR = Math.max(17, outerR - 7);
+            // The door sits well inside the trunk so the entire 1x2 piston bulkhead + redstone pocket is sealed inside solid bark.
+            int doorR = Math.max(18, outerR - 7);
             for (int rr = 13; rr <= outerR + 2; rr++) {
                 for (int w = -1; w <= 1; w++) {
                     int px = cx + ux * rr + sideX * w, pz = cz + uz * rr + sideZ * w;
@@ -1239,33 +1248,73 @@ public final class HeartwoodPlan {
             }
 
             int doorX = cx + ux * doorR, doorZ = cz + uz * doorR;
-            boolean iron = lookout != null;   // with a lookout the root door only opens from inside
-            // The bulkhead: everything across the tunnel is bark, except the doorway itself.
-            for (int w = -2; w <= 2; w++) {
-                for (int h = 1; h <= 3; h++) {
-                    int px = doorX + sideX * w, pz = doorZ + sideZ * w;
-                    if (w == 0 && h <= 2) continue;
-                    set(px, y + h, pz, Kind.WALL_BARK, 0, true);
+            // 1) Seal the entire 3-deep bulkhead + hidden redstone casing (dr in -1..1, w in -2..6, h in 0..5) with locked WALL_BARK
+            for (int dr = -1; dr <= 1; dr++) {
+                for (int w = -2; w <= 6; w++) {
+                    for (int h = 0; h <= 5; h++) {
+                        int px = doorX + ux * dr + sideX * w, pz = doorZ + uz * dr + sideZ * w;
+                        if (h == 0 && w >= -1 && w <= 1) {
+                            set(px, y, pz, Kind.PLANKS, 0, true);
+                        } else {
+                            set(px, y + h, pz, Kind.WALL_BARK, 0, true);
+                        }
+                    }
                 }
             }
-            set(doorX, y, doorZ, Kind.PLANKS, 0, true);
-            set(doorX, y + 1, doorZ, iron ? Kind.IRON_DOOR_LOWER : Kind.WOOD_DOOR_LOWER, outDir, true);
-            set(doorX, y + 2, doorZ, iron ? Kind.IRON_DOOR_UPPER : Kind.WOOD_DOOR_UPPER, outDir, true);
-            if (iron) {
-                // A stone button on the bulkhead, inside: it powers that block, which touches the door.
-                int bx = doorX - ux + sideX, bz = doorZ - uz + sideZ;
-                set(bx, y + 2, bz, Kind.STONE_BUTTON, (outDir + 2) & 3, true);
+            // 2) Open ONLY the 1x2 doorway slot at w = 0 through dr = -1, 0, +1 (so piston arm at w=+1 is 100% hidden from both sides!)
+            for (int dr = -1; dr <= 1; dr++) {
+                int px = doorX + ux * dr, pz = doorZ + uz * dr;
+                set(px, y, pz, Kind.PLANKS, 0, true);
+                set(px, y + 1, pz, Kind.AIR, 0, true);
+                set(px, y + 2, pz, Kind.AIR, 0, true);
             }
-            // Lamps and banners mark the way in: on the tunnel walls, just inside the bark and beside the door.
+            // 3) Moving bark slabs at dr=0, w=+1 (pushed into w=0 when closed, retracted to w=+1 when open) + Sticky Pistons at w=+2 facing -side
+            set(doorX + sideX, y + 1, doorZ + sideZ, Kind.WALL_BARK, 0, true);
+            set(doorX + sideX, y + 2, doorZ + sideZ, Kind.WALL_BARK, 0, true);
+            set(doorX + sideX * 2, y + 1, doorZ + sideZ * 2, Kind.STICKY_PISTON, minusSideDir, true);
+            set(doorX + sideX * 2, y + 2, doorZ + sideZ * 2, Kind.STICKY_PISTON, minusSideDir, true);
+
+            // 4) Piston power stage at dr=0, w=+3..+5:
+            //    Comparator at w=+4 (FACING=plusSideDir toward bulb at w=+5) strongly powers WALL_BARK at w=+3,y+1 -> powers bottom piston (w=+2,y+1)
+            //    AND powers cross-connected REDSTONE_WIRE at w=+3,y+2 -> powers top piston (w=+2,y+2).
+            //    WALL_BARK at w=+3,y+3 cuts any diagonal wire link to button wires at dr=+-1,y+3!
+            set(doorX + sideX * 3, y + 1, doorZ + sideZ * 3, Kind.WALL_BARK, 0, true);
+            set(doorX + sideX * 3, y + 2, doorZ + sideZ * 3, Kind.REDSTONE_WIRE, 0, true);
+            set(doorX + sideX * 3, y + 3, doorZ + sideZ * 3, Kind.WALL_BARK, 0, true);
+            set(doorX + sideX * 4, y + 1, doorZ + sideZ * 4, Kind.COMPARATOR, plusSideDir, true);
+            set(doorX + sideX * 4, y + 2, doorZ + sideZ * 4, Kind.AIR, 0, true);
+            set(doorX + sideX * 4, y + 3, doorZ + sideZ * 4, Kind.WALL_BARK, 0, true);
+            set(doorX + sideX * 5, y + 1, doorZ + sideZ * 5, Kind.COPPER_BULB_LIT, 0, true);
+            set(doorX + sideX * 5, y + 2, doorZ + sideZ * 5, Kind.REDSTONE_WIRE, 0, true);
+            set(doorX + sideX * 5, y + 3, doorZ + sideZ * 5, Kind.AIR, 0, true);
+
+            // 5) Inside STONE_BUTTON on EVERY tree (at dr=-2, w=+1, y+2 facing inDir, mounted on bulkhead WALL_BARK at dr=-1, w=+1, y+2)
+            //    Wire runs along dr=-1 at y+3 (w=+1..+4, completely clear of pistons at dr=0,y+1..2), steps down at w=+5,y+2 onto bulb wire!
+            set(doorX - ux * 2 + sideX, y + 2, doorZ - uz * 2 + sideZ, Kind.STONE_BUTTON, inDir, true);
+            for (int w = 1; w <= 4; w++) {
+                set(doorX - ux + sideX * w, y + 3, doorZ - uz + sideZ * w, Kind.REDSTONE_WIRE, 0, true);
+                set(doorX - ux + sideX * w, y + 4, doorZ - uz + sideZ * w, Kind.AIR, 0, true);
+            }
+            set(doorX - ux + sideX * 5, y + 2, doorZ - uz + sideZ * 5, Kind.REDSTONE_WIRE, 0, true);
+            set(doorX - ux + sideX * 5, y + 3, doorZ - uz + sideZ * 5, Kind.AIR, 0, true);
+
+            // 6) Outside hidden DARK_OAK_BUTTON when there is NO Canopy Walk (dr=+2, w=+1, y+2 facing outDir)
+            if (lookout == null) {
+                set(doorX + ux * 2 + sideX, y + 2, doorZ + uz * 2 + sideZ, Kind.WOOD_BUTTON, outDir, true);
+                for (int w = 1; w <= 4; w++) {
+                    set(doorX + ux + sideX * w, y + 3, doorZ + uz + sideZ * w, Kind.REDSTONE_WIRE, 0, true);
+                    set(doorX + ux + sideX * w, y + 4, doorZ + uz + sideZ * w, Kind.AIR, 0, true);
+                }
+                set(doorX + ux + sideX * 5, y + 2, doorZ + uz + sideZ * 5, Kind.REDSTONE_WIRE, 0, true);
+                set(doorX + ux + sideX * 5, y + 3, doorZ + uz + sideZ * 5, Kind.AIR, 0, true);
+            }
+
+            // Subtle recessed shroomlights on the tunnel walls (never floating outside bark, no banners)
             for (int w : new int[]{-2, 2}) {
-                for (int rr : new int[]{doorR + 1, outerR - 2}) {
+                for (int rr : new int[]{doorR - 2, doorR + 2, outerR - 2}) {
                     int px = cx + ux * rr + sideX * w, pz = cz + uz * rr + sideZ * w;
-                    if (inWood(px, y + 2, pz)) set(px, y + 2, pz, Kind.SHROOMLIGHT, 0, true);
+                    if (inWood(px, y + 2, pz) && get(px, y + 2, pz) == null) set(px, y + 2, pz, Kind.SHROOMLIGHT, 0, true);
                 }
-            }
-            for (int w : new int[]{-1, 1}) {
-                int px = doorX + ux + sideX * w, pz = doorZ + uz + sideZ * w;
-                set(px, y + 3, pz, Kind.BANNER, outDir, true);
             }
 
             rootDoorX = doorX; rootDoorY = y + 1; rootDoorZ = doorZ;
@@ -1717,7 +1766,7 @@ public final class HeartwoodPlan {
 
         boolean isOpenInterior(Kind k) {
             return k == Kind.AIR || k == Kind.MOSS_CARPET || k == Kind.COBWEB || k == Kind.HANGING_ROOTS
-                || k == Kind.STONE_BUTTON || k == Kind.BANNER || k == Kind.FENCE_GATE || k == Kind.BUBBLE_COLUMN;
+                || k == Kind.STONE_BUTTON || k == Kind.WOOD_BUTTON || k == Kind.BANNER || k == Kind.FENCE_GATE || k == Kind.BUBBLE_COLUMN;
         }
 
         boolean isLightSource(Kind k) {
@@ -1726,7 +1775,7 @@ public final class HeartwoodPlan {
 
         boolean isLightTransparent(Kind k) {
             return k == Kind.AIR || k == Kind.BUBBLE_COLUMN || k == Kind.FENCE_GATE || k == Kind.MOSS_CARPET
-                || k == Kind.COBWEB || k == Kind.HANGING_ROOTS || k == Kind.STONE_BUTTON || k == Kind.BANNER
+                || k == Kind.COBWEB || k == Kind.HANGING_ROOTS || k == Kind.STONE_BUTTON || k == Kind.WOOD_BUTTON || k == Kind.BANNER
                 || k == Kind.STAIRS || k == Kind.GLASS
                 || k == Kind.IRON_DOOR_LOWER || k == Kind.IRON_DOOR_UPPER
                 || k == Kind.WOOD_DOOR_LOWER || k == Kind.WOOD_DOOR_UPPER
