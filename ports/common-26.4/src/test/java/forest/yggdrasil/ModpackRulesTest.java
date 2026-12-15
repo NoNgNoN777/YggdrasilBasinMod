@@ -13,8 +13,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.placement.AbstractSpreadingStructurePlacement;
@@ -25,8 +27,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Tests for 1.2 Modpack & Server Ready rules:
- * - S2.5: non-concentric Stronghold placement checks
- * - S3: biome water tags parity on vanilla biomes and WaterRule cache separation
+ * - S2: Heartwood wins over infinite non-concentric modded strongholds; trunk-core exclusion matches allowStructure/blockedStart
+ * - S3: biome water tags parity on vanilla biomes, c: tag handling (excluding c:is_wet), and WaterRule cache separation
  * - S4: 6-case structure keep() policy table
  * - S6: concurrent BasinLayout cache access without exceptions or unbounded growth
  */
@@ -42,6 +44,17 @@ final class ModpackRulesTest {
         return ref;
     }
 
+    @SafeVarargs
+    private static Holder<Biome> biome(String ns, String path, TagKey<Biome>... tags) throws Exception {
+        var biomes = TestWorld.registries().lookupOrThrow(Registries.BIOME);
+        var ref = Holder.Reference.createStandAlone(biomes,
+            ResourceKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath(ns, path)));
+        Method bindTags = Holder.Reference.class.getDeclaredMethod("bindTags", Collection.class);
+        bindTags.setAccessible(true);
+        bindTags.invoke(ref, List.of(tags));
+        return ref;
+    }
+
     @AfterEach
     void cleanup() {
         BasinLayout.clearWorldContext();
@@ -50,7 +63,7 @@ final class ModpackRulesTest {
     }
 
     @Test
-    void vanillaBiomesHaveIdenticalWaterClassUnderPathAndTags() {
+    void vanillaBiomesHaveIdenticalWaterClassUnderPathAndTags() throws Exception {
         var registries = TestWorld.registries();
         var biomes = registries.lookupOrThrow(Registries.BIOME);
         int checked = 0;
@@ -66,6 +79,14 @@ final class ModpackRulesTest {
         assertEquals(1, Worldgen.waterOf(biomes.getOrThrow(Biomes.SWAMP), true));
         assertEquals(0, Worldgen.waterOf(biomes.getOrThrow(Biomes.JUNGLE), true));
         assertEquals(0, Worldgen.waterOf(biomes.getOrThrow(Biomes.LUSH_CAVES), true));
+
+        // Synthetic modded biomes with c: tags (must detect c:is_swamp/c:is_ocean and ignore c:is_wet)
+        TagKey<Biome> cIsWet = TagKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath("c", "is_wet"));
+        assertEquals(0, Worldgen.waterOf(biome("regions_unexplored", "bayou", YggdrasilCommon.C_IS_SWAMP), false));
+        assertEquals(1, Worldgen.waterOf(biome("regions_unexplored", "bayou", YggdrasilCommon.C_IS_SWAMP), true));
+        assertEquals(1, Worldgen.waterOf(biome("biomeswevegone", "lush_stacks", YggdrasilCommon.C_IS_OCEAN), true));
+        assertEquals(0, Worldgen.waterOf(biome("regions_unexplored", "rainforest", cIsWet), true),
+            "c:is_wet must NOT classify jungles/rainforests as water");
     }
 
     @Test
@@ -112,23 +133,25 @@ final class ModpackRulesTest {
     }
 
     @Test
-    void nonConcentricPlacementCheckDetectsNearbyStructureChunk() {
+    void heartwoodWinsOverNonConcentricModdedStrongholdsAndExcludesTrunkCore() {
         TestWorld.registries();
+        // Non-concentric placement (like YUNG's) must NOT suppress Heartwood / Canopy Walk
         var placement = new RandomSpreadStructurePlacement(
             Vec3i.ZERO, AbstractSpreadingStructurePlacement.FrequencyReductionMethod.DEFAULT, 1.0F,
             12345, Optional.empty(), 16, 4, RandomSpreadType.LINEAR);
         ChunkGeneratorStructureState state = ChunkGeneratorStructureState.createForFlat(null, 12345L, ChunkPos.ZERO, null, Stream.empty());
         var candidate = placement.getPotentialStructureChunk(12345L, 0, 0);
-        assertFalse(RiverJournal.clearOfPlacement(state, placement, candidate.getMiddleBlockX(), candidate.getMiddleBlockZ(), 2),
-            "Should report not clear directly on top of a placement chunk");
-        var sparse = new RandomSpreadStructurePlacement(
-            Vec3i.ZERO, AbstractSpreadingStructurePlacement.FrequencyReductionMethod.DEFAULT, 1.0F,
-            54321, Optional.empty(), 1000, 500, RandomSpreadType.LINEAR);
-        var sparseChunk = sparse.getPotentialStructureChunk(12345L, 0, 0);
-        int farX = (sparseChunk.x() + 500) << 4;
-        int farZ = (sparseChunk.z() + 500) << 4;
-        assertTrue(RiverJournal.clearOfPlacement(state, sparse, farX, farZ, 2),
-            "Should report clear when no placement chunk lies within radius");
+        assertTrue(RiverJournal.clearOfPlacement(state, placement, candidate.getMiddleBlockX(), candidate.getMiddleBlockZ(), 19),
+            "Non-concentric modded stronghold placement must not suppress Heartwood/Canopy Walk");
+
+        // Trunk-core exclusion drops modded strongholds under the trunk, keeps ones in outer basin
+        BasinLayout layout = Basin.at(12345L, 0, 0).layout(12345L);
+        int tx = (int) Math.round(layout.treeX), tz = (int) Math.round(layout.treeZ);
+        assertTrue(Worldgen.nearTrunkCore(layout, tx, tz));
+        assertTrue(Worldgen.overlapsTrunkCore(layout, new BoundingBox(tx - 10, -30, tz - 10, tx + 10, 10, tz + 10)));
+        int outerX = tx + Worldgen.TRUNK_EXCLUDE_BLOCKS + 100;
+        assertFalse(Worldgen.nearTrunkCore(layout, outerX, tz));
+        assertFalse(Worldgen.overlapsTrunkCore(layout, new BoundingBox(outerX - 10, -30, tz - 10, outerX + 10, 10, tz + 10)));
     }
 
     @Test

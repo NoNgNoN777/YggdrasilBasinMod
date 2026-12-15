@@ -49,8 +49,6 @@ final class RiverJournal {
 
     /** Chunks a stronghold start must keep clear of an old landing on each axis. */
     static final int LANDING_CHUNKS=12;
-    /** Extra chunk margin for non-concentric modded strongholds (e.g. YUNG's max_distance_from_center = 116 ~ 8 chunks). */
-    static final int EXTRA_PLACEMENT_CHUNKS=8;
 
     private record ClearKey(long seed,int cx,int cz,int chunks) {}
     private static final Map<ClearKey,Boolean> CLEAR_CACHE=new ConcurrentHashMap<>();
@@ -64,7 +62,11 @@ final class RiverJournal {
         return clearOfStrongholds(level,landing.x(),landing.z(),LANDING_CHUNKS);
     }
 
-    /** No stronghold start within chunks chunks of block (x,z) on either axis; false when the rings are unknown. */
+    /**
+     * No finite concentric-ring stronghold start within chunks of block (x,z) on either axis; false when rings are unknown.
+     * Non-concentric modded strongholds (e.g. YUNG's Better Strongholds) are NOT allowed to suppress Heartwood/Canopy Walk;
+     * instead, Worldgen.allowStructure/blockedStart drops modded strongholds that overlap the world tree's trunk core.
+     */
     static boolean clearOfStrongholds(ServerLevel level,int x,int z,int chunks) {
         var state=level.getChunkSource().getGeneratorState();
         if(!ExpeditionWorldOrigin.modpack(level)) {
@@ -99,16 +101,15 @@ final class RiverJournal {
         return clear;
     }
 
-    /** Checks a single structure placement (concentric rings or any custom/random-spread placement) around (x,z). */
+    /**
+     * Checks a single stronghold placement around (x,z). Concentric rings are finite (128 in vanilla), so the tree steps
+     * aside; non-concentric placements (infinite modded strongholds) defer to the world tree via Worldgen.allowStructure.
+     */
     static boolean clearOfPlacement(ChunkGeneratorStructureState state,StructurePlacement placement,int x,int z,int chunks) {
         if(placement instanceof ConcentricRingsStructurePlacement rings) {
             var starts=state.getRingPositionsFor(rings);
             return starts!=null && clearOfStarts(starts,x,z,chunks);
         }
-        int baseX=x>>4,baseZ=z>>4,radius=chunks+EXTRA_PLACEMENT_CHUNKS;
-        for(int cx=baseX-radius;cx<=baseX+radius;cx++)
-            for(int cz=baseZ-radius;cz<=baseZ+radius;cz++)
-                if(placement.isStructureChunk(state,cx,cz)) return false;
         return true;
     }
 

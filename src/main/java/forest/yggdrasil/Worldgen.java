@@ -510,32 +510,63 @@ public final class Worldgen {
 
     // ------------------------------------------------------------------ structures
 
-    /** Rejects a generated structure start whose bounding box reaches into a basin. Strongholds are always kept. */
+    /** Half-width around the giant tree axis where infinite modded strongholds defer to Heartwood/Canopy Walk. */
+    static final int TRUNK_EXCLUDE_BLOCKS = (int) Math.ceil(TreeShape.TRUNK_R) + 48;
+
+    /** Rejects a generated structure start whose bounding box reaches into a basin. Vanilla strongholds are always kept. */
     public static boolean allowStructure(RegistryAccess access, ChunkGenerator generator, long seed, Structure structure, StructureStart start) {
         // The Rootbank village stands only where its basin planned it, whatever the structure placement proposed.
         if (start.isValid() && isVillage(access, structure))
             return generator instanceof NoiseBasedChunkGenerator && (overworld == null || generator == overworld)
                 && villageStart(seed, start.getChunkPos().x, start.getChunkPos().z, townSize(access, structure));
         // Basins only exist where the noise terrain hook runs, so flat and other generators keep every structure.
-        if (!start.isValid() || generator != overworld || !(generator instanceof NoiseBasedChunkGenerator)
-            || keep(access, structure)) return true;
+        if (!start.isValid() || generator != overworld || !(generator instanceof NoiseBasedChunkGenerator)) return true;
+        var holder = access.registryOrThrow(Registries.STRUCTURE).wrapAsHolder(structure);
+        boolean modpack = ExpeditionWorldOrigin.modpackOverworld();
+        boolean moddedSink = modpack && moddedSinkStructure(structure, holder);
+        if (!moddedSink && keep(holder, modpack)) return true;
         BoundingBox box = start.getBoundingBox();
         for (int gx = Math.floorDiv(box.minX(), Basin.CELL); gx <= Math.floorDiv(box.maxX(), Basin.CELL); gx++)
             for (int gz = Math.floorDiv(box.minZ(), Basin.CELL); gz <= Math.floorDiv(box.maxZ(), Basin.CELL); gz++) {
                 Basin basin = Basin.cell(seed, gx, gz);
                 double nx = Math.max(box.minX(), Math.min(box.maxX(), basin.x())), nz = Math.max(box.minZ(), Math.min(box.maxZ(), basin.z()));
-                if (basin.reaches(nx, nz, 10) && basin.layout(seed).touchesStructureZone(box.minX(), box.minZ(), box.maxX(), box.maxZ(), 8)) return false;
+                if (!basin.reaches(nx, nz, 10)) continue;
+                BasinLayout layout = basin.layout(seed);
+                if (moddedSink) {
+                    if (overlapsTrunkCore(layout, box)) return false;
+                } else if (layout.touchesStructureZone(box.minX(), box.minZ(), box.maxX(), box.maxZ(), 8)) {
+                    return false;
+                }
             }
         return true;
     }
 
-    /** Same answer for /locate and explorer maps before the chunk exists: no starts inside a basin. */
+    /** Same answer for /locate and explorer maps before the chunk exists: no starts inside a basin (or trunk core for modded strongholds). */
     public static boolean blockedStart(RegistryAccess access, long seed, Structure structure, ChunkPos pos) {
         if (isVillage(access, structure)) return !villageStart(seed, pos.x, pos.z, townSize(access, structure));
         int x = pos.getMiddleBlockX(), z = pos.getMiddleBlockZ();
         Basin basin = Basin.at(seed, x, z);
-        if (!basin.reaches(x, z, 10) || keep(access, structure)) return false;
+        if (!basin.reaches(x, z, 10)) return false;
+        var holder = access.registryOrThrow(Registries.STRUCTURE).wrapAsHolder(structure);
+        boolean modpack = ExpeditionWorldOrigin.modpackOverworld();
+        if (modpack && moddedSinkStructure(structure, holder)) {
+            return nearTrunkCore(basin.layout(seed), x, z);
+        }
+        if (keep(holder, modpack)) return false;
         return basin.layout(seed).structureZone(x, z, 8);
+    }
+
+    static boolean moddedSinkStructure(Structure structure, Holder<Structure> holder) {
+        return !(structure instanceof StrongholdStructure) && holder.is(YggdrasilCommon.SINK_UNDER_BASIN_TAG);
+    }
+
+    static boolean overlapsTrunkCore(BasinLayout layout, BoundingBox box) {
+        return box.maxX() >= layout.treeX - TRUNK_EXCLUDE_BLOCKS && box.minX() <= layout.treeX + TRUNK_EXCLUDE_BLOCKS
+            && box.maxZ() >= layout.treeZ - TRUNK_EXCLUDE_BLOCKS && box.minZ() <= layout.treeZ + TRUNK_EXCLUDE_BLOCKS;
+    }
+
+    static boolean nearTrunkCore(BasinLayout layout, int x, int z) {
+        return Math.abs(x - layout.treeX) <= TRUNK_EXCLUDE_BLOCKS && Math.abs(z - layout.treeZ) <= TRUNK_EXCLUDE_BLOCKS;
     }
 
     /** The Rootbank structure of each town size; one structure set offers all three and only the planned one stays. */
@@ -641,17 +672,21 @@ public final class Worldgen {
         return excess;
     }
 
-    /** Boxes of stronghold portal rooms (and modded sink_under_basin pieces in 1.2+ worlds) reaching this chunk. */
+    /** Boxes of stronghold portal rooms (and modded sink_under_basin pieces intersecting this chunk in 1.2+ worlds). */
     static List<BoundingBox> portalRooms(ServerLevel level, StructureManager structures, ChunkPos pos) {
         List<BoundingBox> rooms = new ArrayList<>();
         for (StructureStart start : structures.startsForStructure(pos, s -> s instanceof StrongholdStructure))
             for (StructurePiece piece : start.getPieces())
                 if (piece instanceof StrongholdPieces.PortalRoom) rooms.add(piece.getBoundingBox());
         if (ExpeditionWorldOrigin.modpack(level)) {
+            int minX = pos.getMinBlockX(), maxX = pos.getMaxBlockX(), minZ = pos.getMinBlockZ(), maxZ = pos.getMaxBlockZ();
             var registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
             for (StructureStart start : structures.startsForStructure(pos,
                     s -> !(s instanceof StrongholdStructure) && registry.wrapAsHolder(s).is(YggdrasilCommon.SINK_UNDER_BASIN_TAG)))
-                for (StructurePiece piece : start.getPieces()) rooms.add(piece.getBoundingBox());
+                for (StructurePiece piece : start.getPieces()) {
+                    BoundingBox box = piece.getBoundingBox();
+                    if (box.maxX() >= minX && box.minX() <= maxX && box.maxZ() >= minZ && box.minZ() <= maxZ) rooms.add(box);
+                }
         }
         return rooms;
     }

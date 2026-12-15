@@ -246,20 +246,15 @@ abstract class StructureMixin {
 
 **S2.3 `portalRooms` (กล่องที่รากไม้ต้องหลบ)**
 - วานิลลา: คงแบบเดิม (`StrongholdPieces.PortalRoom`)
-- โครงสร้างอื่นใน `#yggdrasil:sink_under_basin`: **หลบทุกชิ้นของ start** เพราะเดาชื่อชิ้นจากมอดอื่นไม่ได้ (YUNG's ตั้งชื่อ `portal_rooms/portal_room` แต่มอดอื่นอาจไม่ตั้งแบบนี้) รากจะเว้นรูปทรงรอบ Stronghold แทนการเจาะผ่าน
+- โครงสร้างอื่นใน `#yggdrasil:sink_under_basin`: **หลบเฉพาะชิ้นส่วนของ start ที่ทับชังก์นั้น** (กรองด้วย BoundingBox ของชังก์ เพื่อไม่ให้ส่งหลายร้อยกล่องเข้า `WorldTree.inside()`) รากจะเว้นรูปทรงรอบ Stronghold แทนการเจาะผ่าน
 - `startsForStructure(pos, predicate)` ต้องรับ predicate ใหม่ ซึ่งต้องรู้ RegistryAccess เพื่อเช็กแท็ก ให้ส่งมาจากจุดเรียกบรรทัด ~273 ของ `Worldgen.java`
 - **ผูกรุ่นโลก:** ใช้กฎใหม่เฉพาะ `has(origin, MODPACK)` เพราะกล่องรากเปลี่ยนบล็อกในชังก์ใหม่ ไม่งั้นโลก 1.1 จะได้รอยต่อ
 
-**S2.4 `RiverJournal.clearOfStrongholds` รองรับทุก placement**
-- ตอนนี้: ดึง placement ของ `BuiltinStructures.STRONGHOLD` เท่านั้น ถ้าไม่ใช่ concentric rings ก็ตอบ false
+**S2.4 ให้ Heartwood / Canopy Walk ชนะ Stronghold แบบไม่ใช่วงแหวน (สลับฝ่าย)**
+- เหตุผล: YUNG's Better Strongholds วางได้ทุก 85 ชังก์แบบไม่จำกัดจำนวน หากให้ `clearOfStrongholds` สแกนรอบต้นจะทำให้ต้นโลกราว 20–42% เสีย Heartwood และ Canopy Walk
 - ใหม่ (เฉพาะโลก 1.2):
-  1. ไล่ทุกโครงสร้างใน `#yggdrasil:sink_under_basin` ที่ Overworld ใช้ได้จริง (ผ่าน `state.possibleStructureSets()` / `getPlacementsForStructure(holder)`)
-  2. ถ้า placement เป็น `ConcentricRingsStructurePlacement` ใช้วิธีเดิม (`getRingPositionsFor` + `clearOfStarts`)
-  3. ถ้าเป็นแบบอื่น (เช่น `BetterStrongholdsPlacement`) ไล่ชังก์ในกรอบ ±`chunks` แล้วเรียก `placement.isStructureChunk(state, cx, cz)` (เมธอดสาธารณะของ `StructurePlacement` ที่ใช้ได้กับทุกชนิด รวม frequency และ exclusion zone)
-     - ถ้าเจอแม้ชังก์เดียว → ไม่ปลอดภัย
-     - ไม่เช็กไบโอม จึงหลบเกินจริงบ้าง แต่ไม่พลาด และเป็นผลแน่นอนตาม seed ทุกชังก์ตอบเหมือนกัน
-  4. ขยายกรอบด้วยรัศมีโครงสร้าง: YUNG's `max_distance_from_center` 116 บล็อก ≈ 8 ชังก์ ให้เพิ่มระยะจาก structure (ถ้าอ่านได้) หรือใช้ค่ากลาง +8 ชังก์
-- ต้นทุน: `STRONGHOLD_CHUNKS` = 19 → (2×27+1)² ≈ 3,000 ครั้งต่อต้น เป็นแค่ hash จึงเร็ว แต่ **ต้องแคชคำตอบต่อต้น** (ใส่ใน `TreeShape` หรือ map เดียวกับ CanopyWalk) ไม่ให้คำนวณทุกชังก์
+  1. `RiverJournal.clearOfStrongholds`: ตรวจเฉพาะ `ConcentricRingsStructurePlacement` (Stronghold วานิลลาที่มีจำกัด 128 แห่ง) ส่วน placement แบบอื่นให้ตอบ `true` เพื่อไม่ลบ Heartwood/Canopy Walk
+  2. `Worldgen.allowStructure` และ `Worldgen.blockedStart`: สำหรับโครงสร้างมอดใน `#yggdrasil:sink_under_basin` ที่ไม่ใช่ `StrongholdStructure` ให้ตัด start ที่ทับเขตแกนลำต้น (`TRUNK_EXCLUDE_BLOCKS = TRUNK_R + 48` ≈ 96 บล็อกรอบ `treeX, treeZ`) ทำให้ `/locate` และตาแห่งเอนเดอร์เลี่ยงแกนต้นไปหา Stronghold อื่นของ YUNG's แทน ส่วน Stronghold ที่เกิดรอบนอกของแอ่งยังคงเก็บไว้และกดลงด้วย `sinkStronghold`
 - โลกก่อน 1.2 ใช้โค้ดเดิมทุกตัวอักษร ไม่งั้นต้นที่มี Heartwood ครึ่งต้นจะหายครึ่ง
 
 **S2.5 test (ไม่ต้องเปิดเกม)**

@@ -52,11 +52,11 @@ Everything a modpack author or server admin needs to integrate **Yggdrasil Basin
   - `yggdrasil:chests/rootbank/trade_hall`
 
 ### Advancements (for FTB Quests)
-- `yggdrasil:heartwood/root` — Discover a Yggdrasil Basin
-- `yggdrasil:heartwood/enter_heartwood` — Open a chest inside Heartwood
-- `yggdrasil:heartwood/root_key` — Obtain a Root Key
-- `yggdrasil:heartwood/open_vault` — Unlock the Root Vault
-- `yggdrasil:heartwood/secret_room` — Loot a hidden Heartwood chamber
+- `yggdrasil:heartwood/root` — Beneath the Great Canopy (*Discover a Yggdrasil Basin*)
+- `yggdrasil:heartwood/enter_heartwood` — Into the Heartwood (*Open a chest inside the Heartwood labyrinth*)
+- `yggdrasil:heartwood/root_key` — Key to the Deep (*Obtain a Root Key inside the Heartwood*)
+- `yggdrasil:heartwood/open_vault` — Heart of Yggdrasil (*Unlock the Root Vault at the bottom of the Heartwood*)
+- `yggdrasil:heartwood/secret_room` — Behind the Roots (*Uncover and loot a hidden Heartwood chamber*)
 
 ### Operator Commands (OP level 2)
 - `/yggdrasil locate` — Nearest world tree, view teleport, Rootbank town, and creek bridge
@@ -73,21 +73,16 @@ Place at `data/yggdrasil/tags/worldgen/structure/allowed_in_basin.json` (or `kub
 {
   "replace": false,
   "values": [
-    { "id": "dungeons_arise:small_prairie_house", "required": false }
+    { "id": "dungeons_arise:greenwood_pub", "required": false },
+    { "id": "dungeons_arise:fishing_hut", "required": false }
   ]
 }
 ```
 
 > Always set `"required": false` when referencing optional mod IDs so the datapack still loads if that mod is removed.
 
-### B. Add custom modpack loot to the Heartwood Root Vault (LootJS)
-```js
-LootJS.modifiers((event) => {
-  event.addTableModifier("yggdrasil:vaults/heartwood/root")
-    .randomChance(0.5)
-    .addLoot("minecraft:netherite_upgrade_smithing_template");
-});
-```
+### B. Customize Heartwood Root Vault loot (Datapack / LootJS)
+To replace or extend the Root Vault table via a standard datapack, override `data/yggdrasil/loot_table/vaults/heartwood/root.json` (or `kubejs/data/yggdrasil/loot_table/vaults/heartwood/root.json`). If using **LootJS** (e.g. LootJS 3.x), target the loot table ID `yggdrasil:vaults/heartwood/root` using your installed LootJS version's API.
 
 ### C. Teach Yggdrasil about an untagged modded water biome
 Place at `kubejs/data/c/tags/worldgen/biome/is_swamp.json`:
