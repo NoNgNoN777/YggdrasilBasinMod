@@ -14,14 +14,15 @@ import net.minecraft.world.level.saveddata.SavedData;
 final class ExpeditionWorldOrigin extends SavedData {
     private static final String KEY = "yggdrasil_world_origin";
     /** First versions that generate each feature. */
-    static final int LANDINGS = code(0, 9, 1), JOURNALS = code(0, 9, 2), CANOPY = code(0, 9, 3), TOWNS = code(0, 9, 4), HEARTWOOD = code(1, 1, 0);
+    static final int LANDINGS = code(0, 9, 1), JOURNALS = code(0, 9, 2), CANOPY = code(0, 9, 3), TOWNS = code(0, 9, 4),
+        HEARTWOOD = code(1, 1, 0), MODPACK = code(1, 2, 0);
     private static final Factory<ExpeditionWorldOrigin> FACTORY = new Factory<>(
         () -> new ExpeditionWorldOrigin(YggdrasilCommon.VERSION),
         (tag, registries) -> new ExpeditionWorldOrigin(tag.getString("version")),
         null);
 
     /** The loaded Overworld and its birth version, swapped together so a reader never sees one without the other. */
-    private record Loaded(ServerLevel level, int origin) {}
+    private record Loaded(ServerLevel level, int origin, String version) {}
     private static volatile Loaded current;
     private final String version;
 
@@ -46,8 +47,10 @@ final class ExpeditionWorldOrigin extends SavedData {
 
     static void loaded(ServerLevel level) {
         var origin = level.getDataStorage().get(FACTORY, KEY);
-        current = new Loaded(level, origin == null ? -1 : parse(origin.version));
+        String ver = origin == null ? "" : origin.version;
+        current = new Loaded(level, origin == null ? -1 : parse(ver), ver);
         BasinLayout.useRules(rules(current.origin));
+        BasinLayout.useWaterRule(waterRule(current.origin));
     }
 
     private static boolean at(ServerLevel level, int feature) {
@@ -61,9 +64,21 @@ final class ExpeditionWorldOrigin extends SavedData {
     static boolean spiral(ServerLevel level) { return at(level, code(0,9,5)); }
     static boolean canopy(ServerLevel level) { return at(level, CANOPY); }
     static boolean heartwood(ServerLevel level) { return at(level, HEARTWOOD); }
+    static boolean modpack(ServerLevel level) { return at(level, MODPACK); }
+    static boolean modpackOverworld() {
+        Loaded c = current;
+        return c != null && has(c.origin, MODPACK);
+    }
+    static String loadedVersion(ServerLevel level) {
+        Loaded c = current;
+        return c != null && c.level == level && c.origin >= 0 ? c.version : "legacy (<0.9.1)";
+    }
 
     /** Town rules for a world born with this version: the 0.9.4 sizes and frequency, or the 0.8.x towns. */
     static VillageSite.Rules rules(int origin) { return has(origin, TOWNS) ? VillageSite.Rules.TOWNS : VillageSite.Rules.LEGACY; }
+
+    /** Biome water detection rule for a world born with this version: biome tags (1.2+) or path names only. */
+    static BasinLayout.WaterRule waterRule(int origin) { return has(origin, MODPACK) ? BasinLayout.WaterRule.TAGS : BasinLayout.WaterRule.PATH; }
 
     static void unloaded(ServerLevel level) {
         Loaded c = current;
@@ -75,9 +90,10 @@ final class ExpeditionWorldOrigin extends SavedData {
             var origin = new ExpeditionWorldOrigin(YggdrasilCommon.VERSION);
             origin.setDirty();
             level.getDataStorage().set(KEY, origin);
-            current = new Loaded(level, parse(YggdrasilCommon.VERSION));
+            current = new Loaded(level, parse(YggdrasilCommon.VERSION), YggdrasilCommon.VERSION);
             // A new world: nothing has been generated yet, so its basins are planned with this version's rules.
             BasinLayout.useRules(rules(current.origin));
+            BasinLayout.useWaterRule(waterRule(current.origin));
         }
     }
 

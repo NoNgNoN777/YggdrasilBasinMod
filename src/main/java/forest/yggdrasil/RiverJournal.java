@@ -2,8 +2,11 @@ package forest.yggdrasil;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -19,8 +22,11 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LecternBlock;
 import net.minecraft.world.level.block.entity.LecternBlockEntity;
 import net.minecraft.world.level.block.state.properties.RotationSegment;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement;
+import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 
 final class RiverJournal {
     static ItemStack book(OldLandingPlan.Result plan, boolean guide) {
@@ -43,6 +49,15 @@ final class RiverJournal {
 
     /** Chunks a stronghold start must keep clear of an old landing on each axis. */
     static final int LANDING_CHUNKS=12;
+    /** Extra chunk margin for non-concentric modded strongholds (e.g. YUNG's max_distance_from_center = 116 ~ 8 chunks). */
+    static final int EXTRA_PLACEMENT_CHUNKS=8;
+
+    private record ClearKey(long seed,int cx,int cz,int chunks) {}
+    private static final Map<ClearKey,Boolean> CLEAR_CACHE=new ConcurrentHashMap<>();
+
+    static void clearCache() {
+        CLEAR_CACHE.clear();
+    }
 
     // Avoid directions to a warehouse that the portal-room exclusion could suppress, without loading distant chunks.
     static boolean clearOfStrongholds(ServerLevel level,OldLandingPlan.Landing landing) {
@@ -52,13 +67,48 @@ final class RiverJournal {
     /** No stronghold start within chunks chunks of block (x,z) on either axis; false when the rings are unknown. */
     static boolean clearOfStrongholds(ServerLevel level,int x,int z,int chunks) {
         var state=level.getChunkSource().getGeneratorState();
-        var stronghold=level.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolderOrThrow(BuiltinStructures.STRONGHOLD);
-        for(var placement:state.getPlacementsForStructure(stronghold)) {
-            if(!(placement instanceof ConcentricRingsStructurePlacement rings)) return false;
-            var starts=state.getRingPositionsFor(rings);
-            if(starts==null) return false;
-            if(!clearOfStarts(starts,x,z,chunks)) return false;
+        if(!ExpeditionWorldOrigin.modpack(level)) {
+            var stronghold=level.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolderOrThrow(BuiltinStructures.STRONGHOLD);
+            for(var placement:state.getPlacementsForStructure(stronghold)) {
+                if(!(placement instanceof ConcentricRingsStructurePlacement rings)) return false;
+                var starts=state.getRingPositionsFor(rings);
+                if(starts==null) return false;
+                if(!clearOfStarts(starts,x,z,chunks)) return false;
+            }
+            return true;
         }
+        ClearKey key=new ClearKey(level.getSeed(),x>>4,z>>4,chunks);
+        Boolean cached=CLEAR_CACHE.get(key);
+        if(cached!=null) return cached;
+        boolean clear=true;
+        var structures=level.registryAccess().registryOrThrow(Registries.STRUCTURE);
+        var tag=structures.getTag(YggdrasilCommon.SINK_UNDER_BASIN_TAG);
+        if(tag.isPresent()) {
+            for(Holder<Structure> holder:tag.get()) {
+                for(var placement:state.getPlacementsForStructure(holder)) {
+                    if(!clearOfPlacement(state,placement,x,z,chunks)) {
+                        clear=false;
+                        break;
+                    }
+                }
+                if(!clear) break;
+            }
+        }
+        if(CLEAR_CACHE.size()>1024) CLEAR_CACHE.clear();
+        CLEAR_CACHE.put(key,clear);
+        return clear;
+    }
+
+    /** Checks a single structure placement (concentric rings or any custom/random-spread placement) around (x,z). */
+    static boolean clearOfPlacement(ChunkGeneratorStructureState state,StructurePlacement placement,int x,int z,int chunks) {
+        if(placement instanceof ConcentricRingsStructurePlacement rings) {
+            var starts=state.getRingPositionsFor(rings);
+            return starts!=null && clearOfStarts(starts,x,z,chunks);
+        }
+        int baseX=x>>4,baseZ=z>>4,radius=chunks+EXTRA_PLACEMENT_CHUNKS;
+        for(int cx=baseX-radius;cx<=baseX+radius;cx++)
+            for(int cz=baseZ-radius;cz<=baseZ+radius;cz++)
+                if(placement.isStructureChunk(state,cx,cz)) return false;
         return true;
     }
 

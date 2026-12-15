@@ -46,5 +46,11 @@
   "book.yggdrasil.roots.2": "เราไม่ตัดรากที่ยังมีชีวิต กิ่งที่หักพาดลำธารเราปล่อยไว้เป็นสะพาน กิ่งที่หล่นกลางทุ่งเราเอามาสร้างบ้าน",
   "book.yggdrasil.warden.1": "แก่นไม้แห้ง ตะเกียงของข้าอยู่ได้หนึ่งวัน ข้าเจาะทางตามวงปีที่ต้นไม้สร้างไว้ และเว้นผนังไว้ตรงที่เสี้ยนไม้ปิดสนิท",
   "book.yggdrasil.warden.2": "ยางไม้ข้างล่างยังอุ่น ข้าซ่อนกุญแจสามดอกไว้ตามมุมเงียบ ส่วนห้องผู้เฝ้าจะให้เพิ่มแก่คนที่ยืนหยัดสู้",
-  "book.yggdrasil.warden.3": "ใต้รากมีแต่ตะไคร่ เหลือตู้สมบัติเพียงใบเดียว ทุกคนเปิดได้คนละครั้ง คนมาถึงทีหลังจึงไม่ต้องกลับมือเปล่า"
+  "book.yggdrasil.warden.3": "ใต้รากมีแต่ตะไคร่ เหลือตู้สมบัติเพียงใบเดียว ทุกคนเปิดได้คนละครั้ง คนมาถึงทีหลังจึงไม่ต้องกลับมือเปล่า",
+  "command.yggdrasil.info.no_overworld": "ไม่พบโลก Overworld ที่โหลดอยู่",
+  "command.yggdrasil.info.header": "Yggdrasil Basin %1$s | รุ่นที่สร้างโลก: %2$s | ฟีเจอร์: %3$s",
+  "command.yggdrasil.info.water": "กฎไบโอมน้ำ: %1$s | ไบโอมน้ำจากมอด (%2$s): %3$s",
+  "command.yggdrasil.info.tag": "แท็ก #yggdrasil:%1$s: %2$s",
+  "command.yggdrasil.info.placements": "Stronghold placement: %1$s",
+  "command.yggdrasil.info.cache": "แคช: BasinLayout=%1$s, CanopyWalk=%2$s, Heartwood=%3$s"
 }

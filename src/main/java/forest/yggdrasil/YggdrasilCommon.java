@@ -2,10 +2,14 @@ package forest.yggdrasil;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -15,7 +19,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement;
+import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
 
@@ -28,6 +36,14 @@ public final class YggdrasilCommon {
     public static final String VERSION = ModVersion.VALUE;
     public static final TagKey<Block> WOOD_TAG = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(MOD_ID, "wood"));
     public static final TagKey<Block> SLOW_BURNING_TAG = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(MOD_ID, "slow_burning"));
+    public static final TagKey<Structure> SINK_UNDER_BASIN_TAG = TagKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(MOD_ID, "sink_under_basin"));
+    public static final TagKey<Structure> ALLOWED_IN_BASIN_TAG = TagKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(MOD_ID, "allowed_in_basin"));
+    public static final TagKey<Structure> BLOCKED_IN_BASIN_TAG = TagKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(MOD_ID, "blocked_in_basin"));
+    public static final TagKey<Biome> C_IS_SWAMP = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("c", "is_swamp"));
+    public static final TagKey<Biome> C_IS_BEACH = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("c", "is_beach"));
+    public static final TagKey<Biome> C_IS_RIVER = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("c", "is_river"));
+    public static final TagKey<Biome> C_IS_OCEAN = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("c", "is_ocean"));
+    public static final TagKey<Biome> C_IS_SHALLOW_OCEAN = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("c", "is_shallow_ocean"));
 
     private static volatile Supplier<? extends Block> leaves;
     private static volatile Supplier<? extends Block> wood;
@@ -116,6 +132,7 @@ public final class YggdrasilCommon {
         BasinLayout.clearWorldContext();
         CanopyWalk.clearCache();
         Heartwood.clearCache();
+        RiverJournal.clearCache();
     }
 
     /** Called by the loader adapter ONLY during initial spawn creation of a brand-new Overworld. */
@@ -153,6 +170,78 @@ public final class YggdrasilCommon {
                 if (bridge != null)
                     source.sendSuccess(() -> Component.literal("Fallen limb across the creek: X " + bridge[0] + "  Z " + bridge[1]), false);
                 return Command.SINGLE_SUCCESS;
-            })));
+            }))
+            .then(Commands.literal("info").executes(ctx -> infoCommand(ctx.getSource()))));
+    }
+
+    private static int infoCommand(CommandSourceStack source) {
+        ServerLevel overworld = source.getServer().overworld();
+        if (overworld == null) {
+            source.sendFailure(Component.translatable("command.yggdrasil.info.no_overworld"));
+            return 0;
+        }
+        String originVer = ExpeditionWorldOrigin.loadedVersion(overworld);
+        List<String> features = new ArrayList<>();
+        if (ExpeditionWorldOrigin.landings(overworld)) features.add("landings");
+        if (ExpeditionWorldOrigin.journals(overworld)) features.add("journals");
+        if (ExpeditionWorldOrigin.canopy(overworld)) features.add("canopy");
+        if (BasinLayout.rules() == VillageSite.Rules.TOWNS) features.add("towns");
+        if (ExpeditionWorldOrigin.heartwood(overworld)) features.add("heartwood");
+        if (ExpeditionWorldOrigin.modpack(overworld)) features.add("modpack");
+        String featText = features.isEmpty() ? "none" : String.join(", ", features);
+        source.sendSuccess(() -> Component.translatable("command.yggdrasil.info.header", VERSION, originVer, featText), false);
+
+        boolean useTags = BasinLayout.waterRule() == BasinLayout.WaterRule.TAGS;
+        var biomeRegistry = overworld.registryAccess().registryOrThrow(Registries.BIOME);
+        List<String> moddedWater = new ArrayList<>();
+        biomeRegistry.holders().forEach(h -> {
+            ResourceLocation id = h.key().location();
+            if (!id.getNamespace().equals("minecraft") && !id.getNamespace().equals(MOD_ID)) {
+                int w = Worldgen.waterOf(h, useTags);
+                if (w > 0) moddedWater.add(id + "(" + w + ")");
+            }
+        });
+        String waterSample = moddedWater.isEmpty() ? "none"
+            : String.join(", ", moddedWater.subList(0, Math.min(10, moddedWater.size())))
+                + (moddedWater.size() > 10 ? " ..." : "");
+        source.sendSuccess(() -> Component.translatable("command.yggdrasil.info.water",
+            BasinLayout.waterRule().name(), moddedWater.size(), waterSample), false);
+
+        var structRegistry = overworld.registryAccess().registryOrThrow(Registries.STRUCTURE);
+        source.sendSuccess(() -> Component.translatable("command.yggdrasil.info.tag",
+            "sink_under_basin", formatStructureTag(structRegistry, SINK_UNDER_BASIN_TAG)), false);
+        source.sendSuccess(() -> Component.translatable("command.yggdrasil.info.tag",
+            "allowed_in_basin", formatStructureTag(structRegistry, ALLOWED_IN_BASIN_TAG)), false);
+        source.sendSuccess(() -> Component.translatable("command.yggdrasil.info.tag",
+            "blocked_in_basin", formatStructureTag(structRegistry, BLOCKED_IN_BASIN_TAG)), false);
+
+        var state = overworld.getChunkSource().getGeneratorState();
+        List<String> placements = new ArrayList<>();
+        structRegistry.getTag(SINK_UNDER_BASIN_TAG).ifPresent(tag -> {
+            for (Holder<Structure> h : tag) {
+                String id = h.unwrapKey().map(k -> k.location().toString()).orElse("?");
+                for (StructurePlacement p : state.getPlacementsForStructure(h)) {
+                    String pName = p instanceof ConcentricRingsStructurePlacement ? "concentric_rings"
+                        : String.valueOf(BuiltInRegistries.STRUCTURE_PLACEMENT.getKey(p.type()));
+                    placements.add(id + " -> " + pName);
+                }
+            }
+        });
+        String placementText = placements.isEmpty() ? "none" : String.join(", ", placements);
+        source.sendSuccess(() -> Component.translatable("command.yggdrasil.info.placements", placementText), false);
+
+        source.sendSuccess(() -> Component.translatable("command.yggdrasil.info.cache",
+            BasinLayout.cacheSize(), CanopyWalk.cacheSize(), Heartwood.cacheSize()), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static String formatStructureTag(net.minecraft.core.Registry<Structure> registry, TagKey<Structure> tagKey) {
+        List<String> ids = new ArrayList<>();
+        registry.getTag(tagKey).ifPresent(tag -> {
+            for (Holder<Structure> h : tag) {
+                h.unwrapKey().ifPresent(k -> ids.add(k.location().toString()));
+            }
+        });
+        return ids.isEmpty() ? "none" : String.join(", ", ids);
     }
 }

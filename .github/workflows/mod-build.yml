@@ -40,6 +40,8 @@ jobs:
         run: chmod +x ./gradlew
       - name: Build NeoForge 1.21.1 mod JAR and audit contents
         run: ./gradlew build verifyLoaderSeparation verifyModJar --no-daemon --stacktrace
+      - name: Verify compilation against minimum supported NeoForge (21.1.249)
+        run: ./gradlew compileJava -Pneo_version=21.1.249 --no-daemon --stacktrace
       - name: Run Python village template checks
         run: python3 tools/village/test_templates.py
       - name: Verify Layer 1 pure planner baseline and boat passage

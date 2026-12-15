@@ -46,5 +46,11 @@
   "book.yggdrasil.roots.2": "We cut no living root. What falls across the creek we leave as a bridge, and what falls on the meadow we build with.",
   "book.yggdrasil.warden.1": "Dry heartwood. My lantern lasts a day here. I cut each ring as the tree grew it, and left a wall wherever the grain closed.",
   "book.yggdrasil.warden.2": "The sap runs warm below. Three keys I hide in quiet corners, and the chambers give more to those who stay and fight.",
-  "book.yggdrasil.warden.3": "Under the roots the moss takes everything. One vault remains. Each visitor may open it once, so the last to arrive is not left with nothing."
+  "book.yggdrasil.warden.3": "Under the roots the moss takes everything. One vault remains. Each visitor may open it once, so the last to arrive is not left with nothing.",
+  "command.yggdrasil.info.no_overworld": "Overworld is not loaded.",
+  "command.yggdrasil.info.header": "Yggdrasil Basin %1$s | world_origin: %2$s | features: %3$s",
+  "command.yggdrasil.info.water": "Water rule: %1$s | modded water biomes (%2$s): %3$s",
+  "command.yggdrasil.info.tag": "Tag #yggdrasil:%1$s: %2$s",
+  "command.yggdrasil.info.placements": "Stronghold placements: %1$s",
+  "command.yggdrasil.info.cache": "Caches: BasinLayout=%1$s, CanopyWalk=%2$s, Heartwood=%3$s"
 }

@@ -35,7 +35,8 @@ final class ExpeditionWorldOrigin extends SavedData {
         "data/minecraft/yggdrasil_world_origin.dat",
         "dimensions/minecraft/overworld/data/yggdrasil_world_origin.dat",
         "dimensions/minecraft/overworld/data/minecraft/yggdrasil_world_origin.dat");
-    static final int LANDINGS = code(0, 9, 1), JOURNALS = code(0, 9, 2), CANOPY = code(0, 9, 3), TOWNS = code(0, 9, 4), HEARTWOOD = code(1, 1, 0);
+    static final int LANDINGS = code(0, 9, 1), JOURNALS = code(0, 9, 2), CANOPY = code(0, 9, 3), TOWNS = code(0, 9, 4),
+        HEARTWOOD = code(1, 1, 0), MODPACK = code(1, 2, 0);
 
     private static final Codec<ExpeditionWorldOrigin> CODEC = RecordCodecBuilder.create(i -> i.group(
         Codec.STRING.optionalFieldOf("version", "").forGetter(o -> o.version)
@@ -44,7 +45,7 @@ final class ExpeditionWorldOrigin extends SavedData {
     private static final SavedDataType<ExpeditionWorldOrigin> TYPE = new SavedDataType<>(
         KEY, () -> new ExpeditionWorldOrigin(YggdrasilCommon.VERSION), CODEC, null);
 
-    private record Loaded(ServerLevel level, int origin) {}
+    private record Loaded(ServerLevel level, int origin, String version) {}
     private static volatile Loaded current;
     private final String version;
 
@@ -104,8 +105,10 @@ final class ExpeditionWorldOrigin extends SavedData {
     static void loaded(ServerLevel level) {
         var origin = level.getDataStorage().get(TYPE);
         if (origin == null) origin = carryOver(level);
-        current = new Loaded(level, origin == null ? -1 : parse(origin.version));
+        String ver = origin == null ? "" : origin.version;
+        current = new Loaded(level, origin == null ? -1 : parse(ver), ver);
         BasinLayout.useRules(rules(current.origin));
+        BasinLayout.useWaterRule(waterRule(current.origin));
     }
 
     private static boolean at(ServerLevel level, int feature) {
@@ -119,8 +122,19 @@ final class ExpeditionWorldOrigin extends SavedData {
     static boolean spiral(ServerLevel level) { return at(level, code(0, 9, 5)); }
     static boolean canopy(ServerLevel level) { return at(level, CANOPY); }
     static boolean heartwood(ServerLevel level) { return at(level, HEARTWOOD); }
+    static boolean modpack(ServerLevel level) { return at(level, MODPACK); }
+    static boolean modpackOverworld() {
+        Loaded c = current;
+        return c != null && has(c.origin, MODPACK);
+    }
+    static String loadedVersion(ServerLevel level) {
+        Loaded c = current;
+        return c != null && c.level == level && c.origin >= 0 ? c.version : "legacy (<0.9.1)";
+    }
 
     static VillageSite.Rules rules(int origin) { return has(origin, TOWNS) ? VillageSite.Rules.TOWNS : VillageSite.Rules.LEGACY; }
+
+    static BasinLayout.WaterRule waterRule(int origin) { return has(origin, MODPACK) ? BasinLayout.WaterRule.TAGS : BasinLayout.WaterRule.PATH; }
 
     static void unloaded(ServerLevel level) {
         Loaded c = current;
@@ -132,8 +146,9 @@ final class ExpeditionWorldOrigin extends SavedData {
             var origin = new ExpeditionWorldOrigin(YggdrasilCommon.VERSION);
             origin.setDirty();
             level.getDataStorage().set(TYPE, origin);
-            current = new Loaded(level, parse(YggdrasilCommon.VERSION));
+            current = new Loaded(level, parse(YggdrasilCommon.VERSION), YggdrasilCommon.VERSION);
             BasinLayout.useRules(rules(current.origin));
+            BasinLayout.useWaterRule(waterRule(current.origin));
         }
     }
 }

@@ -1,5 +1,15 @@
 # Changelog
 
+## Yggdrasil Basin 1.2.0 — Modpack & Server Ready (in testing, not released)
+
+- Lower minimum NeoForge 1.21.1 requirement from `21.1.268+` to `21.1.249+` so the mod loads in major modpacks (such as Craftoria and Tensura Neo Otherworld).
+- Remove all `@Redirect` mixins across all 4 targets: `StructureMixin` (1.21.1) now injects at `Structure.generate` RETURN (resolving conflicts with StructBlend; `/place structure` inside basins is now filtered consistently with 26.4), and `DecorationMixin` (1.21.1 & 26.4) uses MixinExtras `@WrapOperation`.
+- Support modded strongholds (such as YUNG's Better Strongholds) via `#yggdrasil:sink_under_basin` (defaulting to `#minecraft:eye_of_ender_located`): strongholds sink beneath carved basins, tree roots avoid their pieces in 1.2+ worlds, and Canopy Walk / Heartwood / Old Landing siting checks non-concentric placements too.
+- Detect modded coastal, river, and swamp biomes via biome tags (`#minecraft:is_ocean`, `#minecraft:is_deep_ocean`, `#minecraft:is_beach`, `#minecraft:is_river`, `#c:is_swamp`, `#c:is_beach`, `#c:is_river`, `#c:is_ocean`, `#c:is_shallow_ocean`) in 1.2+ worlds without altering vanilla biome behavior.
+- Add `#yggdrasil:allowed_in_basin` and `#yggdrasil:blocked_in_basin` structure tags; in 1.2+ worlds, modded structures are blocked inside basins by default unless opted in via `#yggdrasil:allowed_in_basin` or `#yggdrasil:sink_under_basin`.
+- Add `/yggdrasil info` (OP level 2) to inspect `world_origin`, active features, biome water rule, structure tags, Stronghold placements, and cache sizes.
+- Harden `BasinLayout` caching for multi-threaded pre-generation (avoiding full-cache clears and lock contention) and add `docs/MODPACK-GUIDE.md`, `docs/COMPAT-MATRIX.md`, and `tools/modpack-scan/`.
+
 ## Yggdrasil Basin 1.1.0 — Heartwood (in testing, not released)
 
 - Add the Heartwood labyrinth inside each world tree: ten floors from the Canopy Walk lookout down to a vault hall under the roots, with ring corridors, fight rooms, secret rooms behind root curtains, a lift to climb back, and a green light in the floor near each stair down.
