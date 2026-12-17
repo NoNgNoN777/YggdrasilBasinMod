@@ -1,5 +1,17 @@
 # ไฟล์มอดสำหรับติดตั้ง
 
+## 1.1.0 · Heartwood & Yggdrasil Wood (1.21.1 & 26.4)
+
+- **NeoForge 1.21.1:** [yggdrasil-basin-1.1.0.jar](yggdrasil-basin-1.1.0.jar) (Minecraft 1.21.1 · NeoForge 21.1.268+ ในสาย 21.1.x · Java 21)
+- **Fabric 1.21.1:** [yggdrasil-basin-1.1.0-fabric-1.21.1.jar](yggdrasil-basin-1.1.0-fabric-1.21.1.jar) (Minecraft 1.21.1 · Fabric Loader 0.20.1+ + Fabric API 1.21.1 · Java 21)
+- **Fabric 26.4:** [yggdrasil-basin-1.1.0-fabric-26.4.jar](yggdrasil-basin-1.1.0-fabric-26.4.jar) (Minecraft 26.4 · Fabric Loader 0.20.1+ + Fabric API 26.4 · Java 25)
+- **NeoForge 26.4:** [yggdrasil-basin-1.1.0-neoforge-26.4.jar](yggdrasil-basin-1.1.0-neoforge-26.4.jar) (Minecraft 26.4 · NeoForge 26.4.0.16-beta+ · Java 25)
+- [Changelog ภาษาอังกฤษสำหรับ CurseForge](../docs/curseforge/CHANGELOG-1.1.0.txt) · [SHA256SUMS.txt](SHA256SUMS.txt)
+
+ใส่เฉพาะไฟล์ที่ตรงกับรุ่น Minecraft และ loader เพียงไฟล์เดียวในโฟลเดอร์ `mods` ทั้งฝั่งผู้เล่นและเซิร์ฟเวอร์ สำรองเซฟก่อนอัปเดต และสร้างโลกใหม่โดยเปิด Generate Structures เพื่อใช้งานดันเจี้ยน Heartwood, ประตูกลเปลือกไม้ และไม้ Yggdrasil ครบชุด โลกที่สร้างด้วย `1.0.1` หรือเก่ากว่าจะคงกฎและไม้เดิมโดยอัตโนมัติ (คำเตือน: การถอดมอดออกจากโลก `1.1.0` จะทำให้ลำต้นไม้โลกหายไปเพราะสร้างจากบล็อกของมอดเอง)
+
+ทั้ง 4 ชุดผ่าน GitHub Actions CI (6/6), unit test (25 เคสรวม redstone simulator ตามกฎ Mojang), `HeartwoodWalkCheck` (100 แอ่ง), `DataPackCheck26_4`, ทดสอบ Dedicated Server จริงทั้ง 4 เป้าหมาย (สร้างโลก, วงจรประตูกล, 14 loot tables, รีบูตซ้ำ และอัปเกรดเซฟ `1.0.1 -> 1.1.0`) และการทดสอบในเกมโดยเจ้าของแล้ว
+
 ## 1.0.1 · Multi-Version & Multi-Loader Release (1.21.1 & 26.4)
 
 - **NeoForge 1.21.1:** [yggdrasil-basin-1.0.1.jar](yggdrasil-basin-1.0.1.jar) (Minecraft 1.21.1 · NeoForge 21.1.268+ ในสาย 21.1.x · Java 21)
