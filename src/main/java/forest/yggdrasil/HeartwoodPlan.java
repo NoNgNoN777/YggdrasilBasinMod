@@ -1330,7 +1330,7 @@ public final class HeartwoodPlan {
                 setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, 3, 1, Kind.WALL_BARK, 0);
                 setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, 4, 1, Kind.REPEATER, repeaterMeta(plusSideDir, 1, true));
                 setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, 5, 1, Kind.REDSTONE_WIRE, 15);
-                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, 5, 2, Kind.AIR, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, 5, 2, Kind.WALL_BARK, 0);
                 setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, 3, 2, Kind.REPEATER, repeaterMeta(plusSideDir, 1, true));
                 setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, 3, 3, Kind.AIR, 0);
                 setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, 4, 2, Kind.WALL_BARK, 0);
@@ -1405,10 +1405,10 @@ public final class HeartwoodPlan {
             setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -4, -4, 1, Kind.REDSTONE_WIRE, 8);
             setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -4, -3, 2, Kind.AIR, 0);
             setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -4, -3, 1, Kind.REDSTONE_WIRE, 7);
-            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -3, -3, 2, Kind.AIR, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -3, -3, 2, Kind.WALL_BARK, 0);
             setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -3, -3, 1, Kind.REDSTONE_WIRE, 6);
             setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, -3, 1, Kind.WALL_BARK, 0);
-            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, -2, 2, Kind.AIR, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, -2, 2, Kind.WALL_BARK, 0);
             setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, -2, 1, Kind.REPEATER, repeaterMeta(minusSideDir, 3, true));
             setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, -1, 1, Kind.WALL_BARK, 0);
 

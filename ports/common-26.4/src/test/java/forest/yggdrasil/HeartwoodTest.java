@@ -351,6 +351,348 @@ class HeartwoodTest {
         } else {
             assertTrue(mossClues >= 1 && mossClues <= 2, "Non-lookout trees should have 1-2 subtle moss carpet clues, got " + mossClues);
         }
+        simulateFlushDoorRedstone(plan, hasLookout);
+    }
+
+    /**
+     * Strict Minecraft redstone support + tick-by-tick physics simulator for the 6-piston 1x2 Flush Bark Jeb Door.
+     * Verifies:
+     * - Zero floating wires, repeaters, or comparators (every redstone element sits on an opaque solid block)
+     * - Steady state stays CLOSED at t=0..10 without spurious movement
+     * - Pressing inside STONE_BUTTON opens all 6 doorway voxels (dr=0,-1,-2, w=0, h=1..2) to AIR with 0 piston jams
+     * - Pressing inside STONE_BUTTON again closes both flush WALL_BARK blocks cleanly back to dr=0, w=0, h=1..2
+     * - When !hasLookout, pressing outside WOOD_BUTTON opens and closes identically with 0 jams
+     */
+    private static void simulateFlushDoorRedstone(HeartwoodPlan plan, boolean hasLookout) {
+        int ux = HeartwoodPlan.DX[plan.rootDoorOutDir], uz = HeartwoodPlan.DZ[plan.rootDoorOutDir];
+        int sideX = -uz, sideZ = ux;
+        int rx = plan.rootDoorX, ry = plan.rootDoorY - 1, rz = plan.rootDoorZ;
+
+        // Build mutable local block grid (world coords -> kind, meta)
+        Map<Long, HeartwoodPlan.Kind> kinds = new HashMap<>();
+        Map<Long, Integer> metas = new HashMap<>();
+        long bulbPos = 0L, insideBtnPos = 0L, outsideBtnPos = 0L;
+        int insideBtnDir = 0, outsideBtnDir = 0;
+
+        for (int dr = -11; dr <= 3; dr++) {
+            for (int w = -6; w <= 8; w++) {
+                for (int h = -3; h <= 7; h++) {
+                    int x = rx + ux * dr + sideX * w, y = ry + h, z = rz + uz * dr + sideZ * w;
+                    long e = plan.editAt(x, y, z);
+                    if (e < 0) continue;
+                    long pk = packPos(x, y, z);
+                    var k = HeartwoodPlan.editKind(e);
+                    int m = HeartwoodPlan.editMeta(e);
+                    kinds.put(pk, k);
+                    metas.put(pk, m);
+                    if (k == HeartwoodPlan.Kind.COPPER_BULB_LIT) bulbPos = pk;
+                    if (k == HeartwoodPlan.Kind.STONE_BUTTON) { insideBtnPos = pk; insideBtnDir = m & 3; }
+                    if (k == HeartwoodPlan.Kind.WOOD_BUTTON) { outsideBtnPos = pk; outsideBtnDir = m & 3; }
+                }
+            }
+        }
+        assertTrue(bulbPos != 0L && insideBtnPos != 0L, "Missing bulb or inside button");
+        if (!hasLookout) assertTrue(outsideBtnPos != 0L, "Missing outside dark-oak button");
+
+        // 1) STRICT SUPPORT CHECK: every wire/repeater/comparator must sit on an opaque solid block!
+        for (var entry : kinds.entrySet()) {
+            var k = entry.getValue();
+            if (k == HeartwoodPlan.Kind.REDSTONE_WIRE || k == HeartwoodPlan.Kind.REPEATER || k == HeartwoodPlan.Kind.COMPARATOR) {
+                long pk = entry.getKey();
+                int x = unpackX(pk), y = unpackY(pk), z = unpackZ(pk);
+                var below = kinds.get(packPos(x, y - 1, z));
+                assertTrue(isOpaqueConductor(below),
+                    "FLOATING " + k + " at (" + x + "," + y + "," + z + ") sitting on " + below);
+            }
+        }
+
+        // Simulation state
+        boolean[] bulbLit = { true };
+        boolean[] bulbPowered = { false };
+        Map<Long, Boolean> diodeOn = new HashMap<>();
+        Map<Long, Integer> diodeCountdown = new HashMap<>();
+        Map<Long, Boolean> diodePending = new HashMap<>();
+        for (var entry : kinds.entrySet()) {
+            var k = entry.getValue();
+            long pk = entry.getKey();
+            int m = metas.get(pk);
+            if (k == HeartwoodPlan.Kind.COMPARATOR) diodeOn.put(pk, (m & 4) != 0);
+            else if (k == HeartwoodPlan.Kind.REPEATER) diodeOn.put(pk, (m & 16) != 0);
+        }
+
+        final long fBulb = bulbPos;
+        Runnable assertClosed = () -> {
+            assertTrue(bulbLit[0], "Bulb should be LIT when closed");
+            for (int h : new int[]{1, 2}) {
+                assertEquals(HeartwoodPlan.Kind.WALL_BARK, kinds.get(packPos(rx, ry + h, rz)), "Flush outer bark at h=" + h);
+                assertEquals(HeartwoodPlan.Kind.PISTON_HEAD, kinds.get(packPos(rx - ux, ry + h, rz - uz)), "Front piston head at h=" + h);
+                long fp = packPos(rx - ux * 2, ry + h, rz - uz * 2);
+                assertEquals(HeartwoodPlan.Kind.STICKY_PISTON, kinds.get(fp), "Front piston at h=" + h);
+                assertTrue((metas.get(fp) & 4) != 0, "Front piston must be EXTENDED when closed at h=" + h);
+                for (int dr : new int[]{-2, -1}) {
+                    long sp = packPos(rx + ux * dr + sideX * 2, ry + h, rz + uz * dr + sideZ * 2);
+                    assertEquals(HeartwoodPlan.Kind.STICKY_PISTON, kinds.get(sp), "Side piston at dr=" + dr + " h=" + h);
+                    assertTrue((metas.get(sp) & 4) != 0, "Side piston must be EXTENDED when closed");
+                }
+            }
+        };
+        Runnable assertOpen = () -> {
+            assertFalse(bulbLit[0], "Bulb should be OFF when open");
+            for (int dr = 0; dr >= -2; dr--) {
+                for (int h : new int[]{1, 2}) {
+                    assertEquals(HeartwoodPlan.Kind.AIR, kinds.get(packPos(rx + ux * dr, ry + h, rz + uz * dr)),
+                        "Opened 1x2 flush passage must be AIR at dr=" + dr + " h=" + h);
+                }
+            }
+        };
+
+        // Tick runner (simulates real redstone ticks with button pressed for first 2 redstone ticks if btnPos != 0)
+        java.util.function.BiConsumer<Long, Integer> pressAndSimulate = (btnPos, btnDir) -> {
+            for (int tick = 0; tick < 24; tick++) {
+                boolean pressed = (btnPos != 0L && tick < 2);
+                long btnAttached = 0L;
+                if (pressed) {
+                    int bx = unpackX(btnPos), by = unpackY(btnPos), bz = unpackZ(btnPos);
+                    int opp = (btnDir + 2) & 3;
+                    btnAttached = packPos(bx + HeartwoodPlan.DX[opp], by, bz + HeartwoodPlan.DZ[opp]);
+                }
+
+                // 1) Advance pending diode schedules
+                for (long pk : new ArrayList<>(diodeCountdown.keySet())) {
+                    int rem = diodeCountdown.get(pk) - 1;
+                    if (rem <= 0) {
+                        diodeCountdown.remove(pk);
+                        diodeOn.put(pk, diodePending.remove(pk));
+                    } else {
+                        diodeCountdown.put(pk, rem);
+                    }
+                }
+
+                // 2) Compute strong power on opaque conductors
+                Map<Long, Integer> strong = new HashMap<>();
+                if (btnAttached != 0L && isOpaqueConductor(kinds.get(btnAttached))) strong.put(btnAttached, 15);
+                for (var de : diodeOn.entrySet()) {
+                    if (!de.getValue()) continue;
+                    long pk = de.getKey();
+                    int x = unpackX(pk), y = unpackY(pk), z = unpackZ(pk);
+                    int outD = ((metas.get(pk) & 3) + 2) & 3;
+                    long front = packPos(x + HeartwoodPlan.DX[outD], y, z + HeartwoodPlan.DZ[outD]);
+                    if (isOpaqueConductor(kinds.get(front))) strong.put(front, 15);
+                }
+
+                // 3) Compute redstone wire power via BFS (attenuating by 1 per step, respecting opaque ceilings on steps!)
+                Map<Long, Integer> wirePow = new HashMap<>();
+                ArrayDeque<Long> wq = new ArrayDeque<>();
+                for (var entry : kinds.entrySet()) {
+                    if (entry.getValue() != HeartwoodPlan.Kind.REDSTONE_WIRE) continue;
+                    long pk = entry.getKey();
+                    int x = unpackX(pk), y = unpackY(pk), z = unpackZ(pk);
+                    int p = 0;
+                    // Adjacent strong conductor or diode outputting directly into this wire
+                    for (int[] off : new int[][]{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}) {
+                        long nb = packPos(x + off[0], y + off[1], z + off[2]);
+                        p = Math.max(p, strong.getOrDefault(nb, 0));
+                    }
+                    for (int d = 0; d < 4; d++) {
+                        long nb = packPos(x + HeartwoodPlan.DX[d], y, z + HeartwoodPlan.DZ[d]);
+                        var nk = kinds.get(nb);
+                        if ((nk == HeartwoodPlan.Kind.REPEATER || nk == HeartwoodPlan.Kind.COMPARATOR)
+                                && Boolean.TRUE.equals(diodeOn.get(nb))) {
+                            // Diode at nb outputs toward (nb - FACING): matches pk if nb.facing == d!
+                            if ((metas.get(nb) & 3) == d) p = 15;
+                        }
+                    }
+                    if (p > 0) { wirePow.put(pk, p); wq.add(pk); }
+                }
+                while (!wq.isEmpty()) {
+                    long pk = wq.poll();
+                    int p = wirePow.get(pk);
+                    if (p <= 1) continue;
+                    int x = unpackX(pk), y = unpackY(pk), z = unpackZ(pk);
+                    boolean upClear = !isOpaqueConductor(kinds.get(packPos(x, y + 1, z)));
+                    for (int d = 0; d < 4; d++) {
+                        int nx = x + HeartwoodPlan.DX[d], nz = z + HeartwoodPlan.DZ[d];
+                        // Same level
+                        long same = packPos(nx, y, nz);
+                        if (kinds.get(same) == HeartwoodPlan.Kind.REDSTONE_WIRE && wirePow.getOrDefault(same, 0) < p - 1) {
+                            wirePow.put(same, p - 1); wq.add(same);
+                        }
+                        // Step up (requires air above current wire!)
+                        if (upClear) {
+                            long up = packPos(nx, y + 1, nz);
+                            if (kinds.get(up) == HeartwoodPlan.Kind.REDSTONE_WIRE && wirePow.getOrDefault(up, 0) < p - 1) {
+                                wirePow.put(up, p - 1); wq.add(up);
+                            }
+                        }
+                        // Step down (requires air above neighbor wire!)
+                        if (!isOpaqueConductor(kinds.get(packPos(nx, y, nz)))) {
+                            long dn = packPos(nx, y - 1, nz);
+                            if (kinds.get(dn) == HeartwoodPlan.Kind.REDSTONE_WIRE && wirePow.getOrDefault(dn, 0) < p - 1) {
+                                wirePow.put(dn, p - 1); wq.add(dn);
+                            }
+                        }
+                    }
+                }
+
+                // 4) Compute weak power on opaque conductors (strong OR wire on top OR wire pointing into it)
+                Map<Long, Integer> weak = new HashMap<>(strong);
+                for (var we : wirePow.entrySet()) {
+                    int p = we.getValue();
+                    if (p <= 0) continue;
+                    long pk = we.getKey();
+                    int x = unpackX(pk), y = unpackY(pk), z = unpackZ(pk);
+                    long below = packPos(x, y - 1, z);
+                    if (isOpaqueConductor(kinds.get(below))) weak.merge(below, p, Math::max);
+                    // Wire horizontal connections (determine which horizontal sides this wire points into)
+                    boolean[] conn = wireConnections(kinds, x, y, z);
+                    for (int d = 0; d < 4; d++) {
+                        if (!conn[d]) continue;
+                        long nb = packPos(x + HeartwoodPlan.DX[d], y, z + HeartwoodPlan.DZ[d]);
+                        if (isOpaqueConductor(kinds.get(nb))) weak.merge(nb, p, Math::max);
+                    }
+                }
+
+                // 5) Toggle Waxed Copper Bulb on rising edge of neighbor signal
+                int bx = unpackX(fBulb), by = unpackY(fBulb), bz = unpackZ(fBulb);
+                boolean bulbSig = weak.getOrDefault(fBulb, 0) > 0;
+                if (bulbSig != bulbPowered[0]) {
+                    if (!bulbPowered[0]) bulbLit[0] = !bulbLit[0];
+                    bulbPowered[0] = bulbSig;
+                }
+
+                // 6) Schedule diode updates (comparator & repeaters)
+                for (long pk : diodeOn.keySet()) {
+                    var k = kinds.get(pk);
+                    int x = unpackX(pk), y = unpackY(pk), z = unpackZ(pk);
+                    int f = metas.get(pk) & 3;
+                    long inPos = packPos(x + HeartwoodPlan.DX[f], y, z + HeartwoodPlan.DZ[f]);
+                    boolean wantOn;
+                    int delay;
+                    if (k == HeartwoodPlan.Kind.COMPARATOR) {
+                        wantOn = (inPos == fBulb) && bulbLit[0];
+                        delay = 1;
+                        // Verify comparator has ZERO side inputs!
+                        for (int sd : new int[]{(f + 1) & 3, (f + 3) & 3}) {
+                            long sidePos = packPos(x + HeartwoodPlan.DX[sd], y, z + HeartwoodPlan.DZ[sd]);
+                            assertEquals(0, wirePow.getOrDefault(sidePos, 0), "Comparator must not have side wire signal");
+                        }
+                    } else {
+                        int inSig = Math.max(wirePow.getOrDefault(inPos, 0), weak.getOrDefault(inPos, 0));
+                        var ik = kinds.get(inPos);
+                        if ((ik == HeartwoodPlan.Kind.REPEATER || ik == HeartwoodPlan.Kind.COMPARATOR)
+                                && Boolean.TRUE.equals(diodeOn.get(inPos)) && (metas.get(inPos) & 3) == f) {
+                            inSig = 15;
+                        }
+                        wantOn = inSig > 0;
+                        delay = ((metas.get(pk) >> 2) & 3) + 1;
+                    }
+                    boolean cur = diodeOn.get(pk);
+                    if (wantOn != cur && !diodeCountdown.containsKey(pk)) {
+                        diodeCountdown.put(pk, delay);
+                        diodePending.put(pk, wantOn);
+                    }
+                }
+
+                // 7) Evaluate ALL Sticky Pistons (real Minecraft direct power + push/pull physics!)
+                List<Long> pistonsNow = new ArrayList<>();
+                for (var entry : kinds.entrySet()) {
+                    if (entry.getValue() == HeartwoodPlan.Kind.STICKY_PISTON) pistonsNow.add(entry.getKey());
+                }
+                for (long pk : pistonsNow) {
+                    if (kinds.get(pk) != HeartwoodPlan.Kind.STICKY_PISTON) continue; // may have been moved by another piston
+                    int x = unpackX(pk), y = unpackY(pk), z = unpackZ(pk);
+                    int m = metas.get(pk);
+                    int f = m & 3;
+                    boolean ext = (m & 4) != 0;
+                    boolean pow = false;
+                    for (int[] off : new int[][]{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}) {
+                        if (off[0] == HeartwoodPlan.DX[f] && off[1] == 0 && off[2] == HeartwoodPlan.DZ[f]) continue;
+                        long nb = packPos(x + off[0], y + off[1], z + off[2]);
+                        if (strong.getOrDefault(nb, 0) > 0) pow = true;
+                        var nk = kinds.get(nb);
+                        if (nk == HeartwoodPlan.Kind.REPEATER && Boolean.TRUE.equals(diodeOn.get(nb))) {
+                            int nd = metas.get(nb) & 3;
+                            if (HeartwoodPlan.DX[nd] == off[0] && HeartwoodPlan.DZ[nd] == off[2]) pow = true;
+                        }
+                    }
+                    long headPos = packPos(x + HeartwoodPlan.DX[f], y, z + HeartwoodPlan.DZ[f]);
+                    long farPos = packPos(x + HeartwoodPlan.DX[f] * 2, y, z + HeartwoodPlan.DZ[f] * 2);
+                    if (pow && !ext) {
+                        // Extend: push block at headPos -> farPos (farPos must be AIR!)
+                        var movedK = kinds.get(headPos);
+                        int movedM = metas.getOrDefault(headPos, 0);
+                        if (movedK != null && movedK != HeartwoodPlan.Kind.AIR) {
+                            assertFalse(movedK == HeartwoodPlan.Kind.STICKY_PISTON && (movedM & 4) != 0,
+                                "PISTON JAM: tried to push an extended piston at tick=" + tick);
+                            assertEquals(HeartwoodPlan.Kind.AIR, kinds.get(farPos),
+                                "PISTON JAM: target farPos not AIR on extend at tick=" + tick);
+                            kinds.put(farPos, movedK); metas.put(farPos, movedM);
+                        }
+                        kinds.put(headPos, HeartwoodPlan.Kind.PISTON_HEAD); metas.put(headPos, f);
+                        metas.put(pk, f | 4);
+                    } else if (!pow && ext) {
+                        // Retract: remove headPos and pull farPos -> headPos!
+                        assertEquals(HeartwoodPlan.Kind.PISTON_HEAD, kinds.get(headPos), "Missing piston head on retract");
+                        var pulledK = kinds.get(farPos);
+                        int pulledM = metas.getOrDefault(farPos, 0);
+                        if (pulledK == HeartwoodPlan.Kind.STICKY_PISTON && (pulledM & 4) != 0) {
+                            throw new AssertionError("PISTON JAM: side piston tried to pull extended front piston at tick=" + tick);
+                        }
+                        if (pulledK != null && pulledK != HeartwoodPlan.Kind.AIR) {
+                            kinds.put(headPos, pulledK); metas.put(headPos, pulledM);
+                            kinds.put(farPos, HeartwoodPlan.Kind.AIR); metas.put(farPos, 0);
+                        } else {
+                            kinds.put(headPos, HeartwoodPlan.Kind.AIR); metas.put(headPos, 0);
+                        }
+                        metas.put(pk, f);
+                    }
+                }
+            }
+        };
+
+        // Run full verification sequence!
+        pressAndSimulate.accept(0L, 0); // Steady state check (no button pressed)
+        assertClosed.run();
+
+        pressAndSimulate.accept(insideBtnPos, insideBtnDir); // Inside button -> OPEN
+        assertOpen.run();
+
+        pressAndSimulate.accept(insideBtnPos, insideBtnDir); // Inside button -> CLOSE
+        assertClosed.run();
+
+        if (!hasLookout) {
+            pressAndSimulate.accept(outsideBtnPos, outsideBtnDir); // Outside button -> OPEN
+            assertOpen.run();
+
+            pressAndSimulate.accept(outsideBtnPos, outsideBtnDir); // Outside button -> CLOSE
+            assertClosed.run();
+        }
+    }
+
+    private static boolean isOpaqueConductor(HeartwoodPlan.Kind k) {
+        return k == HeartwoodPlan.Kind.WALL_BARK || k == HeartwoodPlan.Kind.PLANKS || k == HeartwoodPlan.Kind.COPPER_BULB_LIT;
+    }
+
+    private static boolean[] wireConnections(Map<Long, HeartwoodPlan.Kind> kinds, int x, int y, int z) {
+        boolean[] raw = new boolean[4];
+        boolean upClear = !isOpaqueConductor(kinds.get(packPos(x, y + 1, z)));
+        int count = 0;
+        for (int d = 0; d < 4; d++) {
+            int nx = x + HeartwoodPlan.DX[d], nz = z + HeartwoodPlan.DZ[d];
+            var sk = kinds.get(packPos(nx, y, nz));
+            boolean c = (sk == HeartwoodPlan.Kind.REDSTONE_WIRE || sk == HeartwoodPlan.Kind.REPEATER || sk == HeartwoodPlan.Kind.COMPARATOR);
+            if (!c && upClear && kinds.get(packPos(nx, y + 1, nz)) == HeartwoodPlan.Kind.REDSTONE_WIRE) c = true;
+            if (!c && !isOpaqueConductor(sk) && kinds.get(packPos(nx, y - 1, nz)) == HeartwoodPlan.Kind.REDSTONE_WIRE) c = true;
+            raw[d] = c;
+            if (c) count++;
+        }
+        if (count == 0) return new boolean[]{true, true, true, true}; // crossState '+'
+        // In Minecraft, a wire connected on only 1 axis extends to the opposite side too (straight line)!
+        boolean[] out = raw.clone();
+        boolean ns = raw[0] || raw[2], ew = raw[1] || raw[3];
+        if (ns && !ew) { out[0] = true; out[2] = true; }
+        if (ew && !ns) { out[1] = true; out[3] = true; }
+        return out;
     }
 
     private static int countWaterLeaks(HeartwoodPlan plan) {
