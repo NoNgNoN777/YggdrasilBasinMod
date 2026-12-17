@@ -286,31 +286,71 @@ class HeartwoodTest {
         }
     }
 
-    /** Every tree (with or without Canopy Walk) must have a 1x2 Hidden Bark Sticky Piston + Waxed Copper Bulb + Comparator door. */
+    /** Every tree (with or without Canopy Walk) must have a 100% FLUSH 1x2 Bark Jeb Door (6 extended sticky pistons + 6 heads + ABBA + waxed copper bulb). */
     private static void assertRootDoor(HeartwoodPlan plan, boolean hasLookout) {
-        // Doorway slot starts AIR (closed by pistons 2 ticks after chunk load)
-        assertEquals(HeartwoodPlan.Kind.AIR, plan.blockAt(plan.rootDoorX, plan.rootDoorY, plan.rootDoorZ));
-        assertEquals(HeartwoodPlan.Kind.AIR, plan.blockAt(plan.rootDoorX, plan.rootDoorY + 1, plan.rootDoorZ));
-        int pistons = 0, bulbs = 0, comparators = 0, stoneButtons = 0, woodButtons = 0, wires = 0;
-        for (int dx = -6; dx <= 6; dx++) {
-            for (int dz = -6; dz <= 6; dz++) {
-                for (int dy = 0; dy <= 3; dy++) {
-                    var k = plan.blockAt(plan.rootDoorX + dx, plan.rootDoorY + dy, plan.rootDoorZ + dz);
-                    if (k == HeartwoodPlan.Kind.STICKY_PISTON) pistons++;
-                    else if (k == HeartwoodPlan.Kind.COPPER_BULB_LIT) bulbs++;
-                    else if (k == HeartwoodPlan.Kind.COMPARATOR) comparators++;
-                    else if (k == HeartwoodPlan.Kind.STONE_BUTTON) stoneButtons++;
-                    else if (k == HeartwoodPlan.Kind.WOOD_BUTTON) woodButtons++;
-                    else if (k == HeartwoodPlan.Kind.REDSTONE_WIRE) wires++;
+        int ux = HeartwoodPlan.DX[plan.rootDoorOutDir], uz = HeartwoodPlan.DZ[plan.rootDoorOutDir];
+        int sideX = -uz, sideZ = ux;
+        int rx = plan.rootDoorX, ry = plan.rootDoorY - 1, rz = plan.rootDoorZ; // ry = baseY
+
+        // 1) Outer face at dr=0, w=0, h=1..2 is 100% FLUSH WALL_BARK (pre-closed, zero recess!)
+        assertEquals(HeartwoodPlan.Kind.WALL_BARK, plan.blockAt(rx, ry + 1, rz), "Flush bottom bark door block");
+        assertEquals(HeartwoodPlan.Kind.WALL_BARK, plan.blockAt(rx, ry + 2, rz), "Flush top bark door block");
+        // Zero exterior planks, banners, or shroomlights outside dr=0!
+        for (int dr = 1; dr <= 3; dr++) {
+            for (int w = -2; w <= 2; w++) {
+                for (int h = 0; h <= 3; h++) {
+                    var ext = plan.blockAt(rx + ux * dr + sideX * w, ry + h, rz + uz * dr + sideZ * w);
+                    assertNotEquals(HeartwoodPlan.Kind.PLANKS, ext, "No exterior planks outside flush door");
+                    assertNotEquals(HeartwoodPlan.Kind.SHROOMLIGHT, ext, "No exterior shroomlights outside flush door");
+                    assertNotEquals(HeartwoodPlan.Kind.BANNER, ext, "No exterior banners outside flush door");
                 }
             }
         }
-        assertEquals(2, pistons, "Expected 2 stacked sticky pistons for 1x2 hidden bark door");
+
+        // 2) Verify exact 6 extended sticky pistons, 6 piston heads, 1 powered comparator, 1 lit waxed copper bulb, repeaters & buttons
+        int pistons = 0, heads = 0, bulbs = 0, comparators = 0, repeaters = 0, stoneButtons = 0, woodButtons = 0, mossClues = 0;
+        for (int dr = -10; dr <= 2; dr++) {
+            for (int w = -5; w <= 7; w++) {
+                for (int h = -1; h <= 6; h++) {
+                    int x = rx + ux * dr + sideX * w, y = ry + h, z = rz + uz * dr + sideZ * w;
+                    long e = plan.editAt(x, y, z);
+                    if (e < 0) continue;
+                    var k = HeartwoodPlan.editKind(e);
+                    int m = HeartwoodPlan.editMeta(e);
+                    if (k == HeartwoodPlan.Kind.STICKY_PISTON) {
+                        assertTrue((m & 4) != 0, "All 6 sticky pistons must start EXTENDED=true");
+                        pistons++;
+                    } else if (k == HeartwoodPlan.Kind.PISTON_HEAD) {
+                        heads++;
+                    } else if (k == HeartwoodPlan.Kind.COPPER_BULB_LIT) {
+                        bulbs++;
+                    } else if (k == HeartwoodPlan.Kind.COMPARATOR) {
+                        assertTrue((m & 4) != 0, "Comparator must start POWERED=true");
+                        comparators++;
+                    } else if (k == HeartwoodPlan.Kind.REPEATER) {
+                        repeaters++;
+                    } else if (k == HeartwoodPlan.Kind.STONE_BUTTON) {
+                        stoneButtons++;
+                    } else if (k == HeartwoodPlan.Kind.WOOD_BUTTON) {
+                        woodButtons++;
+                    } else if (k == HeartwoodPlan.Kind.MOSS_CARPET && dr >= 1) {
+                        mossClues++;
+                    }
+                }
+            }
+        }
+        assertEquals(6, pistons, "Expected 6 extended sticky pistons (2 front + 4 side)");
+        assertEquals(6, heads, "Expected 6 sticky piston heads matching extended pistons");
         assertEquals(1, bulbs, "Expected 1 waxed copper bulb T-flip-flop");
-        assertEquals(1, comparators, "Expected 1 comparator");
+        assertEquals(1, comparators, "Expected 1 powered comparator");
+        assertEquals(hasLookout ? 10 : 11, repeaters, "Expected exact ABBA + SP + FP (+ outside refresh) repeaters");
         assertEquals(1, stoneButtons, "Expected 1 inside stone button on every tree");
-        assertEquals(hasLookout ? 0 : 1, woodButtons, "Expected hidden outside dark-oak button only when no Canopy Walk");
-        assertTrue(wires >= 7, "Expected redstone wiring connecting button(s) -> bulb -> top piston, got " + wires);
+        assertEquals(hasLookout ? 0 : 1, woodButtons, "Expected hidden outside dark-oak button ONLY when no Canopy Walk");
+        if (hasLookout) {
+            assertEquals(0, mossClues, "Canopy Walk trees must have zero exterior moss clues");
+        } else {
+            assertTrue(mossClues >= 1 && mossClues <= 2, "Non-lookout trees should have 1-2 subtle moss carpet clues, got " + mossClues);
+        }
     }
 
     private static int countWaterLeaks(HeartwoodPlan plan) {
