@@ -1265,7 +1265,7 @@ public final class HeartwoodPlan {
             // 1) Seal the entire buried mechanism shell INSIDE the trunk with locked WALL_BARK so no redstone can ever leak or show.
             //    - Front/piston/bulkhead zone: dr in [-3..0], w in [-2..+5], h in [0..4] (at dr=0 only frame w in [-1..+1], h in [0..3] so curved outer bark stays natural!)
             for (int dr = -3; dr <= 0; dr++) {
-                int wMin = (dr == 0) ? -1 : -5;
+                int wMin = (dr == 0) ? -2 : -6;
                 int wMax = (dr == 0) ? 1 : 7;
                 int hMax = (dr == 0) ? 2 : 5;
                 for (int w = wMin; w <= wMax; w++) {
@@ -1273,9 +1273,10 @@ public final class HeartwoodPlan {
                         int px = doorX + ux * dr + sideX * w, pz = doorZ + uz * dr + sideZ * w;
                         if (dr == 0 && h < 0) continue;
                         if (dr == 0 && h == 0 && !inWood(px, y, pz)) continue;
+                        if (dr == 0 && w == -2 && lookout != null) continue; // only frame w=-2 on dr=0 when outside button is present
                         if (dr < 0 && w >= -1 && w <= 1 && h == 0) {
                             set(px, y, pz, Kind.PLANKS, 0, true);
-                        } else if (dr == 0 || inWood(px, y + h, pz) || (w >= -5 && w <= 7 && dr <= -1)) {
+                        } else if (dr == 0 || inWood(px, y + h, pz) || (w >= -6 && w <= 7 && dr <= -1)) {
                             set(px, y + h, pz, Kind.WALL_BARK, 0, true);
                         }
                     }
@@ -1283,7 +1284,7 @@ public final class HeartwoodPlan {
             }
             //    - Inward ABBA / Copper Bulb / roof-bridge / under-floor pocket shell: dr in [-10..-4]
             for (int dr = -10; dr <= -4; dr++) {
-                for (int w = -5; w <= 7; w++) {
+                for (int w = -6; w <= 7; w++) {
                     for (int h = -2; h <= 6; h++) {
                         // Never overwrite the inside tunnel corridor (dr <= -4, w in -1..1, h in 0..3)!
                         if (w >= -1 && w <= 1 && h >= 0 && h <= 3) continue;
@@ -1291,7 +1292,7 @@ public final class HeartwoodPlan {
                         boolean rightPocket = (w >= 2 && w <= 7 && h >= -2 && h <= 6);
                         boolean roofBridge = (dr >= -7 && dr <= -4 && w >= -3 && w <= 7 && h >= 4 && h <= 6);
                         boolean leftStep = (dr >= -5 && dr <= -4 && w >= -5 && w <= -2 && h >= 0 && h <= 3);
-                        boolean underFloor = (h >= -2 && h <= 0 && w >= -5 && w <= 4);
+                        boolean underFloor = (h >= -2 && h <= 0 && w >= -6 && w <= 4);
                         if (!rightPocket && !roofBridge && !leftStep && !underFloor) continue;
                         int px = doorX + ux * dr + sideX * w, pz = doorZ + uz * dr + sideZ * w;
                         set(px, y + h, pz, Kind.WALL_BARK, 0, true);
@@ -1429,29 +1430,40 @@ public final class HeartwoodPlan {
             }
 
             // 9) Outside hidden DARK_OAK_BUTTON + subtle moss carpet clue ONLY when there is NO Canopy Walk!
-            //    (Trees WITH Canopy Walk stay 100% seamless unbroken bark outside — opened from inside Root Hall!)
+            //    Mounted at (+1, -2, 2) on (0, -2, 2) so (-1, -1, 2) stays solid WALL_BARK — zero QC interference with D_top / FP_bot!
             if (lookout == null) {
-                // Ensure the hidden button position (+1, -1, 2) and standing space (+1, -1, 1) aren't buried inside a root toe
-                int bx = doorX + ux - sideX, bz = doorZ + uz - sideZ;
-                if (inWood(bx, y + 1, bz)) set(bx, y + 1, bz, Kind.AIR, 0, true);
-                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 0, -1, 2, Kind.WALL_BARK, 0);
-                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 1, -1, 2, Kind.WOOD_BUTTON, outDir);
+                // Ensure the hidden button (+1, -2, 2) and approach space in front of it aren't buried inside a sloping root toe
+                for (int rr = doorR + 1; rr <= outerFootR; rr++) {
+                    int bx = cx + ux * rr - sideX * 2, bz = cz + uz * rr - sideZ * 2;
+                    if (inWood(bx, y + 1, bz)) set(bx, y + 1, bz, Kind.AIR, 0, true);
+                    if (inWood(bx, y + 2, bz)) set(bx, y + 2, bz, Kind.AIR, 0, true);
+                }
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 0, -2, 2, Kind.WALL_BARK, 0);
+                // Keep outer bark face at dr=0 sealed in front of the descending wire pocket (-1, -3..-5) so zero redstone can ever peek through!
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 0, -3, 1, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 0, -3, 2, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 0, -4, 0, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 0, -4, 1, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 0, -5, -1, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 0, -5, 0, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 1, -2, 2, Kind.WOOD_BUTTON, outDir);
                 // Natural subtle clue: 1-2 moss carpets on the meadow ground right in front of the hidden button (no lights, no planks!)
-                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 1, -1, 1, Kind.MOSS_CARPET, 0);
-                int clue2X = doorX + ux * 2, clue2Z = doorZ + uz * 2;
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 1, -2, 1, Kind.MOSS_CARPET, 0);
+                int clue2X = doorX + ux * 2 - sideX, clue2Z = doorZ + uz * 2 - sideZ;
                 if (!inWood(clue2X, y + 1, clue2Z) && get(clue2X, y + 1, clue2Z) == null) {
                     set(clue2X, y + 1, clue2Z, Kind.MOSS_CARPET, 0, true);
                 }
-                // Isolated under-floor wire from (0,-1,2) -> (-1,-1,2) -> (-1,-2,1) -> (-1,-3,0) -> (-1,-4,-1) -> (-9,-4,-1) -> (-9,+3,1) -> Bulb (-8,+3,1)
-                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, -1, 2, Kind.REDSTONE_WIRE, 0);
-                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, -2, 2, Kind.AIR, 0);
-                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, -2, 1, Kind.REDSTONE_WIRE, 0);
-                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, -3, 1, Kind.AIR, 0);
-                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, -3, 0, Kind.REDSTONE_WIRE, 0);
-                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, -4, 0, Kind.AIR, 0);
+                // Isolated under-floor wire from (0,-2,2) -> (-1,-2,2) -> (-1,-3,1) -> (-1,-4,0) -> (-1,-5,-1) -> (-9,-5,-1) -> (-9,-3,-1) -> R1(-9,-2,-1) -> Bulb(-8,+3,1)
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, -2, 2, Kind.REDSTONE_WIRE, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, -3, 2, Kind.AIR, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, -3, 1, Kind.REDSTONE_WIRE, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, -4, 1, Kind.AIR, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, -4, 0, Kind.REDSTONE_WIRE, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, -5, 0, Kind.AIR, 0);
                 for (int dr = -1; dr >= -9; dr--) {
-                    setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, -4, -1, Kind.REDSTONE_WIRE, 0);
+                    setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, -5, -1, Kind.REDSTONE_WIRE, 0);
                 }
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, -4, -1, Kind.REDSTONE_WIRE, 0);
                 setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, -3, -1, Kind.REDSTONE_WIRE, 0);
                 // 1-tick repeater at (-9,-2,-1) facing minusSideDir refreshes signal to 15 all the way to the Copper Bulb!
                 setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, -2, -1, Kind.REPEATER, repeaterMeta(minusSideDir, 1, false));
