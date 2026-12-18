@@ -67,12 +67,19 @@ public final class HeartwoodPlan {
         BARREL,
         BOOKSHELF,
         HANGING_ROOTS,
-        IRON_DOOR_LOWER,   // meta = facing (0..3)
-        IRON_DOOR_UPPER,   // meta = facing (0..3)
-        WOOD_DOOR_LOWER,   // meta = facing (0..3)
-        WOOD_DOOR_UPPER,   // meta = facing (0..3)
+        IRON_DOOR_LOWER,   // meta = facing (0..3) (unused; kept for enum stability)
+        IRON_DOOR_UPPER,   // meta = facing (0..3) (unused; kept for enum stability)
+        WOOD_DOOR_LOWER,   // meta = facing (0..3) (unused; kept for enum stability)
+        WOOD_DOOR_UPPER,   // meta = facing (0..3) (unused; kept for enum stability)
         STONE_BUTTON,      // meta = facing (0..3)
-        BANNER,            // meta = facing (0..3); a green wall banner marking the root door
+        WOOD_BUTTON,       // meta = facing (0..3); hidden dark-oak outside button when no Canopy Walk
+        STICKY_PISTON,     // meta = facing (0..3) | (extended ? 4 : 0); hidden 1x2 flush bark door piston
+        PISTON_HEAD,       // meta = facing (0..3); sticky piston head for pre-closed flush bark door
+        COPPER_BULB_LIT,   // waxed copper bulb starting LIT=true (T-flip-flop for 1x2 flush bark door)
+        COMPARATOR,        // meta = facing (0..3) | (powered ? 4 : 0) toward input bulb
+        REPEATER,          // meta = facing (0..3) | ((delay-1) << 2) | (powered ? 16 : 0)
+        REDSTONE_WIRE,     // meta = power (0..15); cross-connected redstone dust inside sealed bark pocket
+        BANNER,            // meta = facing (0..3) (unused; kept for enum stability)
         GUIDE_LIGHT,       // floor light leading to the stairs down
         CHEST_KEY,         // meta = facing (0..3)
         CHEST_COMMON,      // meta = facing (0..3)
@@ -140,6 +147,7 @@ public final class HeartwoodPlan {
     // Entry & key anchor points for walkability checks and CanopyWalk rail cutout
     public final int startX, startY, startZ;         // Lookout center (if hasLookout) or Core Lift top / Root Door
     public final int rootDoorX, rootDoorY, rootDoorZ;
+    public final int rootDoorOutDir;                 // DIR_N/E/S/W outward normal of the flush 1x2 bark door
     public final int coreLiftTopX, coreLiftTopY, coreLiftTopZ; // valid when !hasLookout
     public final int vaultX, vaultY, vaultZ;
     public final int totalEdits;
@@ -210,6 +218,7 @@ public final class HeartwoodPlan {
         this.minZ = b.minZ; this.maxZ = b.maxZ;
         this.startX = b.startX; this.startY = b.startY; this.startZ = b.startZ;
         this.rootDoorX = b.rootDoorX; this.rootDoorY = b.rootDoorY; this.rootDoorZ = b.rootDoorZ;
+        this.rootDoorOutDir = b.rootDoorOutDir;
         this.coreLiftTopX = b.coreLiftTopX; this.coreLiftTopY = b.coreLiftTopY; this.coreLiftTopZ = b.coreLiftTopZ;
         this.vaultX = b.vaultX; this.vaultY = b.vaultY; this.vaultZ = b.vaultZ;
         this.opening = Set.copyOf(b.opening);
@@ -244,6 +253,7 @@ public final class HeartwoodPlan {
         // Anchors
         int startX, startY, startZ;
         int rootDoorX, rootDoorY, rootDoorZ;
+        int rootDoorOutDir;
         int coreLiftTopX, coreLiftTopY, coreLiftTopZ;
         int vaultX, vaultY, vaultZ;
         final Set<Long> opening = new HashSet<>();
@@ -1217,20 +1227,34 @@ public final class HeartwoodPlan {
                 startX = coreLiftTopX; startY = coreLiftTopY; startZ = coreLiftTopZ;
             }
 
-            // Root door at floor 6 (root hall, y = baseY): a straight tunnel along one axis, so a 1x2 door can close it.
+            // Root door at floor 6 (root hall, y = baseY): 100% FLUSH 1x2 Hidden Bark Jeb Door on EVERY tree!
+            // Zero exterior tunnel, zero exterior planks, zero exterior lights: blends seamlessly into the outer trunk bark.
+            // Pre-placed in CLOSED steady state (6 extended sticky pistons + 6 piston heads + powered ABBA repeaters + lit waxed copper bulb).
             int outDir = chooseRootDoorDir();
+            int inDir = (outDir + 2) & 3;
+            int plusSideDir = (outDir + 1) & 3;
+            int minusSideDir = (outDir + 3) & 3;
             int y = floorY[ROOT_HALL_FLOOR];
             int cx = (int) Math.floor(centerX[ROOT_HALL_FLOOR]);
             int cz = (int) Math.floor(centerZ[ROOT_HALL_FLOOR]);
             int ux = DX[outDir], uz = DZ[outDir];
-            int sideX = -uz, sideZ = ux;
+            int sideX = -uz, sideZ = ux; // matches DX[plusSideDir], DZ[plusSideDir]
 
-            // Walk outward from the root hall rim until past the bark.
-            int outerR = 14;
-            while (outerR < 88 && inWood(cx + ux * outerR, y + 1, cz + uz * outerR)) outerR++;
-            // The door sits well inside the trunk so that no way leads around it.
-            int doorR = Math.max(17, outerR - 7);
-            for (int rr = 13; rr <= outerR + 2; rr++) {
+            // Find the outermost bark face where both foot (y+1) and head (y+2) are inWood so the 1x2 door sits 100% FLUSH!
+            int doorR = 18;
+            while (doorR < 86 && inWood(cx + ux * (doorR + 1), y + 1, cz + uz * (doorR + 1))
+                    && inWood(cx + ux * (doorR + 1), y + 2, cz + uz * (doorR + 1))) {
+                doorR++;
+            }
+            int outerFootR = doorR;
+            while (outerFootR < 88 && inWood(cx + ux * (outerFootR + 1), y + 1, cz + uz * (outerFootR + 1))) {
+                outerFootR++;
+            }
+
+            int doorX = cx + ux * doorR, doorZ = cz + uz * doorR;
+
+            // Helper lambda style via local loop: carve ONLY the INSIDE tunnel from Root Hall (rr=13) up to dr = -4 (doorR - 4)
+            for (int rr = 13; rr <= doorR - 4; rr++) {
                 for (int w = -1; w <= 1; w++) {
                     int px = cx + ux * rr + sideX * w, pz = cz + uz * rr + sideZ * w;
                     set(px, y, pz, Kind.PLANKS, 0, false);
@@ -1238,37 +1262,242 @@ public final class HeartwoodPlan {
                 }
             }
 
-            int doorX = cx + ux * doorR, doorZ = cz + uz * doorR;
-            boolean iron = lookout != null;   // with a lookout the root door only opens from inside
-            // The bulkhead: everything across the tunnel is bark, except the doorway itself.
-            for (int w = -2; w <= 2; w++) {
-                for (int h = 1; h <= 3; h++) {
-                    int px = doorX + sideX * w, pz = doorZ + sideZ * w;
-                    if (w == 0 && h <= 2) continue;
-                    set(px, y + h, pz, Kind.WALL_BARK, 0, true);
+            // 1) Seal the entire buried mechanism shell INSIDE the trunk with locked WALL_BARK so no redstone can ever leak or show.
+            //    - Front/piston/bulkhead zone: dr in [-3..0], w in [-2..+5], h in [0..4] (at dr=0 only frame w in [-1..+1], h in [0..3] so curved outer bark stays natural!)
+            for (int dr = -3; dr <= 0; dr++) {
+                int wMin = (dr == 0) ? -2 : -6;
+                int wMax = (dr == 0) ? 1 : 7;
+                int hMax = (dr == 0) ? 2 : 5;
+                for (int w = wMin; w <= wMax; w++) {
+                    for (int h = -2; h <= hMax; h++) {
+                        int px = doorX + ux * dr + sideX * w, pz = doorZ + uz * dr + sideZ * w;
+                        if (dr == 0 && h < 0) continue;
+                        if (dr == 0 && h == 0 && !inWood(px, y, pz)) continue;
+                        if (dr == 0 && w == -2 && lookout != null) continue; // only frame w=-2 on dr=0 when outside button is present
+                        if (dr < 0 && w >= -1 && w <= 1 && h == 0) {
+                            set(px, y, pz, Kind.PLANKS, 0, true);
+                        } else if (dr == 0 || inWood(px, y + h, pz) || (w >= -6 && w <= 7 && dr <= -1)) {
+                            set(px, y + h, pz, Kind.WALL_BARK, 0, true);
+                        }
+                    }
                 }
             }
-            set(doorX, y, doorZ, Kind.PLANKS, 0, true);
-            set(doorX, y + 1, doorZ, iron ? Kind.IRON_DOOR_LOWER : Kind.WOOD_DOOR_LOWER, outDir, true);
-            set(doorX, y + 2, doorZ, iron ? Kind.IRON_DOOR_UPPER : Kind.WOOD_DOOR_UPPER, outDir, true);
-            if (iron) {
-                // A stone button on the bulkhead, inside: it powers that block, which touches the door.
-                int bx = doorX - ux + sideX, bz = doorZ - uz + sideZ;
-                set(bx, y + 2, bz, Kind.STONE_BUTTON, (outDir + 2) & 3, true);
+            //    - Inward ABBA / Copper Bulb / roof-bridge / under-floor pocket shell: dr in [-10..-4]
+            for (int dr = -10; dr <= -4; dr++) {
+                for (int w = -6; w <= 7; w++) {
+                    for (int h = -2; h <= 6; h++) {
+                        // Never overwrite the inside tunnel corridor (dr <= -4, w in -1..1, h in 0..3)!
+                        if (w >= -1 && w <= 1 && h >= 0 && h <= 3) continue;
+                        // Only enclose the pockets actually used (right side w>=2, roof h>=4, under-floor h<=-1, left step)
+                        boolean rightPocket = (w >= 2 && w <= 7 && h >= -2 && h <= 6);
+                        boolean roofBridge = (dr >= -7 && dr <= -4 && w >= -3 && w <= 7 && h >= 4 && h <= 6);
+                        boolean leftStep = (dr >= -5 && dr <= -4 && w >= -5 && w <= -2 && h >= 0 && h <= 3);
+                        boolean underFloor = (h >= -2 && h <= 0 && w >= -6 && w <= 4);
+                        if (!rightPocket && !roofBridge && !leftStep && !underFloor) continue;
+                        int px = doorX + ux * dr + sideX * w, pz = doorZ + uz * dr + sideZ * w;
+                        set(px, y + h, pz, Kind.WALL_BARK, 0, true);
+                    }
+                }
             }
-            // Lamps and banners mark the way in: on the tunnel walls, just inside the bark and beside the door.
+
+            // 2) Inner 1x2 doorway frame at dr = -3, w = 0, h = 1..2 (connects straight to inside tunnel at dr = -4)
+            set(doorX - ux * 3, y, doorZ - uz * 3, Kind.PLANKS, 0, true);
+            set(doorX - ux * 3, y + 1, doorZ - uz * 3, Kind.AIR, 0, true);
+            set(doorX - ux * 3, y + 2, doorZ - uz * 3, Kind.AIR, 0, true);
+
+            // 3) 6-Piston 1x2 Flush Jeb Door (pre-placed CLOSED & 100% FLUSH with outer trunk bark at dr = 0!)
+            //    - Flush bark blocks at dr=0, w=0, h=1..2
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 0, 0, 1, Kind.WALL_BARK, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 0, 0, 2, Kind.WALL_BARK, 0);
+            //    - Front pistons (FP) at dr=-2, w=0 facing outDir (EXTENDED=true) + heads (FH) at dr=-1, w=0
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, 0, 1, Kind.STICKY_PISTON, outDir | 4);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, 0, 2, Kind.STICKY_PISTON, outDir | 4);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, 0, 1, Kind.PISTON_HEAD, outDir);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, 0, 2, Kind.PISTON_HEAD, outDir);
+            //    - Side pistons (SP1 at dr=-2, SP2 at dr=-1), w=+2 facing minusSideDir (EXTENDED=true) + heads (SH1, SH2) at w=+1
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, 2, 1, Kind.STICKY_PISTON, minusSideDir | 4);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, 2, 2, Kind.STICKY_PISTON, minusSideDir | 4);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, 1, 1, Kind.PISTON_HEAD, minusSideDir);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, 1, 2, Kind.PISTON_HEAD, minusSideDir);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, 2, 1, Kind.STICKY_PISTON, minusSideDir | 4);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, 2, 2, Kind.STICKY_PISTON, minusSideDir | 4);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, 1, 1, Kind.PISTON_HEAD, minusSideDir);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, 1, 2, Kind.PISTON_HEAD, minusSideDir);
+
+            // 4) SP1 & SP2 synchronized 1-tick output drivers (all 4 side pistons powered directly at 1-tick delay from S_side):
+            //    Bottom SP1_bot & SP2_bot: S_side wire at w=+5,h=1 -> 1-tick repeater at w=+4,h=1 -> WALL_BARK at w=+3,h=1 -> SP_bot
+            //    Top SP1_top & SP2_top: S_side wire at w=+4,h=3 -> WALL_BARK at w=+4,h=2 -> 1-tick repeater at w=+3,h=2 -> SP_top
+            for (int dr : new int[]{-2, -1}) {
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, 3, 1, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, 4, 1, Kind.REPEATER, repeaterMeta(plusSideDir, 1, true));
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, 5, 1, Kind.REDSTONE_WIRE, 15);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, 5, 2, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, 3, 2, Kind.REPEATER, repeaterMeta(plusSideDir, 1, true));
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, 3, 3, Kind.AIR, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, 4, 2, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, 4, 3, Kind.REDSTONE_WIRE, 11);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, 4, 4, Kind.AIR, 0);
+            }
+            //    S_side collector at dr=-3 (w=+4,+5,h=1) + 2-step climb to top SP wire at dr=-2..-1,w=+4,h=3
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -3, 4, 1, Kind.REDSTONE_WIRE, 15);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -3, 5, 1, Kind.REDSTONE_WIRE, 15);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -3, 5, 2, Kind.AIR, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -3, 6, 2, Kind.REDSTONE_WIRE, 14);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -3, 6, 3, Kind.AIR, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, 6, 3, Kind.REDSTONE_WIRE, 13);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, 6, 4, Kind.AIR, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, 5, 3, Kind.REDSTONE_WIRE, 12);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, 5, 4, Kind.AIR, 0);
+
+            // 5) ABBA Gate + Waxed Copper Bulb T-Flip-Flop + Comparator (dr = -8..-4, w = +3..+6, h = 1):
+            //    Waxed Copper Bulb LIT=true at (-8,+3,1) -> Comparator ON at (-8,+4,1) facing minusSideDir -> X bus at (-8,+5,1)
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -8, 3, 1, Kind.COPPER_BULB_LIT, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -8, 4, 1, Kind.COMPARATOR, minusSideDir | 4);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -8, 4, 2, Kind.AIR, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -8, 5, 1, Kind.REDSTONE_WIRE, 15);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -7, 5, 1, Kind.REDSTONE_WIRE, 14);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -6, 5, 1, Kind.REDSTONE_WIRE, 13);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -5, 5, 1, Kind.REDSTONE_WIRE, 12);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -6, 4, 1, Kind.REDSTONE_WIRE, 12);
+            //    Branch A (1-tick diode): (-4,+5,1) facing inDir -> outputs +u into S_side (-3,+5,1) (ON at t=1, SP ON at t=2)
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -4, 5, 1, Kind.REPEATER, repeaterMeta(inDir, 1, true));
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -4, 5, 2, Kind.AIR, 0);
+            //    Branch B (4+2 = 6 ticks): (-5,+4,1) 4-tick -> (-4,+4,1) 2-tick -> outputs +u into S_side (-3,+4,1) (OFF at t=6, SP OFF at t=7)
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -5, 4, 1, Kind.REPEATER, repeaterMeta(inDir, 4, true));
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -5, 4, 2, Kind.AIR, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -4, 4, 1, Kind.REPEATER, repeaterMeta(inDir, 2, true));
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -4, 4, 2, Kind.AIR, 0);
+
+            // 6) X -> FP_top & FP_bot (total delay = 1 + 3 = 4 ticks: ON after SP settles at t=3, OFF 2 ticks before SP retracts at t=7!)
+            //    Climb from X (-8,+5,1) up to roof bridge at dr=-6, h=5 -> 1-tick repeater at (-6,0,5) -> down left side to both 3-tick repeaters
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -8, 5, 2, Kind.AIR, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -8, 6, 2, Kind.REDSTONE_WIRE, 14);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -8, 6, 3, Kind.AIR, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -7, 6, 3, Kind.REDSTONE_WIRE, 13);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -7, 6, 4, Kind.AIR, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -6, 6, 4, Kind.REDSTONE_WIRE, 12);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -6, 6, 5, Kind.AIR, 0);
+            for (int w = 5; w >= 1; w--) {
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -6, w, 5, Kind.REDSTONE_WIRE, 6 + w);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -6, w, 6, Kind.AIR, 0);
+            }
+            //    1-tick refresh repeater on tunnel roof at (-6, 0, 5) facing plusSideDir -> outputs -side at full power 15!
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -6, 0, 5, Kind.REPEATER, repeaterMeta(plusSideDir, 1, true));
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -6, 0, 6, Kind.AIR, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -6, -1, 5, Kind.REDSTONE_WIRE, 15);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -6, -2, 5, Kind.REDSTONE_WIRE, 14);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -5, -2, 5, Kind.REDSTONE_WIRE, 13);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -4, -2, 5, Kind.REDSTONE_WIRE, 12);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -3, -2, 5, Kind.AIR, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -3, -2, 4, Kind.REDSTONE_WIRE, 11);
+            //    Split 1 -> FP_top: (-2,-2,3) -> 3-tick repeater at (-2,-1,3) facing minusSideDir -> WALL_BARK (-2,0,3) -> FP_top (-2,0,2)
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, -2, 4, Kind.AIR, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, -2, 3, Kind.REDSTONE_WIRE, 10);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, -1, 3, Kind.REPEATER, repeaterMeta(minusSideDir, 3, true));
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, -1, 4, Kind.AIR, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, 0, 3, Kind.WALL_BARK, 0);
+            //    Split 2 -> FP_bot: (-3,-3,3) -> (-3,-4,2) -> (-4,-4,1) -> (-4,-3,1) -> (-3,-3,1) -> WALL_BARK (-2,-3,1) -> 3-tick repeater (-2,-2,1) -> WALL_BARK (-2,-1,1) -> FP_bot (-2,0,1)
+            //    (WALL_BARK at (-2,-3,1) keeps X 100% isolated from the outside button wire at (-1,-3,0)!)
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -3, -3, 4, Kind.AIR, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -3, -3, 3, Kind.REDSTONE_WIRE, 10);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -3, -4, 3, Kind.AIR, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -3, -4, 2, Kind.REDSTONE_WIRE, 9);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -4, -4, 2, Kind.AIR, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -4, -4, 1, Kind.REDSTONE_WIRE, 8);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -4, -3, 2, Kind.AIR, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -4, -3, 1, Kind.REDSTONE_WIRE, 7);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -3, -3, 2, Kind.WALL_BARK, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -3, -3, 1, Kind.REDSTONE_WIRE, 6);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, -3, 1, Kind.WALL_BARK, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, -2, 2, Kind.WALL_BARK, 0);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, -2, 1, Kind.REPEATER, repeaterMeta(minusSideDir, 3, true));
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -2, -1, 1, Kind.WALL_BARK, 0);
+
+            // 7) Inside STONE_BUTTON on EVERY tree (on the right wall of the inside tunnel at dr=-5, w=+1, h=2 facing minusSideDir)
+            //    4-block straight isolated wire behind the wall at w=+3, h=2 directly onto top of Waxed Copper Bulb at (-8,+3,1)!
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -5, 1, 2, Kind.STONE_BUTTON, minusSideDir);
+            setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -5, 2, 2, Kind.WALL_BARK, 0);
+            for (int dr = -5; dr >= -8; dr--) {
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, 3, 2, Kind.REDSTONE_WIRE, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, 3, 3, Kind.WALL_BARK, 0);
+            }
+
+            // 8) Clear any sloping root-toe wood directly blocking the 1x2 exit slot outside dr=0 (NEVER touch grass/planks/lights!)
+            for (int rr = doorR + 1; rr <= outerFootR; rr++) {
+                int px = cx + ux * rr, pz = cz + uz * rr;
+                if (inWood(px, y + 1, pz)) set(px, y + 1, pz, Kind.AIR, 0, true);
+                if (inWood(px, y + 2, pz)) set(px, y + 2, pz, Kind.AIR, 0, true);
+            }
+
+            // 9) Outside hidden DARK_OAK_BUTTON + subtle moss carpet clue ONLY when there is NO Canopy Walk!
+            //    Mounted at (+1, -2, 2) on (0, -2, 2) so (-1, -1, 2) stays solid WALL_BARK — zero QC interference with D_top / FP_bot!
+            if (lookout == null) {
+                // Ensure the hidden button (+1, -2, 2) and approach space in front of it aren't buried inside a sloping root toe
+                for (int rr = doorR + 1; rr <= outerFootR; rr++) {
+                    int bx = cx + ux * rr - sideX * 2, bz = cz + uz * rr - sideZ * 2;
+                    if (inWood(bx, y + 1, bz)) set(bx, y + 1, bz, Kind.AIR, 0, true);
+                    if (inWood(bx, y + 2, bz)) set(bx, y + 2, bz, Kind.AIR, 0, true);
+                }
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 0, -2, 2, Kind.WALL_BARK, 0);
+                // Keep outer bark face at dr=0 sealed in front of the descending wire pocket (-1, -3..-5) so zero redstone can ever peek through!
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 0, -3, 1, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 0, -3, 2, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 0, -4, 0, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 0, -4, 1, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 0, -5, -1, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 0, -5, 0, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 1, -2, 2, Kind.WOOD_BUTTON, outDir);
+                // Natural subtle clue: 1-2 moss carpets on the meadow ground right in front of the hidden button (no lights, no planks!)
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, 1, -2, 1, Kind.MOSS_CARPET, 0);
+                int clue2X = doorX + ux * 2 - sideX, clue2Z = doorZ + uz * 2 - sideZ;
+                if (!inWood(clue2X, y + 1, clue2Z) && get(clue2X, y + 1, clue2Z) == null) {
+                    set(clue2X, y + 1, clue2Z, Kind.MOSS_CARPET, 0, true);
+                }
+                // Isolated under-floor wire from (0,-2,2) -> (-1,-2,2) -> (-1,-3,1) -> (-1,-4,0) -> (-1,-5,-1) -> (-9,-5,-1) -> (-9,-3,-1) -> R1(-9,-2,-1) -> Bulb(-8,+3,1)
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, -2, 2, Kind.REDSTONE_WIRE, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, -3, 2, Kind.AIR, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, -3, 1, Kind.REDSTONE_WIRE, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, -4, 1, Kind.AIR, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, -4, 0, Kind.REDSTONE_WIRE, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -1, -5, 0, Kind.AIR, 0);
+                for (int dr = -1; dr >= -9; dr--) {
+                    setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, dr, -5, -1, Kind.REDSTONE_WIRE, 0);
+                }
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, -4, -1, Kind.REDSTONE_WIRE, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, -3, -1, Kind.REDSTONE_WIRE, 0);
+                // 1-tick repeater at (-9,-2,-1) facing minusSideDir refreshes signal to 15 all the way to the Copper Bulb!
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, -2, -1, Kind.REPEATER, repeaterMeta(minusSideDir, 1, false));
+                for (int w = -1; w <= 1; w++) {
+                    setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, w, -1, Kind.REDSTONE_WIRE, 0);
+                }
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, 1, 0, Kind.AIR, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, 2, -1, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, 2, 0, Kind.REDSTONE_WIRE, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, 2, 1, Kind.AIR, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, 3, 0, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, 3, 1, Kind.REDSTONE_WIRE, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, 3, 2, Kind.AIR, 0);
+            }
+
+            // Inside-only subtle shroomlight deep inside the tunnel (NEVER outside the bark!)
             for (int w : new int[]{-2, 2}) {
-                for (int rr : new int[]{doorR + 1, outerR - 2}) {
-                    int px = cx + ux * rr + sideX * w, pz = cz + uz * rr + sideZ * w;
-                    if (inWood(px, y + 2, pz)) set(px, y + 2, pz, Kind.SHROOMLIGHT, 0, true);
+                int px = doorX - ux * 6 + sideX * w, pz = doorZ - uz * 6 + sideZ * w;
+                if (w == -2 && inWood(px, y + 2, pz) && get(px, y + 2, pz) == null) {
+                    set(px, y + 2, pz, Kind.SHROOMLIGHT, 0, true);
                 }
-            }
-            for (int w : new int[]{-1, 1}) {
-                int px = doorX + ux + sideX * w, pz = doorZ + uz + sideZ * w;
-                set(px, y + 3, pz, Kind.BANNER, outDir, true);
             }
 
             rootDoorX = doorX; rootDoorY = y + 1; rootDoorZ = doorZ;
+            rootDoorOutDir = outDir;
+        }
+
+        private void setFlush(int doorX, int doorZ, int ux, int uz, int sideX, int sideZ,
+                int y, int dr, int w, int h, Kind kind, int meta) {
+            set(doorX + ux * dr + sideX * w, y + h, doorZ + uz * dr + sideZ * w, kind, meta, true);
+        }
+
+        private static int repeaterMeta(int facing, int delay, boolean powered) {
+            return (facing & 3) | (((delay - 1) & 3) << 2) | (powered ? 16 : 0);
         }
 
         /** The axis closest to a main approach that stays clear of the foot of the Canopy Walk. */
@@ -1717,7 +1946,7 @@ public final class HeartwoodPlan {
 
         boolean isOpenInterior(Kind k) {
             return k == Kind.AIR || k == Kind.MOSS_CARPET || k == Kind.COBWEB || k == Kind.HANGING_ROOTS
-                || k == Kind.STONE_BUTTON || k == Kind.BANNER || k == Kind.FENCE_GATE || k == Kind.BUBBLE_COLUMN;
+                || k == Kind.STONE_BUTTON || k == Kind.WOOD_BUTTON || k == Kind.BANNER || k == Kind.FENCE_GATE || k == Kind.BUBBLE_COLUMN;
         }
 
         boolean isLightSource(Kind k) {
@@ -1726,7 +1955,7 @@ public final class HeartwoodPlan {
 
         boolean isLightTransparent(Kind k) {
             return k == Kind.AIR || k == Kind.BUBBLE_COLUMN || k == Kind.FENCE_GATE || k == Kind.MOSS_CARPET
-                || k == Kind.COBWEB || k == Kind.HANGING_ROOTS || k == Kind.STONE_BUTTON || k == Kind.BANNER
+                || k == Kind.COBWEB || k == Kind.HANGING_ROOTS || k == Kind.STONE_BUTTON || k == Kind.WOOD_BUTTON || k == Kind.BANNER
                 || k == Kind.STAIRS || k == Kind.GLASS
                 || k == Kind.IRON_DOOR_LOWER || k == Kind.IRON_DOOR_UPPER
                 || k == Kind.WOOD_DOOR_LOWER || k == Kind.WOOD_DOOR_UPPER

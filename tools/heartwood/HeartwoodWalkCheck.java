@@ -26,7 +26,7 @@ public class HeartwoodWalkCheck {
         var k = grid[i];
         if (k == null) return !wood[i] && y > base;
         return switch (k) {
-            case AIR, FENCE_GATE, MOSS_CARPET, COBWEB, HANGING_ROOTS, STONE_BUTTON, BANNER -> true;
+            case AIR, FENCE_GATE, MOSS_CARPET, COBWEB, HANGING_ROOTS, STONE_BUTTON, WOOD_BUTTON, BANNER -> true;
             case MANGROVE_ROOTS -> secretOpen;
             default -> false;
         };
@@ -38,7 +38,7 @@ public class HeartwoodWalkCheck {
         var k = grid[i];
         if (k == null) return wood[i] || y <= base;
         return switch (k) {
-            case AIR, FENCE_GATE, MOSS_CARPET, COBWEB, HANGING_ROOTS, STONE_BUTTON, BANNER, BUBBLE_COLUMN, MANGROVE_ROOTS -> false;
+            case AIR, FENCE_GATE, MOSS_CARPET, COBWEB, HANGING_ROOTS, STONE_BUTTON, WOOD_BUTTON, BANNER, BUBBLE_COLUMN, MANGROVE_ROOTS, COMPARATOR, REPEATER, REDSTONE_WIRE -> false;
             default -> true;
         };
     }
@@ -96,10 +96,14 @@ public class HeartwoodWalkCheck {
                     grid[i] = st.isAir() ? HeartwoodPlan.Kind.AIR : null;
                     walkSolid[i] = !st.isAir() && !st.is(Blocks.HANGING_ROOTS);
                 }
-                door.clear(); door.add(BlockPos.asLong(p.rootDoorX, p.rootDoorY, p.rootDoorZ)); door.add(BlockPos.asLong(p.rootDoorX, p.rootDoorY + 1, p.rootDoorZ));
-                // Outside the root door, beyond the bark.
-                double ang = Math.atan2(p.rootDoorZ + .5 - l.treeZ, p.rootDoorX + .5 - l.treeX), far = Math.hypot(p.rootDoorX - l.treeX, p.rootDoorZ - l.treeZ);
-                int ox = (int) Math.round(l.treeX + (far + 3) * Math.cos(ang)), oz = (int) Math.round(l.treeZ + (far + 3) * Math.sin(ang)), oy = base + 1;
+                door.clear();
+                int ux = HeartwoodPlan.DX[p.rootDoorOutDir], uz = HeartwoodPlan.DZ[p.rootDoorOutDir];
+                for (int dr = 0; dr >= -2; dr--) {
+                    door.add(BlockPos.asLong(p.rootDoorX + ux * dr, p.rootDoorY, p.rootDoorZ + uz * dr));
+                    door.add(BlockPos.asLong(p.rootDoorX + ux * dr, p.rootDoorY + 1, p.rootDoorZ + uz * dr));
+                }
+                // Outside the flush root door, straight past the outer bark along the door axis.
+                int ox = p.rootDoorX + ux * 2, oz = p.rootDoorZ + uz * 2, oy = base + 1;
                 doorOpen = false; secretOpen = false;
                 // The door checks stay on the hall floor: climbing the walk and coming down the stairs is not a way around it.
                 ceiling = base + 8;

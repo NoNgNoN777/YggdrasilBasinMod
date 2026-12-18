@@ -10,13 +10,16 @@
 - Add `/yggdrasil info` (OP level 2) to inspect `world_origin`, active features, biome water rule, structure tags, Stronghold placements, and cache sizes.
 - Harden `BasinLayout` caching for multi-threaded pre-generation (avoiding full-cache clears and lock contention) and add `docs/MODPACK-GUIDE.md`, `docs/COMPAT-MATRIX.md`, and `tools/modpack-scan/`.
 
-## Yggdrasil Basin 1.1.0 — Heartwood (in testing, not released)
+## Yggdrasil Basin 1.1.0 — Heartwood & Yggdrasil Wood
 
-- Add the Heartwood labyrinth inside each world tree: ten floors from the Canopy Walk lookout down to a vault hall under the roots, with ring corridors, fight rooms, secret rooms behind root curtains, a lift to climb back, and a green light in the floor near each stair down.
-- Add the root key (from chests, fight rooms and the old landing) and a vault that each player can open once.
-- Add Yggdrasil wood, stripped wood, planks and stairs: the same dark bark, but harder, slow to burn and barely spreading fire, twice the furnace time, and not tagged as logs so tree-felling mods leave the giant trunk alone. Yggdrasil leaves now barely spread fire too.
+- Add the Heartwood labyrinth inside each world tree (when clear of strongholds): ten floors descending from the Canopy Walk lookout or a core bubble lift down to the Vault Hall beneath the roots, with ring corridors, 8 Trial Spawner fight rooms, 3 secret rooms behind mangrove-root curtains with moss clues, a root bubble lift back up, verdant froglight stair markers, and a Root Hall lectern with the warden's journal.
+- Add a flush 1×2 hidden sticky-piston bark door at the base of every tree trunk: inside stone button on all trees, and a camouflaged outside dark-oak button with subtle moss clues on trees without a Canopy Walk.
+- Add the Root Key (from Heartwood key chests, Trial Spawner rewards, and Old Landings) and a central Vault Hall vault that each player can open once.
+- Add Yggdrasil Wood, Stripped Yggdrasil Wood, Planks, and Stairs: harder than dark oak, slow to burn and barely spreading fire, 2× furnace burn time, and excluded from `#minecraft:logs` so tree-felling mods leave the giant trunk alone. Yggdrasil Leaves also barely spread fire across all worlds.
 - Salmon now appear in basin water.
-- Only new worlds created with 1.1.0 get the labyrinth and the new wood; older worlds keep their trees as before. The leaf fire change applies to all worlds.
+- Only new worlds created with 1.1.0 (with Generate Structures enabled) get the Heartwood labyrinth and Yggdrasil Wood trunks; existing 1.0.1 or older worlds keep their original generation rules and dark-oak trunks automatically.
+
+Validation: All 4 targets (NeoForge 1.21.1, Fabric 1.21.1, Fabric 26.4, NeoForge 26.4) passed GitHub Actions CI (6/6), offline baselines, 100-basin `HeartwoodWalkCheck`, 25 JUnit tests (including Mojang-rules redstone simulation), `DataPackCheck26_4`, live Dedicated Server testing (worldgen, secret door redstone toggle, all 14 loot tables, reload persistence, and 1.0.1 → 1.1.0 save upgrade compatibility), and author in-game testing.
 
 **Before updating:** back up your save. If the mod is removed from a 1.1.0 world, the whole trunk disappears, because it is now built from the mod's own blocks.
 
