@@ -3,11 +3,11 @@ package forest.yggdrasil.neoforge;
 import com.mojang.serialization.MapCodec;
 import forest.yggdrasil.BasinVillagePlacement;
 import forest.yggdrasil.SwapBlockProcessor;
+import forest.yggdrasil.TreeWood;
 import forest.yggdrasil.YggdrasilCommon;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
 import net.neoforged.bus.api.IEventBus;
@@ -29,10 +29,24 @@ public final class Yggdrasil {
         DeferredRegister.create(Registries.STRUCTURE_PROCESSOR, YggdrasilCommon.MOD_ID);
 
     public static final DeferredBlock<NeoForgeSunLeaves> LEAVES = BLOCKS.registerBlock("yggdrasil_leaves",
-        NeoForgeSunLeaves::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LEAVES));
+        NeoForgeSunLeaves::new, TreeWood::leavesProperties);
+    public static final DeferredBlock<NeoForgeYggdrasilWood.Pillar> STRIPPED_WOOD = BLOCKS.registerBlock("stripped_yggdrasil_wood",
+        NeoForgeYggdrasilWood.Pillar::new, TreeWood::woodProperties);
+    public static final DeferredBlock<NeoForgeYggdrasilWood.Pillar> WOOD = BLOCKS.registerBlock("yggdrasil_wood",
+        NeoForgeYggdrasilWood.Pillar::new, TreeWood::woodProperties);
+    public static final DeferredBlock<NeoForgeYggdrasilWood.Planks> PLANKS = BLOCKS.registerBlock("yggdrasil_planks",
+        NeoForgeYggdrasilWood.Planks::new, TreeWood::woodProperties);
+    public static final DeferredBlock<NeoForgeYggdrasilWood.Stairs> STAIRS = BLOCKS.registerBlock("yggdrasil_stairs",
+        props -> new NeoForgeYggdrasilWood.Stairs(PLANKS.get().defaultBlockState(), props), TreeWood::woodProperties);
+    public static final net.neoforged.neoforge.registries.DeferredItem<Item> ROOT_KEY =
+        ITEMS.registerSimpleItem("root_key");
 
     static {
         ITEMS.registerSimpleBlockItem(LEAVES);
+        ITEMS.registerSimpleBlockItem(WOOD, () -> new Item.Properties().cookingFuel(YggdrasilCommon.WOOD_FUEL));
+        ITEMS.registerSimpleBlockItem(STRIPPED_WOOD, () -> new Item.Properties().cookingFuel(YggdrasilCommon.WOOD_FUEL));
+        ITEMS.registerSimpleBlockItem(PLANKS, () -> new Item.Properties().cookingFuel(YggdrasilCommon.WOOD_FUEL));
+        ITEMS.registerSimpleBlockItem(STAIRS, () -> new Item.Properties().cookingFuel(YggdrasilCommon.WOOD_FUEL));
         PLACEMENTS.register("basin_village", () -> BasinVillagePlacement.CODEC);
         PROCESSORS.register("swap_blocks", () -> SwapBlockProcessor.CODEC);
     }
@@ -44,6 +58,8 @@ public final class Yggdrasil {
         PROCESSORS.register(modBus);
 
         YggdrasilCommon.bindLeaves(LEAVES);
+        YggdrasilCommon.bindWood(WOOD, STRIPPED_WOOD, PLANKS, STAIRS);
+        YggdrasilCommon.bindRootKey(ROOT_KEY);
 
         NeoForge.EVENT_BUS.addListener(Yggdrasil::levelLoaded);
         NeoForge.EVENT_BUS.addListener(Yggdrasil::levelUnloaded);

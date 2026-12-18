@@ -1,0 +1,58 @@
+{
+  "parent": "yggdrasil:heartwood/root",
+  "display": {
+    "icon": {
+      "id": "yggdrasil:yggdrasil_wood"
+    },
+    "title": {
+      "translate": "advancement.yggdrasil.enter_heartwood.title"
+    },
+    "description": {
+      "translate": "advancement.yggdrasil.enter_heartwood.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "key": {
+      "trigger": "minecraft:player_generates_container_loot",
+      "conditions": {
+        "loot_table": "yggdrasil:chests/heartwood/key"
+      }
+    },
+    "common": {
+      "trigger": "minecraft:player_generates_container_loot",
+      "conditions": {
+        "loot_table": "yggdrasil:chests/heartwood/common"
+      }
+    },
+    "dry": {
+      "trigger": "minecraft:player_generates_container_loot",
+      "conditions": {
+        "loot_table": "yggdrasil:chests/heartwood/secret_dry"
+      }
+    },
+    "sap": {
+      "trigger": "minecraft:player_generates_container_loot",
+      "conditions": {
+        "loot_table": "yggdrasil:chests/heartwood/secret_sap"
+      }
+    },
+    "subroot": {
+      "trigger": "minecraft:player_generates_container_loot",
+      "conditions": {
+        "loot_table": "yggdrasil:chests/heartwood/secret_subroot"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "key",
+      "common",
+      "dry",
+      "sap",
+      "subroot"
+    ]
+  ]
+}

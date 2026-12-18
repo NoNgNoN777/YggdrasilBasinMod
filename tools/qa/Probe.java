@@ -177,7 +177,9 @@ public class Probe {
                 int wx = c.getMinBlockX() + x, wz = c.getMinBlockZ() + z;
                 if (!b.inZone(wx, wz)) continue;
                 for (int y = b.waterY; y < b.waterY + 40; y++)
-                    if (ch.getBlockState(new BlockPos(wx, y, wz)).is(BlockTags.LOGS) && !ch.getBlockState(new BlockPos(wx, y, wz)).is(Blocks.DARK_OAK_WOOD)) logs++;
+                    if (ch.getBlockState(new BlockPos(wx, y, wz)).is(BlockTags.LOGS)
+                        && !ch.getBlockState(new BlockPos(wx, y, wz)).is(Blocks.DARK_OAK_WOOD)
+                        && !ch.getBlockState(new BlockPos(wx, y, wz)).is(YggdrasilCommon.WOOD_TAG)) logs++;
                 if (!b.onFloor(wx + .5, wz + .5)) continue;
                 BlockPos at = surface(level, wx, wz, b);
                 if (at == null) continue;
@@ -322,7 +324,7 @@ public class Probe {
     }
 
     static boolean isWood(BlockState s) {
-        return s.is(Blocks.DARK_OAK_WOOD) || s.is(Blocks.SHROOMLIGHT) || s.is(Blocks.GLOWSTONE);
+        return s.is(Blocks.DARK_OAK_WOOD) || s.is(YggdrasilCommon.WOOD_TAG) || s.is(Blocks.SHROOMLIGHT) || s.is(Blocks.GLOWSTONE);
     }
 
     static String name(BlockState s) {

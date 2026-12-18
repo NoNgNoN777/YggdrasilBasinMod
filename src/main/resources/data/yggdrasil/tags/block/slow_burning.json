@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "yggdrasil:yggdrasil_wood",
+    "yggdrasil:stripped_yggdrasil_wood",
+    "yggdrasil:yggdrasil_planks",
+    "yggdrasil:yggdrasil_stairs",
+    "yggdrasil:yggdrasil_leaves"
+  ]
+}

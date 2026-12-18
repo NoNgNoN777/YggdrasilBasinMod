@@ -3,8 +3,16 @@ name: Mod build and baseline CI
 on:
   pull_request:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'concept/**'
+      - '**.md'
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'concept/**'
+      - '**.md'
   workflow_dispatch:
 
 permissions:
@@ -36,8 +44,16 @@ jobs:
         run: python3 tools/village/test_templates.py
       - name: Verify Layer 1 pure planner baseline and boat passage
         run: ./gradlew checkPlannerBaseline checkBoatPassage --no-daemon
+      - name: Verify Heartwood 1.1 labyrinth across 200 basins
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/heartwood-verify"
+          javac --release 21 -encoding UTF-8 -d "$RUNNER_TEMP/heartwood-verify" \
+            src/main/java/forest/yggdrasil/{Basin,BasinLayout,Noise,Terrain,TreeShape,RootLightPaths,VillageSite,OldLandingPlan,HeartwoodPlan}.java \
+            tools/heartwood/HeartwoodVerify.java
+          java -Xmx2g -cp "$RUNNER_TEMP/heartwood-verify" forest.yggdrasil.HeartwoodVerify 8
       - name: Verify Layer 2 Minecraft 1.21.1 integration baseline, CanopyWalk, and Perf/Save audit
-        run: ./gradlew checkIntegrationBaseline checkCanopy checkPerfAndSaveAudit --no-daemon
+        run: ./gradlew checkIntegrationBaseline checkCanopy checkHeartwoodWalk checkPerfAndSaveAudit --no-daemon
       - name: Verify offline village jigsaw and stronghold data check (seed 12345)
         run: ./gradlew checkOfflineVillage --no-daemon
 

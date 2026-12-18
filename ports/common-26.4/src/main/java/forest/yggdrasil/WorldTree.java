@@ -20,6 +20,11 @@ final class WorldTree {
     private WorldTree() {}
 
     static void draw(WorldGenLevel region, ChunkAccess chunk, TreeShape tree, List<BoundingBox> keepOut) {
+        draw(region, chunk, tree, keepOut, TreeWood.DARK_OAK);
+    }
+
+    static void draw(WorldGenLevel region, ChunkAccess chunk, TreeShape tree, List<BoundingBox> keepOut, TreeWood wood) {
+        BlockState bark = wood.bark();
         int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ(), x1 = x0 + 15, z1 = z0 + 15;
         if (x1 < tree.minX || x0 > tree.maxX || z1 < tree.minZ || z0 > tree.maxZ) return;
         int minY = chunk.getMinY(), maxY = chunk.getMaxY();
@@ -58,14 +63,14 @@ final class WorldTree {
                 if (d2 > r * r || inside(keepOut, x, y, z)) continue;
                 boolean shell = d2 >= sq(Math.max(0, r - 1.1));
                 int light = shell ? tree.light(l, x, y, z, oy / Math.sqrt(Math.max(d2, 1e-6)), ox, oz) : TreeShape.NO_GLOW;
-                BlockState state = light == TreeShape.SHROOM ? GLOW : light == TreeShape.GLOWSTONE ? BEAD : BARK;
+                BlockState state = light == TreeShape.SHROOM ? GLOW : light == TreeShape.GLOWSTONE ? BEAD : bark;
                 chunk.setBlockState(pos.set(x, y, z), state, 0);
             }
         }
         // Root veins, drawn over the finished bark so intersecting roots cannot erase them. Only bark that shows (next
         // to air or water) lights up; where a root runs under the ground it stays plain wood.
         for (var voxel : tree.rootLights().inChunk(x0 >> 4, z0 >> 4)) {
-            if (!chunk.getBlockState(pos.set(voxel.x(), voxel.y(), voxel.z())).equals(BARK)) continue;
+            if (!chunk.getBlockState(pos.set(voxel.x(), voxel.y(), voxel.z())).equals(bark)) continue;
             if (!open(region, pos, voxel.x(), voxel.y(), voxel.z())) continue;
             chunk.setBlockState(pos.set(voxel.x(), voxel.y(), voxel.z()), GLOW, 0);
         }

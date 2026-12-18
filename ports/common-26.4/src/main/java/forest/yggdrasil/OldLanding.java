@@ -18,6 +18,8 @@ import net.minecraft.world.level.storage.loot.LootTable;
 final class OldLanding {
     private static final ResourceKey<LootTable> LOOT = ResourceKey.create(Registries.LOOT_TABLE,
         Identifier.fromNamespaceAndPath("yggdrasil", "chests/rootbank/old_landing"));
+    private static final ResourceKey<LootTable> LOOT_KEY = ResourceKey.create(Registries.LOOT_TABLE,
+        Identifier.fromNamespaceAndPath("yggdrasil", "chests/rootbank/old_landing_key"));
     private static final ResourceKey<LootTable> RUIN_LOOT = ResourceKey.create(Registries.LOOT_TABLE,
         Identifier.fromNamespaceAndPath("yggdrasil", "chests/rootbank/abandoned_landing"));
 
@@ -35,8 +37,10 @@ final class OldLanding {
                 ? Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, horizontal(-site.ax(), -site.az()))
                 : block.defaultBlockState();
             level.setBlock(pos, state, 2);
-            if (block == Blocks.CHEST && level.getBlockEntity(pos) instanceof ChestBlockEntity chest)
-                chest.setLootTable(derelict ? RUIN_LOOT : LOOT, Noise.hash(level.getSeed(), pos.getX(), pos.getZ()));
+            if (block == Blocks.CHEST && level.getBlockEntity(pos) instanceof ChestBlockEntity chest) {
+                var table = derelict ? RUIN_LOOT : (ExpeditionWorldOrigin.heartwood(level.getLevel()) ? LOOT_KEY : LOOT);
+                chest.setLootTable(table, Noise.hash(level.getSeed(), pos.getX(), pos.getZ()));
+            }
         });
     }
 

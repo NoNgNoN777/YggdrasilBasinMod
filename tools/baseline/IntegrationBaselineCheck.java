@@ -675,7 +675,7 @@ public final class IntegrationBaselineCheck {
                 String lower = name.toLowerCase(Locale.ROOT);
                 if (lower.contains("probe") || lower.startsWith("qa/") || lower.endsWith(".log")
                     || lower.contains("saves/") || lower.endsWith(".jar") || lower.contains(".env")
-                    || lower.contains("secret") || lower.contains("token")) {
+                    || (lower.contains("secret") && !lower.startsWith("data/yggdrasil/")) || lower.contains("token")) {   // secret rooms are game data
                     throw new AssertionError("Forbidden entry in JAR " + jarPath + ": " + name);
                 }
                 MessageDigest emd = sha256();

@@ -17,7 +17,7 @@
                   "author": "Harbourmaster",
                   "pages": [
                     {
-                      "raw": "{\"translate\":\"book.yggdrasil.abandoned_landing\"}"
+                      "raw": { "translate": "book.yggdrasil.abandoned_landing" }
                     }
                   ]
                 }

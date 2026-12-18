@@ -14,7 +14,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 final class ExpeditionWorldOrigin extends SavedData {
     private static final String KEY = "yggdrasil_world_origin";
     /** First versions that generate each feature. */
-    static final int LANDINGS = code(0, 9, 1), JOURNALS = code(0, 9, 2), CANOPY = code(0, 9, 3), TOWNS = code(0, 9, 4);
+    static final int LANDINGS = code(0, 9, 1), JOURNALS = code(0, 9, 2), CANOPY = code(0, 9, 3), TOWNS = code(0, 9, 4), HEARTWOOD = code(1, 1, 0);
     private static final Factory<ExpeditionWorldOrigin> FACTORY = new Factory<>(
         () -> new ExpeditionWorldOrigin(YggdrasilCommon.VERSION),
         (tag, registries) -> new ExpeditionWorldOrigin(tag.getString("version")),
@@ -60,6 +60,7 @@ final class ExpeditionWorldOrigin extends SavedData {
     static boolean rooted(ServerLevel level) { return at(level, code(0,9,6)); }
     static boolean spiral(ServerLevel level) { return at(level, code(0,9,5)); }
     static boolean canopy(ServerLevel level) { return at(level, CANOPY); }
+    static boolean heartwood(ServerLevel level) { return at(level, HEARTWOOD); }
 
     /** Town rules for a world born with this version: the 0.9.4 sizes and frequency, or the 0.8.x towns. */
     static VillageSite.Rules rules(int origin) { return has(origin, TOWNS) ? VillageSite.Rules.TOWNS : VillageSite.Rules.LEGACY; }

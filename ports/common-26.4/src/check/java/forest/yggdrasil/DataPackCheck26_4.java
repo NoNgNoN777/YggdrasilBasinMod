@@ -70,7 +70,7 @@ public final class DataPackCheck26_4 {
         intrusiveField.set(BuiltInRegistries.ITEM, new IdentityHashMap<>());
         Identifier leavesId = Identifier.fromNamespaceAndPath("yggdrasil", "yggdrasil_leaves");
         if (!BuiltInRegistries.BLOCK.containsKey(leavesId)) {
-            Block leaves = new SunLeaves(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LEAVES)
+            Block leaves = new SunLeaves(TreeWood.leavesProperties()
                 .setId(ResourceKey.create(Registries.BLOCK, leavesId)));
             var blockRef = Registry.registerForHolder(BuiltInRegistries.BLOCK, leavesId, leaves);
             bindValue.invoke(blockRef, leaves);
@@ -80,6 +80,23 @@ public final class DataPackCheck26_4 {
             var itemRef = Registry.registerForHolder(BuiltInRegistries.ITEM, leavesId, item);
             bindValue.invoke(itemRef, item);
             YggdrasilCommon.bindLeaves(() -> leaves);
+        }
+        Block wood = registerSimpleBlock("yggdrasil_wood", id -> new net.minecraft.world.level.block.RotatedPillarBlock(
+            TreeWood.woodProperties().setId(ResourceKey.create(Registries.BLOCK, id))), bindValue);
+        Block strippedWood = registerSimpleBlock("stripped_yggdrasil_wood", id -> new net.minecraft.world.level.block.RotatedPillarBlock(
+            TreeWood.woodProperties().setId(ResourceKey.create(Registries.BLOCK, id))), bindValue);
+        Block planks = registerSimpleBlock("yggdrasil_planks", id -> new Block(
+            TreeWood.woodProperties().setId(ResourceKey.create(Registries.BLOCK, id))), bindValue);
+        Block stairs = registerSimpleBlock("yggdrasil_stairs", id -> new net.minecraft.world.level.block.StairBlock(
+            planks.defaultBlockState(), TreeWood.woodProperties().setId(ResourceKey.create(Registries.BLOCK, id))), bindValue);
+        YggdrasilCommon.bindWood(() -> wood, () -> strippedWood, () -> planks, () -> stairs);
+        Identifier rootKeyId = Identifier.fromNamespaceAndPath("yggdrasil", "root_key");
+        if (!BuiltInRegistries.ITEM.containsKey(rootKeyId)) {
+            var rootKey = new net.minecraft.world.item.Item(new net.minecraft.world.item.Item.Properties()
+                .setId(ResourceKey.create(Registries.ITEM, rootKeyId)));
+            var keyRef = Registry.registerForHolder(BuiltInRegistries.ITEM, rootKeyId, rootKey);
+            bindValue.invoke(keyRef, rootKey);
+            YggdrasilCommon.bindRootKey(() -> rootKey);
         }
         Identifier placementId = Identifier.fromNamespaceAndPath("yggdrasil", "basin_village");
         if (!BuiltInRegistries.STRUCTURE_PLACEMENT.containsKey(placementId)) {
@@ -119,6 +136,7 @@ public final class DataPackCheck26_4 {
                 resources, reloadLookups, RegistryDataLoader.RELOADABLE_REGISTRIES, Runnable::run).join();
             RegistryAccess.Frozen access = new RegistryAccess.ImmutableRegistryAccess(
                 Stream.concat(worldAccess.registries(), reloadable.registries()).map(RegistryAccess.RegistryEntry::value).toList()).freeze();
+            BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(access).forEach(pending -> pending.apply());
 
             // 1. Verify yggdrasil:basin biome decoded cleanly
             var biomeReg = access.lookupOrThrow(Registries.BIOME);
@@ -224,19 +242,48 @@ public final class DataPackCheck26_4 {
                 "AUDIT_26_4 origin_cases=%d biome_mark_us(p50=%d p95=%d max=%d) biome_chunks=%d skipped=%d%n",
                 originCases.length, markP50, markP95, markMax, biomeChunks, skippedChunks);
 
-            // 3. Verify all loot tables and structure .nbt files inside the built JAR
+            // 2f. Verify S0 Yggdrasil wood tags & cooking fuel provider
+            for (Block b : List.of(wood, strippedWood, planks, stairs)) {
+                var state = b.defaultBlockState();
+                if (!state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE)) {
+                    throw new AssertionError("Expected block in #minecraft:mineable/axe: " + b);
+                }
+                if (state.is(net.minecraft.tags.BlockTags.LOGS) || b.asItem().builtInRegistryHolder().is(net.minecraft.tags.ItemTags.LOGS_THAT_BURN)) {
+                    throw new AssertionError("Yggdrasil wood must NOT be in #minecraft:logs: " + b);
+                }
+                if (!state.is(YggdrasilCommon.SLOW_BURNING_TAG)) {
+                    throw new AssertionError("Expected block in #yggdrasil:slow_burning: " + b);
+                }
+            }
+            if (!YggdrasilCommon.leaves().defaultBlockState().is(YggdrasilCommon.SLOW_BURNING_TAG)) {
+                throw new AssertionError("Expected yggdrasil_leaves in #yggdrasil:slow_burning");
+            }
+            if (!wood.defaultBlockState().is(YggdrasilCommon.WOOD_TAG) || !strippedWood.defaultBlockState().is(YggdrasilCommon.WOOD_TAG)) {
+                throw new AssertionError("Expected yggdrasil_wood and stripped_yggdrasil_wood in #yggdrasil:wood");
+            }
+            access.lookupOrThrow(Registries.CONTEXT_INT_PROVIDER).get(YggdrasilCommon.WOOD_FUEL)
+                .orElseThrow(() -> new AssertionError("Missing cooking fuel provider " + YggdrasilCommon.WOOD_FUEL.identifier()));
+
+            // 3. Verify all loot tables, recipes, advancements, item definitions, and structure .nbt files inside the built JAR
             var jsonOps = RegistryOps.create(JsonOps.INSTANCE, access);
-            int lootOk = 0, nbtOk = 0, failures = 0;
+            int lootOk = 0, nbtOk = 0, recipeOk = 0, advOk = 0, failures = 0;
+            boolean hasRootKeyItemDef = false;
             try (ZipFile zf = new ZipFile(jarPath.toFile())) {
                 Enumeration<? extends ZipEntry> en = zf.entries();
                 while (en.hasMoreElements()) {
                     ZipEntry e = en.nextElement();
                     if (e.isDirectory()) continue;
                     String name = e.getName();
-                    if (name.startsWith("data/yggdrasil/loot_table/") && name.endsWith(".json")) {
+                    if (name.equals("assets/yggdrasil/items/root_key.json")) {
+                        hasRootKeyItemDef = true;
+                    } else if (name.startsWith("data/yggdrasil/loot_table/") && name.endsWith(".json")) {
                         String json;
                         try (InputStream in = zf.getInputStream(e)) {
                             json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                        }
+                        if (json.contains("\\\"translate\\\"")) {
+                            System.err.println("LOOT_FAIL " + name + ": stringified JSON text component (MC 26.4 requires JSON object {\"translate\":...})");
+                            failures++;
                         }
                         var parsed = LootTable.DIRECT_CODEC.parse(jsonOps, JsonParser.parseString(json));
                         if (parsed.error().isPresent()) {
@@ -244,6 +291,30 @@ public final class DataPackCheck26_4 {
                             failures++;
                         } else {
                             lootOk++;
+                        }
+                    } else if (name.startsWith("data/yggdrasil/recipe/") && name.endsWith(".json")) {
+                        String json;
+                        try (InputStream in = zf.getInputStream(e)) {
+                            json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                        }
+                        var parsed = net.minecraft.world.item.crafting.Recipe.CODEC.parse(jsonOps, JsonParser.parseString(json));
+                        if (parsed.error().isPresent()) {
+                            System.err.println("RECIPE_FAIL " + name + ": " + parsed.error().get().message());
+                            failures++;
+                        } else {
+                            recipeOk++;
+                        }
+                    } else if (name.startsWith("data/yggdrasil/advancement/") && name.endsWith(".json")) {
+                        String json;
+                        try (InputStream in = zf.getInputStream(e)) {
+                            json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                        }
+                        var parsed = net.minecraft.advancements.Advancement.CODEC.parse(jsonOps, JsonParser.parseString(json));
+                        if (parsed.error().isPresent()) {
+                            System.err.println("ADV_FAIL " + name + ": " + parsed.error().get().message());
+                            failures++;
+                        } else {
+                            advOk++;
                         }
                     } else if (name.startsWith("data/yggdrasil/structure/") && name.endsWith(".nbt")) {
                         try (InputStream in = zf.getInputStream(e)) {
@@ -253,6 +324,9 @@ public final class DataPackCheck26_4 {
                                 System.err.println("NBT_FAIL " + name + ": empty size");
                                 failures++;
                             } else {
+                                if (name.startsWith("data/yggdrasil/structure/heartwood/")) {
+                                    verifyHeartwoodBlockEntityNbt(name, tag, nbtOps);
+                                }
                                 nbtOk++;
                             }
                         } catch (Exception ex) {
@@ -262,15 +336,70 @@ public final class DataPackCheck26_4 {
                     }
                 }
             }
-            if (lootOk != 7 || nbtOk != 50) {
-                throw new AssertionError("Unexpected asset counts in JAR: loot=" + lootOk + " (expected 7), nbt=" + nbtOk + " (expected 50)");
+            if (!hasRootKeyItemDef) {
+                throw new AssertionError("Missing 26.4 item model definition: assets/yggdrasil/items/root_key.json");
+            }
+            if (lootOk != 19 || nbtOk != 55 || recipeOk != 3 || advOk != 8) {
+                throw new AssertionError("Unexpected asset counts in JAR: loot=" + lootOk + " (expected 19), nbt=" + nbtOk
+                    + " (expected 55), recipes=" + recipeOk + " (expected 3), adv=" + advOk + " (expected 8)");
             }
             if (failures > 0) {
                 throw new AssertionError("MC 26.4 data-pack codec verification failed with " + failures + " error(s)");
             }
             System.out.printf(Locale.ROOT,
-                "DATAPACK_26_4_CHECK OK biome=%s pools=%d processors=%d loot_tables=%d structures_nbt=%d%n",
-                basinBiome.key().identifier(), pools, procs, lootOk, nbtOk);
+                "DATAPACK_26_4_CHECK OK biome=%s pools=%d processors=%d loot_tables=%d recipes=%d adv=%d structures_nbt=%d%n",
+                basinBiome.key().identifier(), pools, procs, lootOk, recipeOk, advOk, nbtOk);
         }
+    }
+
+    private static void verifyHeartwoodBlockEntityNbt(String name, net.minecraft.nbt.CompoundTag root,
+            RegistryOps<net.minecraft.nbt.Tag> nbtOps) {
+        var blocks = root.getList("blocks").orElseThrow(() -> new AssertionError(name + ": missing blocks list"));
+        var block0 = blocks.getCompound(0).orElseThrow(() -> new AssertionError(name + ": missing blocks[0]"));
+        var beNbt = block0.getCompound("nbt").orElseThrow(() -> new AssertionError(name + ": missing block entity nbt"));
+        if (name.endsWith("/vault.nbt")) {
+            var cfgTag = beNbt.get("config");
+            if (cfgTag == null) throw new AssertionError(name + ": missing config tag");
+            var cfg = net.minecraft.world.level.block.entity.vault.VaultConfig.CODEC.parse(nbtOps, cfgTag).getOrThrow();
+            var keyId = BuiltInRegistries.ITEM.getKey(cfg.keyItem().getItem());
+            if (!keyId.equals(Identifier.fromNamespaceAndPath("yggdrasil", "root_key"))) {
+                throw new AssertionError(name + ": unexpected vault key_item=" + keyId);
+            }
+            if (!cfg.lootTable().identifier().equals(Identifier.fromNamespaceAndPath("yggdrasil", "vaults/heartwood/root"))) {
+                throw new AssertionError(name + ": unexpected vault loot_table=" + cfg.lootTable().identifier());
+            }
+        } else if (name.contains("/spawner_")) {
+            int range = beNbt.getIntOr("required_player_range", -1);
+            if (range != 10) throw new AssertionError(name + ": expected required_player_range=10, got " + range);
+            for (String cfgKey : List.of("normal_config", "ominous_config")) {
+                var cfgTag = beNbt.get(cfgKey);
+                if (cfgTag == null) throw new AssertionError(name + ": missing " + cfgKey + " tag");
+                var cfg = net.minecraft.world.level.block.entity.trialspawner.TrialSpawnerConfig.DIRECT_CODEC.parse(nbtOps, cfgTag).getOrThrow();
+                if (cfg.spawnPotentialsDefinition().isEmpty()) {
+                    throw new AssertionError(name + ": empty spawn_potentials in " + cfgKey);
+                }
+                if (cfg.lootTablesToEject().isEmpty()) {
+                    throw new AssertionError(name + ": empty loot_tables_to_eject in " + cfgKey);
+                }
+            }
+        }
+    }
+
+    private static Block registerSimpleBlock(String path, java.util.function.Function<Identifier, Block> factory,
+            java.lang.reflect.Method bindValue) throws Exception {
+        Identifier id = Identifier.fromNamespaceAndPath("yggdrasil", path);
+        if (BuiltInRegistries.BLOCK.containsKey(id)) {
+            return BuiltInRegistries.BLOCK.getValue(id);
+        }
+        Block block = factory.apply(id);
+        var blockRef = Registry.registerForHolder(BuiltInRegistries.BLOCK, id, block);
+        bindValue.invoke(blockRef, block);
+        var item = new net.minecraft.world.item.BlockItem(block, new net.minecraft.world.item.Item.Properties()
+            .setId(ResourceKey.create(Registries.ITEM, id))
+            .useBlockDescriptionPrefix()
+            .cookingFuel(YggdrasilCommon.WOOD_FUEL));
+        var itemRef = Registry.registerForHolder(BuiltInRegistries.ITEM, id, item);
+        bindValue.invoke(itemRef, item);
+        return block;
     }
 }

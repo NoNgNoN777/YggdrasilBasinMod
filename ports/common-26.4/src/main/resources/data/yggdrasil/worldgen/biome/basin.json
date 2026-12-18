@@ -107,6 +107,17 @@
               },
               "weight": 10
             }
+          ],
+          "water_ambient": [
+            {
+              "type": "minecraft:salmon",
+              "count": {
+                "type": "minecraft:uniform",
+                "max_inclusive": 5,
+                "min_inclusive": 1
+              },
+              "weight": 5
+            }
           ]
         }
       },

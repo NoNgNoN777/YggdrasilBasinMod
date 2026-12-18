@@ -17,10 +17,10 @@
                   "author": "Harbourmaster",
                   "pages": [
                     {
-                      "raw": "{\"translate\":\"book.yggdrasil.cargo.1\"}"
+                      "raw": { "translate": "book.yggdrasil.cargo.1" }
                     },
                     {
-                      "raw": "{\"translate\":\"book.yggdrasil.cargo.2\"}"
+                      "raw": { "translate": "book.yggdrasil.cargo.2" }
                     }
                   ]
                 }
@@ -46,10 +46,10 @@
                   "author": "A boat merchant",
                   "pages": [
                     {
-                      "raw": "{\"translate\":\"book.yggdrasil.seafall.1\"}"
+                      "raw": { "translate": "book.yggdrasil.seafall.1" }
                     },
                     {
-                      "raw": "{\"translate\":\"book.yggdrasil.seafall.2\"}"
+                      "raw": { "translate": "book.yggdrasil.seafall.2" }
                     }
                   ]
                 }
@@ -75,10 +75,10 @@
                   "author": "The archivist",
                   "pages": [
                     {
-                      "raw": "{\"translate\":\"book.yggdrasil.roots.1\"}"
+                      "raw": { "translate": "book.yggdrasil.roots.1" }
                     },
                     {
-                      "raw": "{\"translate\":\"book.yggdrasil.roots.2\"}"
+                      "raw": { "translate": "book.yggdrasil.roots.2" }
                     }
                   ]
                 }

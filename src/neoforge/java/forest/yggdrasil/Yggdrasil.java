@@ -3,8 +3,6 @@ package forest.yggdrasil;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.VillagerProfession;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
 import net.neoforged.bus.api.IEventBus;
@@ -26,10 +24,26 @@ public final class Yggdrasil {
     static final DeferredRegister.Blocks BLOCKS =
         DeferredRegister.createBlocks(YggdrasilCommon.MOD_ID);
     static final DeferredBlock<NeoForgeSunLeaves> LEAVES = BLOCKS.registerBlock(
-        "yggdrasil_leaves", NeoForgeSunLeaves::new, BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LEAVES));
+        "yggdrasil_leaves", NeoForgeSunLeaves::new, TreeWood.leavesProperties());
+    static final DeferredBlock<NeoForgeYggdrasilWood.Pillar> STRIPPED_WOOD = BLOCKS.register(
+        "stripped_yggdrasil_wood", () -> new NeoForgeYggdrasilWood.Pillar(TreeWood.woodProperties(), null));
+    static final DeferredBlock<NeoForgeYggdrasilWood.Pillar> WOOD = BLOCKS.register(
+        "yggdrasil_wood", () -> new NeoForgeYggdrasilWood.Pillar(TreeWood.woodProperties(), STRIPPED_WOOD));
+    static final DeferredBlock<NeoForgeYggdrasilWood.Planks> PLANKS = BLOCKS.register(
+        "yggdrasil_planks", () -> new NeoForgeYggdrasilWood.Planks(TreeWood.woodProperties()));
+    static final DeferredBlock<NeoForgeYggdrasilWood.Stairs> STAIRS = BLOCKS.register(
+        "yggdrasil_stairs", () -> new NeoForgeYggdrasilWood.Stairs(PLANKS.get().defaultBlockState(), TreeWood.woodProperties()));
     private static final DeferredRegister.Items ITEMS =
         DeferredRegister.createItems(YggdrasilCommon.MOD_ID);
-    static { ITEMS.registerSimpleBlockItem(LEAVES); }
+    static final DeferredHolder<net.minecraft.world.item.Item, net.minecraft.world.item.Item> ROOT_KEY =
+        ITEMS.registerSimpleItem("root_key");
+    static {
+        ITEMS.registerSimpleBlockItem(LEAVES);
+        ITEMS.registerSimpleBlockItem(WOOD);
+        ITEMS.registerSimpleBlockItem(STRIPPED_WOOD);
+        ITEMS.registerSimpleBlockItem(PLANKS);
+        ITEMS.registerSimpleBlockItem(STAIRS);
+    }
 
     private static final DeferredRegister<StructurePlacementType<?>> PLACEMENTS =
         DeferredRegister.create(Registries.STRUCTURE_PLACEMENT, YggdrasilCommon.MOD_ID);
@@ -43,6 +57,8 @@ public final class Yggdrasil {
 
     static {
         YggdrasilCommon.bindRegistries(LEAVES, VILLAGE_PLACEMENT, SWAP_BLOCKS);
+        YggdrasilCommon.bindWood(WOOD, STRIPPED_WOOD, PLANKS, STAIRS);
+        YggdrasilCommon.bindRootKey(ROOT_KEY);
     }
 
     public Yggdrasil(IEventBus bus) {

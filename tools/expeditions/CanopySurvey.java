@@ -16,7 +16,8 @@ public class CanopySurvey {
     // Top heights in half blocks at the exit/entry face of a straight stair.
     private static int edge(BlockPos p, BlockState state, Direction face) {
         int top=2*p.getY()+2;
-        return state.is(Blocks.DARK_OAK_STAIRS) && state.getValue(StairBlock.FACING)==face.getOpposite()
+        return (state.is(Blocks.DARK_OAK_STAIRS) || state.getBlock() instanceof StairBlock)
+            && state.getValue(StairBlock.FACING)==face.getOpposite()
             ? top-1 : top;
     }
     public static void main(String[] args) throws Exception {
@@ -65,7 +66,7 @@ public class CanopySurvey {
                     widest=Math.max(widest,Math.max(Math.abs((p.getX()>>4)-treeChunkX),Math.abs((p.getZ()>>4)-treeChunkZ)));
                 Set<BlockPos> floors=new HashSet<>();
                 blocks.forEach((p,b)->{
-                    if ((b.is(Blocks.DARK_OAK_PLANKS)||b.is(Blocks.DARK_OAK_STAIRS))
+                    if ((b.is(Blocks.DARK_OAK_PLANKS) || b.is(net.minecraft.tags.BlockTags.PLANKS) || b.getBlock() instanceof StairBlock)
                         && blocks.get(p.above())!=null && blocks.get(p.above()).isAir()
                         && blocks.get(p.above(2))!=null && blocks.get(p.above(2)).isAir()) floors.add(p);
                 });

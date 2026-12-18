@@ -7,19 +7,34 @@ import java.util.function.Supplier;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProvider;
 
 /** Minecraft 26.4 loader-neutral entry points and registry bindings. */
 public final class YggdrasilCommon {
     public static final String MOD_ID = "yggdrasil";
     public static final String VERSION = ModVersion.VALUE;
+    public static final TagKey<Block> WOOD_TAG = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(MOD_ID, "wood"));
+    public static final TagKey<Block> SLOW_BURNING_TAG = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(MOD_ID, "slow_burning"));
+    public static final ResourceKey<ContextIntProvider> WOOD_FUEL = ResourceKey.create(
+        Registries.CONTEXT_INT_PROVIDER, Identifier.fromNamespaceAndPath(MOD_ID, "cooking/time_yggdrasil_wood"));
 
     private static volatile Supplier<? extends Block> leaves;
+    private static volatile Supplier<? extends Block> wood;
+    private static volatile Supplier<? extends Block> strippedWood;
+    private static volatile Supplier<? extends Block> planks;
+    private static volatile Supplier<? extends Block> stairs;
+    private static volatile Supplier<? extends Item> rootKey;
 
     private YggdrasilCommon() {}
 
@@ -27,8 +42,43 @@ public final class YggdrasilCommon {
         leaves = leavesSupplier;
     }
 
+    public static void bindWood(
+            Supplier<? extends Block> woodSupplier,
+            Supplier<? extends Block> strippedSupplier,
+            Supplier<? extends Block> planksSupplier,
+            Supplier<? extends Block> stairsSupplier) {
+        wood = woodSupplier;
+        strippedWood = strippedSupplier;
+        planks = planksSupplier;
+        stairs = stairsSupplier;
+    }
+
+    public static void bindRootKey(Supplier<? extends Item> keySupplier) {
+        rootKey = keySupplier;
+    }
+
+    public static Item rootKey() {
+        return rootKey.get();
+    }
+
     public static Block leaves() {
         return leaves.get();
+    }
+
+    public static Block wood() {
+        return wood.get();
+    }
+
+    public static Block strippedWood() {
+        return strippedWood.get();
+    }
+
+    public static Block planks() {
+        return planks.get();
+    }
+
+    public static Block stairs() {
+        return stairs.get();
     }
 
     public static void onLevelLoaded(ServerLevel level) {
@@ -50,6 +100,7 @@ public final class YggdrasilCommon {
         }
         BasinLayout.clearWorldContext();
         CanopyWalk.clearCache();
+        Heartwood.clearCache();
     }
 
     public static void onInitialSpawn(ServerLevel level) {

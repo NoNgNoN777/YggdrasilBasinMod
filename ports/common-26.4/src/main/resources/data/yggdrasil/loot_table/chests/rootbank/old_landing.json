@@ -30,7 +30,7 @@
                     "color": "blue"
                   }
                 ],
-                "minecraft:item_name": "{\"translate\":\"item.yggdrasil.rootbank_banner\"}"
+                "minecraft:item_name": { "translate": "item.yggdrasil.rootbank_banner" }
               }
             }
           ]
@@ -53,7 +53,7 @@
                   "author": "Harbourmaster",
                   "pages": [
                     {
-                      "raw": "{\"translate\":\"book.yggdrasil.old_landing\"}"
+                      "raw": { "translate": "book.yggdrasil.old_landing" }
                     }
                   ]
                 }

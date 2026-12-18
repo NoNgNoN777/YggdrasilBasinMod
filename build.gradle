@@ -72,6 +72,7 @@ def generateModVersion = tasks.register('generateModVersion') {
 }
 
 sourceSets.main.resources.srcDir generateModMetadata
+sourceSets.main.resources.srcDir 'src/neoforge/resources'
 sourceSets.main.java.srcDir generateModVersion
 sourceSets.main.java.srcDir 'src/neoforge/java'
 neoForge.ideSyncTask generateModMetadata
@@ -245,7 +246,8 @@ def compileIntegrationQa = tasks.register('compileIntegrationQa', JavaCompile) {
         'tools/expeditions/CanopySurvey.java',
         'tools/expeditions/LandingSurvey.java',
         'tools/village/forest/yggdrasil/VillageDataCheck.java',
-        'tools/audit/PerfAndSaveAudit.java'
+        'tools/audit/PerfAndSaveAudit.java',
+        'tools/heartwood/HeartwoodWalkCheck.java'
     )
     classpath = sourceSets.main.output + sourceSets.main.compileClasspath
     destinationDirectory.set(integrationQaDir)
@@ -265,6 +267,17 @@ tasks.register('checkIntegrationBaseline', JavaExec) {
          projectDir.absolutePath,
          '--jar',
          tasks.named('jar').get().archiveFile.get().asFile.absolutePath
+    maxHeapSize = '3g'
+}
+
+tasks.register('checkHeartwoodWalk', JavaExec) {
+    group = 'verification'
+    description = 'Walk the Heartwood plan of 100 basins with their real Canopy Walk: walls, curtains, door and rewards.'
+    dependsOn compileIntegrationQa
+    classpath = files(integrationQaDir) + sourceSets.main.output + sourceSets.main.runtimeClasspath
+    mainClass = 'forest.yggdrasil.HeartwoodWalkCheck'
+    args '4', '77'
+    systemProperty 'heartwood.debug', System.getProperty('heartwood.debug', 'false')
     maxHeapSize = '3g'
 }
 

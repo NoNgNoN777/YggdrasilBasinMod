@@ -111,7 +111,7 @@
                     "color": "blue"
                   }
                 ],
-                "minecraft:item_name": "{\"translate\":\"item.yggdrasil.rootbank_banner\"}"
+                "minecraft:item_name": { "translate": "item.yggdrasil.rootbank_banner" }
               }
             }
           ]
