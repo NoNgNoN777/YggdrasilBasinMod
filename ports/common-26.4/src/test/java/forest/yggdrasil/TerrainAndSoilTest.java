@@ -5,8 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.EnumSet;
+import java.util.List;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.biome.FeatureSorter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.UpgradeData;
@@ -65,5 +69,35 @@ final class TerrainAndSoilTest {
         assertEquals(63, chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, 0, 0));
         assertEquals(62, chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, 1, 0));
         assertEquals(60, chunk.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, 1, 0));
+    }
+
+    @Test
+    void singleBiomeFeatureIndexGuardDetectsUnindexedBasinFeatures() {
+        var registries = TestWorld.registries();
+        var biomes = registries.lookupOrThrow(Registries.BIOME);
+        var desert = biomes.getOrThrow(Biomes.DESERT);
+        var forest = biomes.getOrThrow(Biomes.FOREST);
+
+        // Single-biome Desert world: forest's vegetation features are absent from featuresPerStep (mapping -> -1).
+        var singleBiomeSteps = FeatureSorter.buildFeaturesPerStep(
+            List.of(desert),
+            b -> b.value().getGenerationSettings().features(),
+            true
+        );
+        assertFalse(
+            Worldgen.allBasinFeaturesIndexed(singleBiomeSteps, forest.value().getGenerationSettings()),
+            "Single-biome Desert feature index must detect missing basin/forest features so DecorationMixin takes the safe fallback"
+        );
+
+        // Multi-biome world containing the biome's features: all features are indexed and the vanilla fast path applies.
+        var fullSteps = FeatureSorter.buildFeaturesPerStep(
+            List.of(desert, forest),
+            b -> b.value().getGenerationSettings().features(),
+            true
+        );
+        assertTrue(
+            Worldgen.allBasinFeaturesIndexed(fullSteps, forest.value().getGenerationSettings()),
+            "When all features are present in featuresPerStep, DecorationMixin should use the standard vanilla path"
+        );
     }
 }

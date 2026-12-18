@@ -4,6 +4,14 @@
   "version": "${mod_version}",
   "name": "${mod_name}",
   "description": "${mod_description}",
+  "authors": [
+    "NoNgNoN777"
+  ],
+  "contact": {
+    "homepage": "https://www.curseforge.com/minecraft/mc-mods/yggdrasil-basin",
+    "sources": "https://github.com/NoNgNoN777/YggdrasilBasinMod",
+    "issues": "https://github.com/NoNgNoN777/YggdrasilBasinMod/issues"
+  },
   "license": "${mod_license}",
   "environment": "*",
   "entrypoints": {
@@ -22,6 +30,6 @@
     "fabricloader": ">=${loader_version}",
     "minecraft": "${minecraft_version}",
     "java": ">=25",
-    "fabric-api": "*"
+    "fabric-api": ">=0.169.0"
   }
 }

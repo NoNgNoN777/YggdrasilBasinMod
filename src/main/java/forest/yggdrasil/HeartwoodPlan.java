@@ -1282,8 +1282,8 @@ public final class HeartwoodPlan {
                     }
                 }
             }
-            //    - Inward ABBA / Copper Bulb / roof-bridge / under-floor pocket shell: dr in [-10..-4]
-            for (int dr = -10; dr <= -4; dr++) {
+            //    - Inward ABBA / Copper Bulb / roof-bridge / under-floor pocket shell: dr in [-11..-4]
+            for (int dr = -11; dr <= -4; dr++) {
                 for (int w = -6; w <= 7; w++) {
                     for (int h = -2; h <= 6; h++) {
                         // Never overwrite the inside tunnel corridor (dr <= -4, w in -1..1, h in 0..3)!
@@ -1292,7 +1292,7 @@ public final class HeartwoodPlan {
                         boolean rightPocket = (w >= 2 && w <= 7 && h >= -2 && h <= 6);
                         boolean roofBridge = (dr >= -7 && dr <= -4 && w >= -3 && w <= 7 && h >= 4 && h <= 6);
                         boolean leftStep = (dr >= -5 && dr <= -4 && w >= -5 && w <= -2 && h >= 0 && h <= 3);
-                        boolean underFloor = (h >= -2 && h <= 0 && w >= -6 && w <= 4);
+                        boolean underFloor = (dr >= -10 && h >= -2 && h <= 0 && w >= -6 && w <= 5);
                         if (!rightPocket && !roofBridge && !leftStep && !underFloor) continue;
                         int px = doorX + ux * dr + sideX * w, pz = doorZ + uz * dr + sideZ * w;
                         set(px, y + h, pz, Kind.WALL_BARK, 0, true);
@@ -1466,17 +1466,21 @@ public final class HeartwoodPlan {
                 setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, -4, -1, Kind.REDSTONE_WIRE, 0);
                 setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, -3, -1, Kind.REDSTONE_WIRE, 0);
                 // 1-tick repeater at (-9,-2,-1) facing minusSideDir refreshes signal to 15 all the way to the Copper Bulb!
+                // Keep wire strictly underground at h=-1 past tunnel floor (w=-1..+1) AND right wall (w=+2), then climb behind w>=+3!
                 setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, -2, -1, Kind.REPEATER, repeaterMeta(minusSideDir, 1, false));
-                for (int w = -1; w <= 1; w++) {
+                for (int w = -1; w <= 4; w++) {
                     setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, w, -1, Kind.REDSTONE_WIRE, 0);
                 }
-                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, 1, 0, Kind.AIR, 0);
-                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, 2, -1, Kind.WALL_BARK, 0);
-                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, 2, 0, Kind.REDSTONE_WIRE, 0);
-                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, 2, 1, Kind.AIR, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, 4, 0, Kind.AIR, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -10, 4, -1, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -10, 4, 0, Kind.REDSTONE_WIRE, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -10, 4, 1, Kind.AIR, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -10, 3, 0, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -10, 3, 1, Kind.REDSTONE_WIRE, 0);
                 setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, 3, 0, Kind.WALL_BARK, 0);
                 setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, 3, 1, Kind.REDSTONE_WIRE, 0);
-                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, 3, 2, Kind.AIR, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, 3, 2, Kind.WALL_BARK, 0);
+                setFlush(doorX, doorZ, ux, uz, sideX, sideZ, y, -9, 4, 1, Kind.WALL_BARK, 0);
             }
 
             // Inside-only subtle shroomlight deep inside the tunnel (NEVER outside the bark!)

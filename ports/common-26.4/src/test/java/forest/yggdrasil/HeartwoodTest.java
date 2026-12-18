@@ -315,6 +315,21 @@ class HeartwoodTest {
                     "Outer bark seal missing at dr=0 w=" + wh[0] + " h=" + wh[1]);
             }
         }
+        // 1c) R2 guard: inside tunnel floor (dr=-10..-4, w=-1..+1, h=0) must be 100% solid PLANKS, and side walls (w=±2, h=1..2) must never expose redstone or AIR!
+        for (int dr = -10; dr <= -4; dr++) {
+            for (int w = -1; w <= 1; w++) {
+                assertEquals(HeartwoodPlan.Kind.PLANKS,
+                    plan.blockAt(rx + ux * dr + sideX * w, ry, rz + uz * dr + sideZ * w),
+                    "Tunnel floor hole/exposed wire at dr=" + dr + " w=" + w);
+            }
+            for (int w : new int[]{-2, 2}) {
+                for (int h : new int[]{1, 2}) {
+                    var wk = plan.blockAt(rx + ux * dr + sideX * w, ry + h, rz + uz * dr + sideZ * w);
+                    assertNotEquals(HeartwoodPlan.Kind.AIR, wk, "Tunnel wall hole at dr=" + dr + " w=" + w + " h=" + h);
+                    assertNotEquals(HeartwoodPlan.Kind.REDSTONE_WIRE, wk, "Exposed redstone in tunnel wall at dr=" + dr + " w=" + w + " h=" + h);
+                }
+            }
+        }
 
         // 2) Verify exact 6 extended sticky pistons, 6 piston heads, 1 powered comparator, 1 lit waxed copper bulb, repeaters & buttons
         int pistons = 0, heads = 0, bulbs = 0, comparators = 0, repeaters = 0, stoneButtons = 0, woodButtons = 0, mossClues = 0;
@@ -383,7 +398,7 @@ class HeartwoodTest {
         long bulbPos = 0L, insideBtnPos = 0L, outsideBtnPos = 0L;
         int insideBtnDir = 0, outsideBtnDir = 0;
 
-        for (int dr = -11; dr <= 3; dr++) {
+        for (int dr = -12; dr <= 3; dr++) {
             for (int w = -7; w <= 8; w++) {
                 for (int h = -3; h <= 7; h++) {
                     int x = rx + ux * dr + sideX * w, y = ry + h, z = rz + uz * dr + sideZ * w;

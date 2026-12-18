@@ -1,10 +1,13 @@
 modLoader="javafml"
 loaderVersion="${loader_version_range}"
 license="${mod_license}"
+issueTrackerURL="https://github.com/NoNgNoN777/YggdrasilBasinMod/issues"
 [[mods]]
 modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
+authors="NoNgNoN777"
+displayURL="https://github.com/NoNgNoN777/YggdrasilBasinMod"
 description="${mod_description}"
 [[dependencies.${mod_id}]]
 modId="minecraft"
