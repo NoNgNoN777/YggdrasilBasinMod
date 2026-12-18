@@ -105,21 +105,52 @@ final class ModpackRulesTest {
     void structureKeepPolicyMatchesSixCaseTable() throws Exception {
         var structures = TestWorld.registries().lookupOrThrow(Registries.STRUCTURE);
 
-        // 1. blocked_in_basin overrides allowed_in_basin and sink_under_basin
+        // 1. blocked_in_basin overrides allowed_in_basin and sink_under_basin (including moddedSinkStructure!)
         var blocked = structure("dungeons_arise", "blocked_keep",
             YggdrasilCommon.BLOCKED_IN_BASIN_TAG, YggdrasilCommon.ALLOWED_IN_BASIN_TAG);
         assertFalse(Worldgen.keep(blocked, false), "blocked_in_basin must block in pre-1.2");
         assertFalse(Worldgen.keep(blocked, true), "blocked_in_basin must block in 1.2+");
+
+        var blockedSink = structure("betterstrongholds", "blocked_stronghold",
+            YggdrasilCommon.BLOCKED_IN_BASIN_TAG, YggdrasilCommon.SINK_UNDER_BASIN_TAG);
+        assertFalse(Worldgen.keep(blockedSink, true), "blocked_in_basin must override sink_under_basin in keep()");
+        assertFalse(Worldgen.moddedSinkStructure(null, blockedSink),
+            "blocked_in_basin must override moddedSinkStructure so allowStructure/blockedStart block across the whole basin");
 
         // 2. allowed_in_basin always kept
         var allowed = structure("dungeons_arise", "allowed_keep", YggdrasilCommon.ALLOWED_IN_BASIN_TAG);
         assertTrue(Worldgen.keep(allowed, false), "allowed_in_basin must be kept in pre-1.2");
         assertTrue(Worldgen.keep(allowed, true), "allowed_in_basin must be kept in 1.2+");
 
-        // 3. sink_under_basin always kept
+        // 3. sink_under_basin always kept (and non-concentric modded sink uses trunk-core deferral)
         var sink = structure("betterstrongholds", "stronghold", YggdrasilCommon.SINK_UNDER_BASIN_TAG);
         assertTrue(Worldgen.keep(sink, false), "sink_under_basin must be kept in pre-1.2");
         assertTrue(Worldgen.keep(sink, true), "sink_under_basin must be kept in 1.2+");
+        assertTrue(Worldgen.moddedSinkStructure(null, sink), "Non-concentric modded sink structure should defer around trunk core");
+
+        // 3b. Finite concentric-ring modded stronghold must NOT be dropped by moddedSinkStructure (Heartwood steps aside via RiverJournal)
+        Method bindValue = Holder.Reference.class.getDeclaredMethod("bindValue", Object.class);
+        bindValue.setAccessible(true);
+        Structure mineshaft = structures.getOrThrow(BuiltinStructures.MINESHAFT).value();
+        bindValue.invoke(sink, mineshaft);
+        var biomeSource = new net.minecraft.world.level.biome.FixedBiomeSource(
+            TestWorld.registries().lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.PLAINS));
+        var concentricPlacement = new net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement(
+            Vec3i.ZERO, AbstractSpreadingStructurePlacement.FrequencyReductionMethod.DEFAULT, 1.0F,
+            12345, Optional.empty(), 32, 3, 128, net.minecraft.core.HolderSet.empty());
+        var setHolder = Holder.direct(new net.minecraft.world.level.levelgen.structure.StructureSet(
+            List.of(net.minecraft.world.level.levelgen.structure.StructureSet.entry(sink)), concentricPlacement));
+        ChunkGeneratorStructureState concentricState = ChunkGeneratorStructureState.createForFlat(
+            null, 12345L, ChunkPos.ZERO, biomeSource, Stream.of(setHolder));
+        Worldgen.overworldStructureState = concentricState;
+        try {
+            assertTrue(Worldgen.hasConcentricRingsPlacement(sink),
+                "Test setup: concentricState must report concentric placement for sink holder");
+            assertFalse(Worldgen.moddedSinkStructure(mineshaft, sink),
+                "Concentric-ring modded stronghold must NOT be dropped by moddedSinkStructure (avoids double-suppression)");
+        } finally {
+            Worldgen.overworldStructureState = null;
+        }
 
         // 4. Vanilla structure without allow tag -> blocked in both
         Holder<Structure> village = structures.getOrThrow(BuiltinStructures.VILLAGE_PLAINS);

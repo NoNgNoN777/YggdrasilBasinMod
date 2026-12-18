@@ -48,6 +48,8 @@ public final class Worldgen {
         Identifier.fromNamespaceAndPath("yggdrasil", "basin"));
     /** Generator of the loaded Overworld; set when the level loads, used to tell Overworld structure checks apart. */
     static volatile ChunkGenerator overworld;
+    /** Structure state of the loaded Overworld, used to tell finite concentric-ring strongholds from infinite modded ones. */
+    static volatile net.minecraft.world.level.chunk.ChunkGeneratorStructureState overworldStructureState;
     /** Seed of the loaded Overworld, for the base-height hook, which is not handed the seed. */
     static volatile long overworldSeed;
     /** Registries of the loaded Overworld, for structure checks that are handed a narrower lookup. */
@@ -605,7 +607,21 @@ public final class Worldgen {
     }
 
     static boolean moddedSinkStructure(Structure structure, Holder<Structure> holder) {
-        return !(structure instanceof StrongholdStructure) && holder.is(YggdrasilCommon.SINK_UNDER_BASIN_TAG);
+        if (structure instanceof StrongholdStructure) return false;
+        if (holder.is(YggdrasilCommon.BLOCKED_IN_BASIN_TAG)) return false;
+        if (!holder.is(YggdrasilCommon.SINK_UNDER_BASIN_TAG)) return false;
+        return !hasConcentricRingsPlacement(holder);
+    }
+
+    static boolean hasConcentricRingsPlacement(Holder<Structure> holder) {
+        var state = overworldStructureState;
+        if (state == null) return false;
+        for (var placement : state.getPlacementsForStructure(holder)) {
+            if (placement instanceof net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static boolean overlapsTrunkCore(BasinLayout layout, BoundingBox box) {
