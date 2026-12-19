@@ -1,0 +1,18 @@
+Yggdrasil Basin 1.2.0 — Modpack & Server Ready
+
+What's new:
+- Broad NeoForge 1.21.1 compatibility: Lowered minimum NeoForge requirement from 21.1.268+ to 21.1.249+ so the mod loads cleanly in major 1.21.1 modpacks (verified live in Craftoria 1.37.0 with 523 mods).
+- Zero @Redirect / @Overwrite mixins: Replaced remaining @Redirect mixins across all 4 targets with @WrapOperation (MixinExtras) and RETURN injection, avoiding mixin conflicts with mods like StructBlend while preserving the 1.1.1 Single Biome guard.
+- Modded Stronghold & Structure Tags: Added #yggdrasil:sink_under_basin (default #minecraft:eye_of_ender_located, covering vanilla and YUNG's Better Strongholds), #yggdrasil:allowed_in_basin, and #yggdrasil:blocked_in_basin (takes highest priority). In 1.2.0+ worlds, modded structures are kept out of basins by default unless opted in via tags, and non-concentric modded strongholds defer to Heartwood/Canopy Walk when overlapping the tree's trunk core.
+- Modded Coastal / River / Swamp Detection: 1.2.0+ worlds detect modded ocean, beach, river, and swamp biomes automatically via standard Minecraft & #c: biome tags without altering vanilla biome behavior.
+- New /yggdrasil info command (OP level 2): Inspects world_origin, active features, biome water rule, modded water biomes, structure tags, Stronghold placements, and cache sizes.
+- Pre-generation & Server Hardening: Thread-safe, bounded BasinLayout caching for multi-threaded chunk pre-generators (such as C2ME / Chunky), plus new docs/MODPACK-GUIDE.md and docs/COMPAT-MATRIX.md.
+
+Save compatibility & warnings:
+- Back up your save before updating.
+- Existing 1.0.x / 1.1.x worlds automatically keep their original generation rules and tags behavior; new 1.2.0 modpack rules apply to worlds created on 1.2.0+.
+- Removing the mod from a 1.1.x / 1.2.x world will delete the world tree trunk, since it is built from the mod's own blocks.
+
+Requirements (install only ONE JAR matching your Minecraft version and loader on both client and server):
+- Minecraft 1.21.1 (Java 21): NeoForge 21.1.249+ (21.1.x) OR Fabric Loader 0.20.1+ with Fabric API 0.116.0+ for 1.21.1
+- Minecraft 26.4 (Java 25): Fabric Loader 0.20.1+ with Fabric API 0.169.0+ for 26.4 OR NeoForge 26.4.0.16-beta+
