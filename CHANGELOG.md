@@ -1,14 +1,17 @@
 # Changelog
 
-## Yggdrasil Basin 1.1.1 — Hotfix (in testing, not released)
+## Yggdrasil Basin 1.1.1 — Hotfix
 
+- **New 64×64 Root Key artwork:** Replaced the minimal 16×16 `root_key` item texture with a detailed 64×64 pixel-art key featuring a leafy world-tree canopy framing a glowing amber core, braided root shaft with gold collars, and gold-trimmed teeth set with cyan gems.
 - **Fix Single Biome / feature-stripped world crash:** Guard `DecorationMixin` against biomes whose placed features are missing from the chunk generator's `featuresPerStep` index, preventing `IndexOutOfBoundsException: -1` in Single Biome worlds or modpacks that strip vanilla biome features.
 - **Fix hidden door tunnel floor gap:** Reroute the outside button redstone line beneath the floor and behind the right wall so the 1×2 flush door entrance corridor stays completely solid (`yggdrasil_planks` floor and `yggdrasil_wood` walls) with no exposed redstone slot.
 - **Add Creative Mode tabs for all mod items:** `Yggdrasil Wood`, `Stripped Yggdrasil Wood`, `Yggdrasil Planks`, and `Yggdrasil Stairs` now appear in Building Blocks; `Yggdrasil Leaves` appears in Natural Blocks; `Root Key` appears in Ingredients across all 4 targets.
 - **Fix NeoForge `world_origin` event priority:** Subscribe `CreateSpawnPosition` with `EventPriority.HIGHEST` and `receiveCanceled = true` so spawn-modifying mods cannot prevent a new world from stamping its `1.1` origin rules.
 - **Guard `/yggdrasil locate` in non-noise worlds:** Return a clear failure message in Superflat or Debug worlds instead of fake coordinates.
 - **Restrict basin salmon spawns to sunlit water:** Require open sky or sky light ≥ 12 (`Y >= 2`) so salmon spawn in basin ponds and lakes rather than dark underground caves.
-- **Polish & metadata:** Clarify `Key to the Deep` advancement text (en/th) to mention Old Landings, add authors/URLs and minimum `fabric-api` bounds to mod metadata, tighten 1.1.0 validation notes, and stop GitHub Actions from cancelling `main` builds mid-run.
+- **Polish & metadata:** Clarify `Key to the Deep` advancement text (en/th) to mention Old Landings, add authors/URLs and minimum `fabric-api` bounds to mod metadata, tighten 1.1.0 validation notes, stop GitHub Actions from cancelling `main` builds mid-run, and organize `release/` into per-version subfolders (`1.1.1/`, `1.1.0/`, `1.0.1/`, `legacy/`).
+
+Validation: All 4 targets (NeoForge 1.21.1, Fabric 1.21.1, Fabric 26.4, NeoForge 26.4) passed JAR audits, offline baselines, 100-basin `HeartwoodWalkCheck`, 26 JUnit tests (including Single Biome Desert and solid door tunnel simulations), `DataPackCheck26_4`, and live Dedicated Server checks (normal Overworld + real arrow button test + Single Biome Desert + Superflat `/yggdrasil locate`). Full client multiplayer testing remains unverified.
 
 ## Yggdrasil Basin 1.1.0 — Heartwood & Yggdrasil Wood
 

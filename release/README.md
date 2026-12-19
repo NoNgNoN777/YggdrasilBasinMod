@@ -1,11 +1,23 @@
 # ไฟล์มอดสำหรับติดตั้ง
 
+แต่ละเวอร์ชันจัดแยกเป็นโฟลเดอร์ย่อย (`1.1.1/`, `1.1.0/`, `1.0.1/`, `legacy/`) เพื่อไม่ให้สับสนระหว่างเวอร์ชันและโหลดเดอร์
+
+## 1.1.1 · Hotfix & Root Key Art Update (1.21.1 & 26.4)
+
+- **NeoForge 1.21.1:** [1.1.1/yggdrasil-basin-1.1.1.jar](1.1.1/yggdrasil-basin-1.1.1.jar) (Minecraft 1.21.1 · NeoForge 21.1.268+ ในสาย 21.1.x · Java 21)
+- **Fabric 1.21.1:** [1.1.1/yggdrasil-basin-1.1.1-fabric-1.21.1.jar](1.1.1/yggdrasil-basin-1.1.1-fabric-1.21.1.jar) (Minecraft 1.21.1 · Fabric Loader 0.20.1+ + Fabric API 0.116.0+ · Java 21)
+- **Fabric 26.4:** [1.1.1/yggdrasil-basin-1.1.1-fabric-26.4.jar](1.1.1/yggdrasil-basin-1.1.1-fabric-26.4.jar) (Minecraft 26.4 · Fabric Loader 0.20.1+ + Fabric API 0.169.0+ · Java 25)
+- **NeoForge 26.4:** [1.1.1/yggdrasil-basin-1.1.1-neoforge-26.4.jar](1.1.1/yggdrasil-basin-1.1.1-neoforge-26.4.jar) (Minecraft 26.4 · NeoForge 26.4.0.16-beta+ · Java 25)
+- [Changelog ภาษาอังกฤษสำหรับ CurseForge](../docs/curseforge/CHANGELOG-1.1.1.txt) · [SHA256SUMS.txt](SHA256SUMS.txt)
+
+อัปเดตภาพไอเทม **Root Key (64×64)** ใหม่ พร้อมชุดแก้ `1.1.1` (กันแครชโลก Single Biome, พื้นอุโมงค์ประตูลับตันสนิท, เพิ่ม Creative Tabs ครบทั้ง 6 ไอเทม, ตั้ง `EventPriority.HIGHEST` ให้จุดเกิด NeoForge, กัน `/yggdrasil locate` บนโลก Superflat/Debug, จำกัดการเกิดแซลมอนเฉพาะผิวน้ำที่รับแสงฟ้า และปรับปรุง metadata) สำรองเซฟก่อนอัปเดต และใช้ร่วมกับโลก `1.1.0` เดิมได้
+
 ## 1.1.0 · Heartwood & Yggdrasil Wood (1.21.1 & 26.4)
 
-- **NeoForge 1.21.1:** [yggdrasil-basin-1.1.0.jar](yggdrasil-basin-1.1.0.jar) (Minecraft 1.21.1 · NeoForge 21.1.268+ ในสาย 21.1.x · Java 21)
-- **Fabric 1.21.1:** [yggdrasil-basin-1.1.0-fabric-1.21.1.jar](yggdrasil-basin-1.1.0-fabric-1.21.1.jar) (Minecraft 1.21.1 · Fabric Loader 0.20.1+ + Fabric API 1.21.1 · Java 21)
-- **Fabric 26.4:** [yggdrasil-basin-1.1.0-fabric-26.4.jar](yggdrasil-basin-1.1.0-fabric-26.4.jar) (Minecraft 26.4 · Fabric Loader 0.20.1+ + Fabric API 26.4 · Java 25)
-- **NeoForge 26.4:** [yggdrasil-basin-1.1.0-neoforge-26.4.jar](yggdrasil-basin-1.1.0-neoforge-26.4.jar) (Minecraft 26.4 · NeoForge 26.4.0.16-beta+ · Java 25)
+- **NeoForge 1.21.1:** [1.1.0/yggdrasil-basin-1.1.0.jar](1.1.0/yggdrasil-basin-1.1.0.jar) (Minecraft 1.21.1 · NeoForge 21.1.268+ ในสาย 21.1.x · Java 21)
+- **Fabric 1.21.1:** [1.1.0/yggdrasil-basin-1.1.0-fabric-1.21.1.jar](1.1.0/yggdrasil-basin-1.1.0-fabric-1.21.1.jar) (Minecraft 1.21.1 · Fabric Loader 0.20.1+ + Fabric API 1.21.1 · Java 21)
+- **Fabric 26.4:** [1.1.0/yggdrasil-basin-1.1.0-fabric-26.4.jar](1.1.0/yggdrasil-basin-1.1.0-fabric-26.4.jar) (Minecraft 26.4 · Fabric Loader 0.20.1+ + Fabric API 26.4 · Java 25)
+- **NeoForge 26.4:** [1.1.0/yggdrasil-basin-1.1.0-neoforge-26.4.jar](1.1.0/yggdrasil-basin-1.1.0-neoforge-26.4.jar) (Minecraft 26.4 · NeoForge 26.4.0.16-beta+ · Java 25)
 - [Changelog ภาษาอังกฤษสำหรับ CurseForge](../docs/curseforge/CHANGELOG-1.1.0.txt) · [SHA256SUMS.txt](SHA256SUMS.txt)
 
 ใส่เฉพาะไฟล์ที่ตรงกับรุ่น Minecraft และ loader เพียงไฟล์เดียวในโฟลเดอร์ `mods` ทั้งฝั่งผู้เล่นและเซิร์ฟเวอร์ สำรองเซฟก่อนอัปเดต และสร้างโลกใหม่โดยเปิด Generate Structures เพื่อใช้งานดันเจี้ยน Heartwood, ประตูกลเปลือกไม้ และไม้ Yggdrasil ครบชุด โลกที่สร้างด้วย `1.0.1` หรือเก่ากว่าจะคงกฎและไม้เดิมโดยอัตโนมัติ (คำเตือน: การถอดมอดออกจากโลก `1.1.0` จะทำให้ลำต้นไม้โลกหายไปเพราะสร้างจากบล็อกของมอดเอง)
@@ -14,23 +26,23 @@
 
 ## 1.0.1 · Multi-Version & Multi-Loader Release (1.21.1 & 26.4)
 
-- **NeoForge 1.21.1:** [yggdrasil-basin-1.0.1.jar](yggdrasil-basin-1.0.1.jar) (Minecraft 1.21.1 · NeoForge 21.1.268+ ในสาย 21.1.x · Java 21)
-- **Fabric 1.21.1:** [yggdrasil-basin-1.0.1-fabric-1.21.1.jar](yggdrasil-basin-1.0.1-fabric-1.21.1.jar) (Minecraft 1.21.1 · Fabric Loader 0.20.1+ + Fabric API 1.21.1 · Java 21)
-- **Fabric 26.4:** [yggdrasil-basin-1.0.1-fabric-26.4.jar](yggdrasil-basin-1.0.1-fabric-26.4.jar) (Minecraft 26.4 · Fabric Loader 0.20.1+ + Fabric API 26.4 · Java 25)
-- **NeoForge 26.4:** [yggdrasil-basin-1.0.1-neoforge-26.4.jar](yggdrasil-basin-1.0.1-neoforge-26.4.jar) (Minecraft 26.4 · NeoForge 26.4.0.16-beta+ · Java 25)
+- **NeoForge 1.21.1:** [1.0.1/yggdrasil-basin-1.0.1.jar](1.0.1/yggdrasil-basin-1.0.1.jar) (Minecraft 1.21.1 · NeoForge 21.1.268+ ในสาย 21.1.x · Java 21)
+- **Fabric 1.21.1:** [1.0.1/yggdrasil-basin-1.0.1-fabric-1.21.1.jar](1.0.1/yggdrasil-basin-1.0.1-fabric-1.21.1.jar) (Minecraft 1.21.1 · Fabric Loader 0.20.1+ + Fabric API 1.21.1 · Java 21)
+- **Fabric 26.4:** [1.0.1/yggdrasil-basin-1.0.1-fabric-26.4.jar](1.0.1/yggdrasil-basin-1.0.1-fabric-26.4.jar) (Minecraft 26.4 · Fabric Loader 0.20.1+ + Fabric API 26.4 · Java 25)
+- **NeoForge 26.4:** [1.0.1/yggdrasil-basin-1.0.1-neoforge-26.4.jar](1.0.1/yggdrasil-basin-1.0.1-neoforge-26.4.jar) (Minecraft 26.4 · NeoForge 26.4.0.16-beta+ · Java 25)
 - [Changelog ภาษาอังกฤษสำหรับ CurseForge](../docs/curseforge/CHANGELOG-1.0.1.txt) · [SHA256SUMS.txt](SHA256SUMS.txt)
 
 ใส่เฉพาะไฟล์ที่ตรงกับรุ่น Minecraft และ loader เพียงไฟล์เดียวในโฟลเดอร์ `mods` ทั้งฝั่งผู้เล่นและเซิร์ฟเวอร์ สำรองเซฟก่อนอัปเดต และสร้างโลกใหม่โดยเปิด Generate Structures เพื่อใช้งานฟีเจอร์ครบ ทั้ง 4 ชุดผ่านชุดตรวจนอกเกม, GitHub Actions CI และ Dedicated Server boot/reload แล้ว (Fabric 1.21.1, Fabric 26.4 และ NeoForge 26.4 ผ่านการลองเล่นในเกมโดยเจ้าของแล้ว; ยังไม่ได้ทดสอบ multiplayer เต็มรูปแบบ)
 
 ## 0.9.6 · Rootbank Expeditions
 
-[ไฟล์สำหรับ CurseForge](yggdrasil-basin-0.9.6.jar) · [Changelog ภาษาอังกฤษ](../docs/curseforge/CHANGELOG-0.9.6.txt)
+[ไฟล์สำหรับ CurseForge](legacy/yggdrasil-basin-0.9.6.jar) · [Changelog ภาษาอังกฤษ](../docs/curseforge/CHANGELOG-0.9.6.txt)
 
 Minecraft Java 1.21.1 · NeoForge 21.1.268 ขึ้นไปในสาย 21.1.x · Java 21 ติดตั้งทั้งฝั่งผู้เล่นและเซิร์ฟเวอร์ สำรองเซฟและสร้างโลกใหม่โดยเปิด Generate Structures เพื่อดูทางเดินรุ่นใหม่
 
 ## 0.9.4 สำหรับทดสอบที่บ้าน
 
-ดาวน์โหลด [yggdrasil-basin-0.9.4.jar](yggdrasil-basin-0.9.4.jar) แล้วใส่ในโฟลเดอร์ `mods` ของชุดเล่น Minecraft
+ดาวน์โหลด [legacy/yggdrasil-basin-0.9.4.jar](legacy/yggdrasil-basin-0.9.4.jar) แล้วใส่ในโฟลเดอร์ `mods` ของชุดเล่น Minecraft
 
 - Minecraft Java 1.21.1
 - NeoForge 21.1.268 ขึ้นไปในสาย 21.1.x
@@ -45,6 +57,6 @@ Minecraft Java 1.21.1 · NeoForge 21.1.268 ขึ้นไปในสาย 21.
 
 ## 0.8.2 เดิม
 
-เก็บ [yggdrasil-basin-0.8.2.jar](yggdrasil-basin-0.8.2.jar) ไว้อ้างอิง ไม่ควรย้อนเปิดเซฟที่อัปเกรดแล้วโดยไม่ใช้สำเนาสำรอง
+เก็บ [legacy/yggdrasil-basin-0.8.2.jar](legacy/yggdrasil-basin-0.8.2.jar) ไว้อ้างอิง ไม่ควรย้อนเปิดเซฟที่อัปเกรดแล้วโดยไม่ใช้สำเนาสำรอง
 
 ตรวจ checksum ได้ที่ [SHA256SUMS.txt](SHA256SUMS.txt) ไฟล์ในโฟลเดอร์นี้ไม่ใช่การยืนยันว่าเผยแพร่บน CurseForge แล้ว ใช้ JAR เป็นไฟล์มอด ไม่ใช้ ZIP ของ repo และไม่ต้องนำ probe หรือ dependency สำหรับบิลด์ไปติดตั้งด้วย
