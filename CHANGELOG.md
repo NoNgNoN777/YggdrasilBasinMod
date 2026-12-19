@@ -1,5 +1,17 @@
 # Changelog
 
+## Yggdrasil Basin 1.2.0 — Modpack & Server Ready
+
+- Lower minimum NeoForge 1.21.1 requirement from `21.1.268+` to `21.1.249+` so the mod loads in major modpacks (such as Craftoria and Tensura Neo Otherworld).
+- Remove all `@Redirect` mixins across all 4 targets: `StructureMixin` (1.21.1) now injects at `Structure.generate` RETURN (resolving conflicts with StructBlend; `/place structure` inside basins is now filtered consistently with 26.4), and `DecorationMixin` (1.21.1 & 26.4) uses MixinExtras `@WrapOperation` while preserving the `1.1.1` Single Biome guard.
+- Support modded strongholds (such as YUNG's Better Strongholds) via `#yggdrasil:sink_under_basin` (defaulting to `#minecraft:eye_of_ender_located`): strongholds sink beneath carved basins, tree roots avoid their chunk-local pieces in 1.2+ worlds, and infinite non-concentric modded strongholds defer to Heartwood/Canopy Walk when overlapping the tree's trunk core (via `allowStructure`/`blockedStart`) instead of suppressing Heartwood.
+- Detect modded coastal, river, and swamp biomes via biome tags (`#minecraft:is_ocean`, `#minecraft:is_deep_ocean`, `#minecraft:is_beach`, `#minecraft:is_river`, `#c:is_swamp`, `#c:is_beach`, `#c:is_river`, `#c:is_ocean`, `#c:is_shallow_ocean`) in 1.2+ worlds without altering vanilla biome behavior.
+- Add `#yggdrasil:allowed_in_basin` and `#yggdrasil:blocked_in_basin` structure tags; in 1.2+ worlds, modded structures are blocked inside basins by default unless opted in via `#yggdrasil:allowed_in_basin` or `#yggdrasil:sink_under_basin`.
+- Add `/yggdrasil info` (OP level 2) to inspect `world_origin`, active features, biome water rule, structure tags, Stronghold placements, and cache sizes.
+- Harden `BasinLayout` caching for multi-threaded pre-generation (avoiding full-cache clears and lock contention) and add `docs/MODPACK-GUIDE.md`, `docs/COMPAT-MATRIX.md`, and `tools/modpack-scan/`.
+
+Validation: All 4 targets (NeoForge 1.21.1, Fabric 1.21.1, Fabric 26.4, NeoForge 26.4) passed GitHub Actions CI (6/6), minimum NeoForge `21.1.249` compile check, JAR audits, offline baselines, 100-basin `HeartwoodWalkCheck`, 32 JUnit tests (including `ModpackRulesTest` and `MixinApplyTest` across all 5 mixin directories), and `DataPackCheck26_4`. Author live playtesting passed in **Craftoria 1.37.0** (NeoForge `21.1.249`, 523 mods with C2ME, Tectonic, and YUNG's Better Strongholds); Tensura Neo Otherworld, Fantasy MC Fabric, and full multiplayer coverage remain unverified.
+
 ## Yggdrasil Basin 1.1.1 — Hotfix
 
 - **New 64×64 Root Key artwork:** Replaced the minimal 16×16 `root_key` item texture with a detailed 64×64 pixel-art key featuring a leafy world-tree canopy framing a glowing amber core, braided root shaft with gold collars, and gold-trimmed teeth set with cyan gems.

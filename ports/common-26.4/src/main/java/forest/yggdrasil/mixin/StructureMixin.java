@@ -34,7 +34,7 @@ abstract class StructureMixin {
         if (dimension != Level.OVERWORLD) return;
         StructureStart start = cir.getReturnValue();
         Structure self = (Structure) (Object) this;
-        Worldgen.sinkStronghold(generator, seed, self, start);
+        Worldgen.sinkStronghold(holder, generator, seed, self, start);
         if (!Worldgen.allowStructure(holder, generator, seed, self, start)) {
             cir.setReturnValue(null);
         }

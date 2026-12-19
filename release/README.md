@@ -1,6 +1,16 @@
 # ไฟล์มอดสำหรับติดตั้ง
 
-แต่ละเวอร์ชันจัดแยกเป็นโฟลเดอร์ย่อย (`1.1.1/`, `1.1.0/`, `1.0.1/`, `legacy/`) เพื่อไม่ให้สับสนระหว่างเวอร์ชันและโหลดเดอร์
+แต่ละเวอร์ชันจัดแยกเป็นโฟลเดอร์ย่อย (`1.2.0/`, `1.1.1/`, `1.1.0/`, `1.0.1/`, `legacy/`) เพื่อไม่ให้สับสนระหว่างเวอร์ชันและโหลดเดอร์
+
+## 1.2.0 · Modpack & Server Ready (1.21.1 & 26.4)
+
+- **NeoForge 1.21.1:** [1.2.0/yggdrasil-basin-1.2.0.jar](1.2.0/yggdrasil-basin-1.2.0.jar) (Minecraft 1.21.1 · NeoForge 21.1.249+ ในสาย 21.1.x · Java 21)
+- **Fabric 1.21.1:** [1.2.0/yggdrasil-basin-1.2.0-fabric-1.21.1.jar](1.2.0/yggdrasil-basin-1.2.0-fabric-1.21.1.jar) (Minecraft 1.21.1 · Fabric Loader 0.20.1+ + Fabric API 0.116.0+ · Java 21)
+- **Fabric 26.4:** [1.2.0/yggdrasil-basin-1.2.0-fabric-26.4.jar](1.2.0/yggdrasil-basin-1.2.0-fabric-26.4.jar) (Minecraft 26.4 · Fabric Loader 0.20.1+ + Fabric API 0.169.0+ · Java 25)
+- **NeoForge 26.4:** [1.2.0/yggdrasil-basin-1.2.0-neoforge-26.4.jar](1.2.0/yggdrasil-basin-1.2.0-neoforge-26.4.jar) (Minecraft 26.4 · NeoForge 26.4.0.16-beta+ · Java 25)
+- [Changelog ภาษาอังกฤษสำหรับ CurseForge](../docs/curseforge/CHANGELOG-1.2.0.txt) · [Modpack Guide](../docs/MODPACK-GUIDE.md) · [Compat Matrix](../docs/COMPAT-MATRIX.md) · [SHA256SUMS.txt](SHA256SUMS.txt)
+
+ลดรุ่นขั้นต่ำ NeoForge 1.21.1 เป็น `21.1.249+`, ถอด `@Redirect`/`@Overwrite` ออกจากทุก mixin, รองรับ Stronghold/โครงสร้าง/ไบโอมน้ำจากมอดผ่านแท็ก (`#yggdrasil:sink_under_basin`, `allowed_in_basin`, `blocked_in_basin`, `#c:is_*`), เพิ่มคำสั่ง `/yggdrasil info` และปรับแคชให้รองรับ pre-gen แบบ multi-thread (ทดสอบบูตและเล่นจริงแล้วใน Craftoria 1.37.0 · 523 มอด) สำรองเซฟก่อนอัปเดต โลกเก่า `1.0.x`/`1.1.x` จะคงกฎเดิมอัตโนมัติ
 
 ## 1.1.1 · Hotfix & Root Key Art Update (1.21.1 & 26.4)
 

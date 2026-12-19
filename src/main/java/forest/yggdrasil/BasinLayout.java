@@ -29,8 +29,12 @@ public final class BasinLayout {
     private static volatile Biomes biomes;
     private static volatile long biomeSeed;
 
+    /** How biome water edges are detected: path-name heuristic (pre-1.2) or biome tags + path (1.2+). */
+    public enum WaterRule { PATH, TAGS }
+
     /** Called when the Overworld loads. Clears cached layouts so none were built without the biome map. */
     private static volatile VillageSite.Rules worldRules = VillageSite.Rules.LEGACY;
+    private static volatile WaterRule waterRule = WaterRule.PATH;
 
     /** Called when the Overworld loads and when a new world records its origin: how this world places towns. */
     public static void useRules(VillageSite.Rules r) {
@@ -40,8 +44,20 @@ public final class BasinLayout {
         }
     }
 
+    /** Called when the Overworld loads and when a new world records its origin: how biome water edges are detected. */
+    public static void useWaterRule(WaterRule r) {
+        if (waterRule != r) {
+            waterRule = r;
+            CACHE.clear();
+        }
+    }
+
     static VillageSite.Rules rules() {
         return worldRules;
+    }
+
+    static WaterRule waterRule() {
+        return waterRule;
     }
 
     /** Called when the Overworld unloads so no biome sampler or layout stays pinned across worlds. */
@@ -121,16 +137,28 @@ public final class BasinLayout {
     /** Shape sample: inside distance in blocks (positive inside) and the local half-width of the open ground. */
     static final class Shape { double u, hw; }
 
-    private record Key(long seed, int gx, int gz, VillageSite.Rules rules) {}
+    static final int MAX_CACHE_ENTRIES = 256;
+
+    private record Key(long seed, int gx, int gz, VillageSite.Rules rules, WaterRule water) {}
     private static final Map<Key, BasinLayout> CACHE = new ConcurrentHashMap<>();
 
     public static BasinLayout of(long seed, Basin basin) {
         VillageSite.Rules r = worldRules;
-        Key key = new Key(seed, basin.gridX(), basin.gridZ(), r);
+        WaterRule w = waterRule;
+        Key key = new Key(seed, basin.gridX(), basin.gridZ(), r, w);
         BasinLayout layout = CACHE.get(key);
         if (layout != null) return layout;
-        if (CACHE.size() > 64) CACHE.clear();
-        return CACHE.computeIfAbsent(key, k -> new BasinLayout(seed, basin, r));
+        BasinLayout made = new BasinLayout(seed, basin, r);
+        BasinLayout raced = CACHE.putIfAbsent(key, made);
+        if (raced != null) return raced;
+        if (CACHE.size() > MAX_CACHE_ENTRIES) {
+            int toRemove = CACHE.size() - (MAX_CACHE_ENTRIES * 3 / 4);
+            for (Key existing : CACHE.keySet()) {
+                if (toRemove <= 0) break;
+                if (!existing.equals(key) && CACHE.remove(existing) != null) toRemove--;
+            }
+        }
+        return made;
     }
 
     public final Basin basin;

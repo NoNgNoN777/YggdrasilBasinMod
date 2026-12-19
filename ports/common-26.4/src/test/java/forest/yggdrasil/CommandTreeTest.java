@@ -18,5 +18,9 @@ final class CommandTreeTest {
         var dispatcher = new CommandDispatcher<CommandSourceStack>();
         YggdrasilCommon.registerCommands(dispatcher);
         assertNotNull(SuggestionBox.fromFullTree(dispatcher));
+        var root = dispatcher.getRoot().getChild("yggdrasil");
+        assertNotNull(root);
+        assertNotNull(root.getChild("locate"));
+        assertNotNull(root.getChild("info"));
     }
 }
