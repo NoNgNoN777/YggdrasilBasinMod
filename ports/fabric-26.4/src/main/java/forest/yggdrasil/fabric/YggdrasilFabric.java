@@ -7,6 +7,7 @@ import forest.yggdrasil.TreeWood;
 import forest.yggdrasil.YggdrasilCommon;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
 import net.fabricmc.fabric.api.item.v1.BlockTransformerHelper;
 import net.fabricmc.fabric.api.registry.FlammableBlockRegistry;
@@ -16,6 +17,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RotatedPillarBlock;
@@ -63,6 +65,15 @@ public final class YggdrasilFabric implements ModInitializer {
         YggdrasilCommon.bindLeaves(() -> leaves);
         YggdrasilCommon.bindWood(() -> wood, () -> strippedWood, () -> planks, () -> stairs);
         YggdrasilCommon.bindRootKey(() -> rootKey);
+
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.BUILDING_BLOCKS).register(entries -> {
+            entries.accept(wood);
+            entries.accept(strippedWood);
+            entries.accept(planks);
+            entries.accept(stairs);
+        });
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.NATURAL_BLOCKS).register(entries -> entries.accept(leaves));
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(entries -> entries.accept(rootKey));
 
         ServerLevelEvents.LOAD.register((server, level) -> YggdrasilCommon.onLevelLoaded(level));
         ServerLevelEvents.UNLOAD.register((server, level) -> YggdrasilCommon.onLevelUnloaded(level));

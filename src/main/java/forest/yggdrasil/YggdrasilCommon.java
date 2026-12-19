@@ -16,6 +16,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
 
@@ -132,6 +133,10 @@ public final class YggdrasilCommon {
                 var source = ctx.getSource();
                 if (source.getLevel().dimension() != Level.OVERWORLD) {
                     source.sendFailure(Component.literal("Yggdrasil grows in the Overworld."));
+                    return 0;
+                }
+                if (!(source.getLevel().getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator)) {
+                    source.sendFailure(Component.translatable("command.yggdrasil.locate.no_noise"));
                     return 0;
                 }
                 var pos = source.getPosition();

@@ -9,6 +9,7 @@ import forest.yggdrasil.YggdrasilCommon;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.object.builder.v1.trade.TradeOfferHelper;
 import net.fabricmc.fabric.api.registry.FlammableBlockRegistry;
 import net.fabricmc.fabric.api.registry.FuelRegistry;
@@ -18,6 +19,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RotatedPillarBlock;
@@ -69,6 +71,15 @@ public final class YggdrasilFabric implements ModInitializer {
         YggdrasilCommon.bindRegistries(() -> leaves, () -> placement, () -> processor);
         YggdrasilCommon.bindWood(() -> wood, () -> strippedWood, () -> planks, () -> stairs);
         YggdrasilCommon.bindRootKey(() -> rootKey);
+
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.BUILDING_BLOCKS).register(entries -> {
+            entries.accept(wood);
+            entries.accept(strippedWood);
+            entries.accept(planks);
+            entries.accept(stairs);
+        });
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.NATURAL_BLOCKS).register(entries -> entries.accept(leaves));
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.INGREDIENTS).register(entries -> entries.accept(rootKey));
 
         // World lifecycle: LOAD reads existing origin without upgrading it; initialSpawn is handled by FabricInitialSpawnMixin
         ServerWorldEvents.LOAD.register((server, world) -> YggdrasilCommon.onLevelLoaded(world));

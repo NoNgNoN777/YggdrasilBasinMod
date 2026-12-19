@@ -3,11 +3,14 @@ package forest.yggdrasil;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.village.VillagerTradesEvent;
@@ -66,11 +69,25 @@ public final class Yggdrasil {
         ITEMS.register(bus);
         PLACEMENTS.register(bus);
         PROCESSORS.register(bus);
+        bus.addListener(Yggdrasil::creativeTabs);
         NeoForge.EVENT_BUS.addListener(Yggdrasil::trades);
-        NeoForge.EVENT_BUS.addListener(Yggdrasil::initialSpawn);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, Yggdrasil::initialSpawn);
         NeoForge.EVENT_BUS.addListener(Yggdrasil::levelUnloaded);
         NeoForge.EVENT_BUS.addListener(Yggdrasil::commands);
         NeoForge.EVENT_BUS.addListener(Yggdrasil::levelLoaded);
+    }
+
+    private static void creativeTabs(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS) {
+            event.accept(WOOD);
+            event.accept(STRIPPED_WOOD);
+            event.accept(PLANKS);
+            event.accept(STAIRS);
+        } else if (event.getTabKey() == CreativeModeTabs.NATURAL_BLOCKS) {
+            event.accept(LEAVES);
+        } else if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
+            event.accept(ROOT_KEY.get());
+        }
     }
 
     private static void trades(VillagerTradesEvent event) {

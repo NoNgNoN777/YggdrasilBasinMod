@@ -633,4 +633,57 @@ public final class Worldgen {
         if (holder.is(StructureTags.EYE_OF_ENDER_LOCATED)) return true;
         return holder.unwrapKey().map(k -> !k.location().getNamespace().equals("minecraft")).orElse(true);
     }
+
+    /** True when every placed feature in the basin biome is present in the chunk generator's feature index. */
+    public static boolean allBasinFeaturesIndexed(
+            List<net.minecraft.world.level.biome.FeatureSorter.StepFeatureData> featureList,
+            net.minecraft.world.level.biome.BiomeGenerationSettings settings) {
+        var byStep = settings.features();
+        for (int step = 0; step < byStep.size(); step++) {
+            var stepSet = byStep.get(step);
+            if (stepSet.size() == 0) continue;
+            if (step >= featureList.size()) return false;
+            var mapping = featureList.get(step).indexMapping();
+            for (var pf : stepSet) {
+                if (mapping.applyAsInt(pf.value()) < 0) return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Fallback for Single Biome worlds or modpacks that remove vanilla features: places the basin biome's features
+     * directly without indexing into featuresPerStep with -1, avoiding IndexOutOfBoundsException(-1) in vanilla
+     * applyBiomeDecoration.
+     */
+    public static void placeIndexedBasinFeatures(
+            WorldGenLevel region, ChunkAccess chunk, ChunkGenerator generator,
+            List<net.minecraft.world.level.biome.FeatureSorter.StepFeatureData> featureList,
+            net.minecraft.world.level.biome.BiomeGenerationSettings settings) {
+        BlockPos origin = net.minecraft.core.SectionPos.of(chunk.getPos(), region.getMinSection()).origin();
+        WorldgenRandom random = new WorldgenRandom(new net.minecraft.world.level.levelgen.XoroshiroRandomSource(
+            net.minecraft.world.level.levelgen.RandomSupport.generateUniqueSeed()));
+        long decorationSeed = random.setDecorationSeed(region.getSeed(), origin.getX(), origin.getZ());
+        var byStep = settings.features();
+        for (int step = 0; step < byStep.size(); step++) {
+            var stepData = step < featureList.size() ? featureList.get(step) : null;
+            var mapping = stepData != null ? stepData.indexMapping() : null;
+            var indexed = new java.util.TreeSet<Integer>();
+            var unindexed = new ArrayList<net.minecraft.world.level.levelgen.placement.PlacedFeature>();
+            for (var pf : byStep.get(step)) {
+                int idx = mapping != null ? mapping.applyAsInt(pf.value()) : -1;
+                if (idx >= 0) indexed.add(idx);
+                else unindexed.add(pf.value());
+            }
+            for (int idx : indexed) {
+                random.setFeatureSeed(decorationSeed, idx, step);
+                stepData.features().get(idx).placeWithBiomeCheck(region, generator, random, origin);
+            }
+            int base = stepData != null ? stepData.features().size() : 0;
+            for (int i = 0; i < unindexed.size(); i++) {
+                random.setFeatureSeed(decorationSeed, base + i, step);
+                unindexed.get(i).placeWithBiomeCheck(region, generator, random, origin);
+            }
+        }
+    }
 }
