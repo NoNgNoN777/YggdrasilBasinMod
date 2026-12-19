@@ -1,0 +1,20 @@
+Yggdrasil Basin 1.1.1 — Hotfix & Root Key Art Update
+
+What's new & fixed:
+- New 64x64 Root Key artwork: Detailed pixel-art key featuring a leafy world-tree canopy around a glowing amber core, braided root shaft with gold collars, and gold-trimmed teeth set with cyan gems.
+- Fix Single Biome / feature-stripped world crash: Guard DecorationMixin against biomes missing placed features in featuresPerStep, preventing IndexOutOfBoundsException (-1) in Single Biome worlds or modpacks that strip vanilla features.
+- Fix hidden door tunnel floor gap: Reroute the outside button redstone line under the floor and behind the right wall so the 1x2 flush door entrance tunnel stays completely solid (yggdrasil_planks floor and yggdrasil_wood walls) with no exposed redstone slot.
+- Add Creative Mode tabs for all 6 mod items across all 4 targets (Building Blocks, Natural Blocks, Ingredients).
+- Fix NeoForge world_origin event priority: Subscribe CreateSpawnPosition with EventPriority.HIGHEST and receiveCanceled = true so spawn-modifying mods do not skip stamping new-world 1.1 rules.
+- Guard /yggdrasil locate in non-noise worlds (Superflat / Debug): Returns a clean message instead of fake coordinates.
+- Restrict basin salmon spawns to sunlit water (Y >= 2 and open sky or sky light >= 12) so salmon do not spawn in dark underground caves.
+- Polish & metadata: Clarified "Key to the Deep" advancement description (en/th) to mention Old Landings, added authors/URLs/issueTrackerURL and minimum fabric-api version bounds, and tightened CI concurrency.
+
+Save compatibility & warnings:
+- Back up your save before updating.
+- Fully compatible with existing 1.1.0 worlds (solid tunnel floor applies to newly generated trees).
+- Removing the mod from a 1.1.x world will delete the world tree trunk, since it is built from the mod's own blocks.
+
+Requirements (install only ONE JAR matching your Minecraft version and loader on both client and server):
+- Minecraft 1.21.1 (Java 21): NeoForge 21.1.268+ (21.1.x) OR Fabric Loader 0.20.1+ with Fabric API 0.116.0+ for 1.21.1
+- Minecraft 26.4 (Java 25): Fabric Loader 0.20.1+ with Fabric API 0.169.0+ for 26.4 OR NeoForge 26.4.0.16-beta+

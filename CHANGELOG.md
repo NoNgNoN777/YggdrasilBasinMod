@@ -3,12 +3,25 @@
 ## Yggdrasil Basin 1.2.0 — Modpack & Server Ready (in testing, not released)
 
 - Lower minimum NeoForge 1.21.1 requirement from `21.1.268+` to `21.1.249+` so the mod loads in major modpacks (such as Craftoria and Tensura Neo Otherworld).
-- Remove all `@Redirect` mixins across all 4 targets: `StructureMixin` (1.21.1) now injects at `Structure.generate` RETURN (resolving conflicts with StructBlend; `/place structure` inside basins is now filtered consistently with 26.4), and `DecorationMixin` (1.21.1 & 26.4) uses MixinExtras `@WrapOperation`.
+- Remove all `@Redirect` mixins across all 4 targets: `StructureMixin` (1.21.1) now injects at `Structure.generate` RETURN (resolving conflicts with StructBlend; `/place structure` inside basins is now filtered consistently with 26.4), and `DecorationMixin` (1.21.1 & 26.4) uses MixinExtras `@WrapOperation` while preserving the `1.1.1` Single Biome guard.
 - Support modded strongholds (such as YUNG's Better Strongholds) via `#yggdrasil:sink_under_basin` (defaulting to `#minecraft:eye_of_ender_located`): strongholds sink beneath carved basins, tree roots avoid their chunk-local pieces in 1.2+ worlds, and infinite non-concentric modded strongholds defer to Heartwood/Canopy Walk when overlapping the tree's trunk core (via `allowStructure`/`blockedStart`) instead of suppressing Heartwood.
 - Detect modded coastal, river, and swamp biomes via biome tags (`#minecraft:is_ocean`, `#minecraft:is_deep_ocean`, `#minecraft:is_beach`, `#minecraft:is_river`, `#c:is_swamp`, `#c:is_beach`, `#c:is_river`, `#c:is_ocean`, `#c:is_shallow_ocean`) in 1.2+ worlds without altering vanilla biome behavior.
 - Add `#yggdrasil:allowed_in_basin` and `#yggdrasil:blocked_in_basin` structure tags; in 1.2+ worlds, modded structures are blocked inside basins by default unless opted in via `#yggdrasil:allowed_in_basin` or `#yggdrasil:sink_under_basin`.
 - Add `/yggdrasil info` (OP level 2) to inspect `world_origin`, active features, biome water rule, structure tags, Stronghold placements, and cache sizes.
 - Harden `BasinLayout` caching for multi-threaded pre-generation (avoiding full-cache clears and lock contention) and add `docs/MODPACK-GUIDE.md`, `docs/COMPAT-MATRIX.md`, and `tools/modpack-scan/`.
+
+## Yggdrasil Basin 1.1.1 — Hotfix
+
+- **New 64×64 Root Key artwork:** Replaced the minimal 16×16 `root_key` item texture with a detailed 64×64 pixel-art key featuring a leafy world-tree canopy framing a glowing amber core, braided root shaft with gold collars, and gold-trimmed teeth set with cyan gems.
+- **Fix Single Biome / feature-stripped world crash:** Guard `DecorationMixin` against biomes whose placed features are missing from the chunk generator's `featuresPerStep` index, preventing `IndexOutOfBoundsException: -1` in Single Biome worlds or modpacks that strip vanilla biome features.
+- **Fix hidden door tunnel floor gap:** Reroute the outside button redstone line beneath the floor and behind the right wall so the 1×2 flush door entrance corridor stays completely solid (`yggdrasil_planks` floor and `yggdrasil_wood` walls) with no exposed redstone slot.
+- **Add Creative Mode tabs for all mod items:** `Yggdrasil Wood`, `Stripped Yggdrasil Wood`, `Yggdrasil Planks`, and `Yggdrasil Stairs` now appear in Building Blocks; `Yggdrasil Leaves` appears in Natural Blocks; `Root Key` appears in Ingredients across all 4 targets.
+- **Fix NeoForge `world_origin` event priority:** Subscribe `CreateSpawnPosition` with `EventPriority.HIGHEST` and `receiveCanceled = true` so spawn-modifying mods cannot prevent a new world from stamping its `1.1` origin rules.
+- **Guard `/yggdrasil locate` in non-noise worlds:** Return a clear failure message in Superflat or Debug worlds instead of fake coordinates.
+- **Restrict basin salmon spawns to sunlit water:** Require open sky or sky light ≥ 12 (`Y >= 2`) so salmon spawn in basin ponds and lakes rather than dark underground caves.
+- **Polish & metadata:** Clarify `Key to the Deep` advancement text (en/th) to mention Old Landings, add authors/URLs and minimum `fabric-api` bounds to mod metadata, tighten 1.1.0 validation notes, stop GitHub Actions from cancelling `main` builds mid-run, and organize `release/` into per-version subfolders (`1.1.1/`, `1.1.0/`, `1.0.1/`, `legacy/`).
+
+Validation: All 4 targets (NeoForge 1.21.1, Fabric 1.21.1, Fabric 26.4, NeoForge 26.4) passed JAR audits, offline baselines, 100-basin `HeartwoodWalkCheck`, 26 JUnit tests (including Single Biome Desert and solid door tunnel simulations), `DataPackCheck26_4`, and live Dedicated Server checks (normal Overworld + real arrow button test + Single Biome Desert + Superflat `/yggdrasil locate`). Full client multiplayer testing remains unverified.
 
 ## Yggdrasil Basin 1.1.0 — Heartwood & Yggdrasil Wood
 
@@ -19,7 +32,7 @@
 - Salmon now appear in basin water.
 - Only new worlds created with 1.1.0 (with Generate Structures enabled) get the Heartwood labyrinth and Yggdrasil Wood trunks; existing 1.0.1 or older worlds keep their original generation rules and dark-oak trunks automatically.
 
-Validation: All 4 targets (NeoForge 1.21.1, Fabric 1.21.1, Fabric 26.4, NeoForge 26.4) passed GitHub Actions CI (6/6), offline baselines, 100-basin `HeartwoodWalkCheck`, 25 JUnit tests (including Mojang-rules redstone simulation), `DataPackCheck26_4`, live Dedicated Server testing (worldgen, secret door redstone toggle, all 14 loot tables, reload persistence, and 1.0.1 → 1.1.0 save upgrade compatibility), and author in-game testing.
+Validation: All 4 targets (NeoForge 1.21.1, Fabric 1.21.1, Fabric 26.4, NeoForge 26.4) passed GitHub Actions CI (6/6), offline baselines, 100-basin `HeartwoodWalkCheck`, 25 JUnit tests (including Mojang-rules redstone simulation), `DataPackCheck26_4`, and live Dedicated Server verification (worldgen, secret door redstone toggle, all 14 loot tables, reload persistence, and 1.0.1 → 1.1.0 save upgrade compatibility). In-game singleplayer testing was performed by the author on NeoForge 1.21.1 and 26.4; full multiplayer coverage remains unverified.
 
 **Before updating:** back up your save. If the mod is removed from a 1.1.0 world, the whole trunk disappears, because it is now built from the mod's own blocks.
 

@@ -59,7 +59,8 @@ class MixinApplyTest {
                 "src/main/java/forest/yggdrasil/mixin",
                 "ports/common-26.4/src/main/java/forest/yggdrasil/mixin",
                 "ports/fabric-1.21.1/src/main/java/forest/yggdrasil/fabric/mixin",
-                "ports/fabric-26.4/src/main/java/forest/yggdrasil/fabric/mixin")) {
+                "ports/fabric-26.4/src/main/java/forest/yggdrasil/fabric/mixin",
+                "ports/neoforge-26.4/src/main/java/forest/yggdrasil/neoforge/mixin")) {
             Path dir = root.resolve(rel);
             if (!Files.isDirectory(dir)) continue;
             try (var files = Files.list(dir)) {

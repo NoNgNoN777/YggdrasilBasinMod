@@ -13,7 +13,7 @@ Everything a modpack author or server admin needs to integrate **Yggdrasil Basin
 | Structure | `yggdrasil:rootbank_town` | Craft town (medium Rootbank tier) |
 | Structure | `yggdrasil:rootbank_port` | River port (largest Rootbank tier) |
 | Structure Tag | `#yggdrasil:rootbank` | All three Rootbank settlement tiers (used by `/locate structure #yggdrasil:rootbank`) |
-| Structure Tag | `#yggdrasil:sink_under_basin` | Structures pushed below carved basin floors, avoided by tree roots and Canopy Walk / Heartwood / Old Landing siting. Default: `["#minecraft:eye_of_ender_located"]` (covers vanilla Stronghold and **YUNG's Better Strongholds**). |
+| Structure Tag | `#yggdrasil:sink_under_basin` | Structures pushed below carved basin floors. Finite concentric-ring placements (such as vanilla Stronghold) are avoided by tree roots and Canopy Walk / Heartwood / Old Landing siting; non-concentric modded strongholds (such as **YUNG's Better Strongholds**) instead defer to the world tree by dropping starts that overlap the trunk core (`TRUNK_EXCLUDE_BLOCKS`). Default: `["#minecraft:eye_of_ender_located"]`. |
 | Structure Tag | `#yggdrasil:allowed_in_basin` | Structures always allowed inside a basin. Default: `["#minecraft:eye_of_ender_located"]`. |
 | Structure Tag | `#yggdrasil:blocked_in_basin` | Structures always blocked inside a basin (overrides `allowed_in_basin` and `sink_under_basin`). Default: `[]`. |
 

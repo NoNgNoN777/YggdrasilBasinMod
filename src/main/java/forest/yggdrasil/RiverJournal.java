@@ -87,6 +87,7 @@ final class RiverJournal {
         var tag=structures.getTag(YggdrasilCommon.SINK_UNDER_BASIN_TAG);
         if(tag.isPresent()) {
             for(Holder<Structure> holder:tag.get()) {
+                if(holder.is(YggdrasilCommon.BLOCKED_IN_BASIN_TAG)) continue;
                 for(var placement:state.getPlacementsForStructure(holder)) {
                     if(!clearOfPlacement(state,placement,x,z,chunks)) {
                         clear=false;
