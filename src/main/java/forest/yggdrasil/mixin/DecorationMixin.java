@@ -1,5 +1,7 @@
 package forest.yggdrasil.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import forest.yggdrasil.Worldgen;
 import java.util.Collection;
 import java.util.List;
@@ -19,7 +21,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ChunkGenerator.class)
@@ -39,11 +40,11 @@ abstract class DecorationMixin {
      * feature is indexed in featuresPerStep; otherwise defer to a safe fallback that places only indexed features (e.g.
      * Single Biome worlds or modpacks that strip vanilla features).
      */
-    @Redirect(method = "applyBiomeDecoration", at = @At(value = "INVOKE", target = "Ljava/util/Set;retainAll(Ljava/util/Collection;)Z"))
-    private boolean yggdrasil$keepBasin(Set<Holder<Biome>> biomes, Collection<?> possible) {
+    @WrapOperation(method = "applyBiomeDecoration", at = @At(value = "INVOKE", target = "Ljava/util/Set;retainAll(Ljava/util/Collection;)Z"))
+    private boolean yggdrasil$keepBasin(Set<Holder<Biome>> biomes, Collection<?> possible, Operation<Boolean> original) {
         Holder<Biome> basin = null;
         for (Holder<Biome> biome : biomes) if (biome.is(Worldgen.BIOME)) basin = biome;
-        boolean changed = biomes.retainAll(possible);
+        boolean changed = original.call(biomes, possible);
         if (basin != null) {
             if (Worldgen.allBasinFeaturesIndexed(this.featuresPerStep.get(), this.generationSettingsGetter.apply(basin))) {
                 biomes.add(basin);

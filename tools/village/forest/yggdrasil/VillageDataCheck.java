@@ -95,7 +95,7 @@ public class VillageDataCheck {
             if (before == 0) continue;
             touched++;
             int y0 = start.getPieces().get(0).getBoundingBox().minY();
-            Worldgen.sinkStronghold(noise, seed, structure, start);
+            Worldgen.sinkStronghold(access, noise, seed, structure, start);
             int drop = y0 - start.getPieces().get(0).getBoundingBox().minY();
             int left = 0, min = 999, portal = 0;
             net.minecraft.world.level.levelgen.structure.BoundingBox room = null;

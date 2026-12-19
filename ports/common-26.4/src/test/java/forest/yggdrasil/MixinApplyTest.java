@@ -3,6 +3,8 @@ package forest.yggdrasil;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -43,5 +45,33 @@ class MixinApplyTest {
             missing.addAll(missing("net.minecraft.world.level.block.FireBlock", "yggdrasil$slowBurningCanBurn"));
         }
         assertTrue(missing.isEmpty(), "Mixin handlers not applied: " + missing);
+    }
+
+    @Test
+    void noRedirectOrOverwriteInMixins() throws Exception {
+        Path root = Path.of("").toAbsolutePath();
+        while (root != null && !Files.isDirectory(root.resolve("ports/common-26.4/src/main/java/forest/yggdrasil/mixin"))) {
+            root = root.getParent();
+        }
+        assertTrue(root != null, "Could not locate repository root for mixin scan");
+        List<String> violations = new ArrayList<>();
+        for (String rel : List.of(
+                "src/main/java/forest/yggdrasil/mixin",
+                "ports/common-26.4/src/main/java/forest/yggdrasil/mixin",
+                "ports/fabric-1.21.1/src/main/java/forest/yggdrasil/fabric/mixin",
+                "ports/fabric-26.4/src/main/java/forest/yggdrasil/fabric/mixin",
+                "ports/neoforge-26.4/src/main/java/forest/yggdrasil/neoforge/mixin")) {
+            Path dir = root.resolve(rel);
+            if (!Files.isDirectory(dir)) continue;
+            try (var files = Files.list(dir)) {
+                for (Path f : files.filter(p -> p.toString().endsWith(".java")).toList()) {
+                    String src = Files.readString(f);
+                    if (src.contains("@Redirect") || src.contains("@Overwrite")) {
+                        violations.add(rel + "/" + f.getFileName());
+                    }
+                }
+            }
+        }
+        assertTrue(violations.isEmpty(), "Forbidden @Redirect/@Overwrite found in: " + violations);
     }
 }

@@ -3,6 +3,8 @@ package forest.yggdrasil;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -12,8 +14,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.tags.StructureTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.WorldGenLevel;
@@ -46,6 +48,8 @@ public final class Worldgen {
         Identifier.fromNamespaceAndPath("yggdrasil", "basin"));
     /** Generator of the loaded Overworld; set when the level loads, used to tell Overworld structure checks apart. */
     static volatile ChunkGenerator overworld;
+    /** Structure state of the loaded Overworld, used to tell finite concentric-ring strongholds from infinite modded ones. */
+    static volatile net.minecraft.world.level.chunk.ChunkGeneratorStructureState overworldStructureState;
     /** Seed of the loaded Overworld, for the base-height hook, which is not handed the seed. */
     static volatile long overworldSeed;
     /** Registries of the loaded Overworld, for structure checks that are handed a narrower lookup. */
@@ -86,15 +90,38 @@ public final class Worldgen {
                 new Throwable("caller of buildTerrain"));
     }
 
-    /** Vanilla biome lookup for the patchwork outline: the biome source at Y=64, as a stable per-biome id. */
+    /** Water class of a biome holder: 0 = dry land, 1 = shore/river/swamp, 2 = sea. Never downgrades path heuristic. */
+    static int waterOf(Holder<Biome> holder, boolean useTags) {
+        int base = holder.unwrapKey().map(k -> BasinLayout.waterOf(k.identifier().getPath())).orElse(0);
+        if (!useTags) return base;
+        if (holder.is(BiomeTags.IS_OCEAN) || holder.is(BiomeTags.IS_DEEP_OCEAN)) return 2;
+        if (base < 1 && (holder.is(BiomeTags.IS_BEACH) || holder.is(BiomeTags.IS_RIVER)
+            || holder.is(YggdrasilCommon.C_IS_SWAMP) || holder.is(YggdrasilCommon.C_IS_BEACH)
+            || holder.is(YggdrasilCommon.C_IS_RIVER) || holder.is(YggdrasilCommon.C_IS_OCEAN)
+            || holder.is(YggdrasilCommon.C_IS_SHALLOW_OCEAN))) {
+            return 1;
+        }
+        return base;
+    }
+
+    /** Vanilla/modded biome lookup for the patchwork outline: the biome source at Y=64, as a stable per-biome id. */
     static BasinLayout.Biomes biomes(net.minecraft.world.level.biome.BiomeSource source, RandomState random) {
         var resolver = source.createUncachedResolver(random);
+        Map<Holder<Biome>, Integer> pathWater = new ConcurrentHashMap<>();
+        Map<Holder<Biome>, Integer> tagWater = new ConcurrentHashMap<>();
         return new BasinLayout.Biomes() {
             @Override public int at(int x, int z) {
                 return resolver.getNoiseBiome(x >> 2, 16, z >> 2).unwrapKey().map(k -> k.identifier().hashCode()).orElse(0);
             }
             @Override public int water(int x, int z) {
-                return resolver.getNoiseBiome(x >> 2, 16, z >> 2).unwrapKey().map(k -> BasinLayout.waterOf(k.identifier().getPath())).orElse(0);
+                Holder<Biome> holder = resolver.getNoiseBiome(x >> 2, 16, z >> 2);
+                boolean useTags = BasinLayout.waterRule() == BasinLayout.WaterRule.TAGS;
+                Map<Holder<Biome>, Integer> cache = useTags ? tagWater : pathWater;
+                Integer cached = cache.get(holder);
+                if (cached != null) return cached;
+                int val = waterOf(holder, useTags);
+                cache.put(holder, val);
+                return val;
             }
         };
     }
@@ -314,8 +341,8 @@ public final class Worldgen {
             flowers(region, chunk, layout, x0, z0);
             dock(region, layout, x0, z0);
         }
-        var rooms = portalRooms(structures, chunk.getPos());
         ServerLevel level = region.getLevel();
+        var rooms = portalRooms(level, structures, chunk.getPos());
         TreeWood wood = TreeWood.forLevel(level);
         WorldTree.draw(region, chunk, tree, rooms, wood);
         HeartwoodPlan heartwood = Heartwood.draw(region, chunk, layout, wood);
@@ -533,25 +560,36 @@ public final class Worldgen {
         return start != null && !start.getPieces().isEmpty();
     }
 
-    /** Rejects a generated structure start whose bounding box reaches into a basin. Strongholds are always kept. */
+    /** Half-width around the giant tree axis where infinite modded strongholds defer to Heartwood/Canopy Walk. */
+    static final int TRUNK_EXCLUDE_BLOCKS = (int) Math.ceil(TreeShape.TRUNK_R) + 48;
+
+    /** Rejects a generated structure start whose bounding box reaches into a basin. Vanilla strongholds are always kept. */
     public static boolean allowStructure(Holder<Structure> holder, ChunkGenerator generator, long seed, Structure structure, StructureStart start) {
         VillageSite.Size size = townSize(holder);
         if (validStart(start) && size != null)
             return generator instanceof NoiseBasedChunkGenerator && (overworld == null || generator == overworld)
                 && villageStart(seed, start.getChunkPos().x(), start.getChunkPos().z(), size);
-        if (!validStart(start) || generator != overworld || !(generator instanceof NoiseBasedChunkGenerator)
-            || keep(holder)) return true;
+        if (!validStart(start) || generator != overworld || !(generator instanceof NoiseBasedChunkGenerator)) return true;
+        boolean modpack = ExpeditionWorldOrigin.modpackOverworld();
+        boolean moddedSink = modpack && moddedSinkStructure(structure, holder);
+        if (!moddedSink && keep(holder, modpack)) return true;
         BoundingBox box = start.getBoundingBox();
         for (int gx = Math.floorDiv(box.minX(), Basin.CELL); gx <= Math.floorDiv(box.maxX(), Basin.CELL); gx++)
             for (int gz = Math.floorDiv(box.minZ(), Basin.CELL); gz <= Math.floorDiv(box.maxZ(), Basin.CELL); gz++) {
                 Basin basin = Basin.cell(seed, gx, gz);
                 double nx = Math.max(box.minX(), Math.min(box.maxX(), basin.x())), nz = Math.max(box.minZ(), Math.min(box.maxZ(), basin.z()));
-                if (basin.reaches(nx, nz, 10) && basin.layout(seed).touchesStructureZone(box.minX(), box.minZ(), box.maxX(), box.maxZ(), 8)) return false;
+                if (!basin.reaches(nx, nz, 10)) continue;
+                BasinLayout layout = basin.layout(seed);
+                if (moddedSink) {
+                    if (overlapsTrunkCore(layout, box)) return false;
+                } else if (layout.touchesStructureZone(box.minX(), box.minZ(), box.maxX(), box.maxZ(), 8)) {
+                    return false;
+                }
             }
         return true;
     }
 
-    /** Same answer for /locate and explorer maps before the chunk exists: no starts inside a basin. */
+    /** Same answer for /locate and explorer maps before the chunk exists: no starts inside a basin (or trunk core for modded strongholds). */
     public static boolean blockedStart(HolderGetter.Provider access, long seed, Structure structure, ChunkPos pos) {
         Holder<Structure> holder = findStructureHolder(access, structure);
         if (holder == null) return false;
@@ -559,8 +597,40 @@ public final class Worldgen {
         if (size != null) return !villageStart(seed, pos.x(), pos.z(), size);
         int x = pos.getMiddleBlockX(), z = pos.getMiddleBlockZ();
         Basin basin = Basin.at(seed, x, z);
-        if (!basin.reaches(x, z, 10) || keep(holder)) return false;
+        if (!basin.reaches(x, z, 10)) return false;
+        boolean modpack = ExpeditionWorldOrigin.modpackOverworld();
+        if (modpack && moddedSinkStructure(structure, holder)) {
+            return nearTrunkCore(basin.layout(seed), x, z);
+        }
+        if (keep(holder, modpack)) return false;
         return basin.layout(seed).structureZone(x, z, 8);
+    }
+
+    static boolean moddedSinkStructure(Structure structure, Holder<Structure> holder) {
+        if (structure instanceof StrongholdStructure) return false;
+        if (holder.is(YggdrasilCommon.BLOCKED_IN_BASIN_TAG)) return false;
+        if (!holder.is(YggdrasilCommon.SINK_UNDER_BASIN_TAG)) return false;
+        return !hasConcentricRingsPlacement(holder);
+    }
+
+    static boolean hasConcentricRingsPlacement(Holder<Structure> holder) {
+        var state = overworldStructureState;
+        if (state == null) return false;
+        for (var placement : state.getPlacementsForStructure(holder)) {
+            if (placement instanceof net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean overlapsTrunkCore(BasinLayout layout, BoundingBox box) {
+        return box.maxX() >= layout.treeX - TRUNK_EXCLUDE_BLOCKS && box.minX() <= layout.treeX + TRUNK_EXCLUDE_BLOCKS
+            && box.maxZ() >= layout.treeZ - TRUNK_EXCLUDE_BLOCKS && box.minZ() <= layout.treeZ + TRUNK_EXCLUDE_BLOCKS;
+    }
+
+    static boolean nearTrunkCore(BasinLayout layout, int x, int z) {
+        return Math.abs(x - layout.treeX) <= TRUNK_EXCLUDE_BLOCKS && Math.abs(z - layout.treeZ) <= TRUNK_EXCLUDE_BLOCKS;
     }
 
     static Holder<Structure> findStructureHolder(HolderGetter.Provider access, Structure structure) {
@@ -639,9 +709,9 @@ public final class Worldgen {
      * basin-dug ground has cover again (or the lowest piece reaches STRONGHOLD_FLOOR). X and Z stay, so eyes and
      * /locate point at the same place. Must run before anything reads the start's cached bounding box.
      */
-    public static void sinkStronghold(ChunkGenerator generator, long seed, Structure structure, StructureStart start) {
-        if (!(structure instanceof StrongholdStructure) || !validStart(start)
-            || generator != overworld || !(generator instanceof NoiseBasedChunkGenerator)) return;
+    public static void sinkStronghold(Holder<Structure> holder, ChunkGenerator generator, long seed, Structure structure, StructureStart start) {
+        if (!validStart(start) || generator != overworld || !(generator instanceof NoiseBasedChunkGenerator)) return;
+        if (!(structure instanceof StrongholdStructure) && (holder == null || !holder.is(YggdrasilCommon.SINK_UNDER_BASIN_TAG))) return;
         int excess = 0, lowest = Integer.MAX_VALUE;
         var column = new Terrain.Column();
         for (StructurePiece piece : start.getPieces()) {
@@ -669,22 +739,42 @@ public final class Worldgen {
         return excess;
     }
 
-    /** Boxes of stronghold portal rooms reaching this chunk; the world tree's roots keep out of them. */
-    static List<BoundingBox> portalRooms(StructureManager structures, ChunkPos pos) {
+    /** Boxes of stronghold portal rooms (and modded sink_under_basin pieces intersecting this chunk in 1.2+ worlds). */
+    static List<BoundingBox> portalRooms(ServerLevel level, StructureManager structures, ChunkPos pos) {
         List<BoundingBox> rooms = new ArrayList<>();
         for (StructureStart start : structures.startsForStructure(pos.x(), pos.z(), s -> s instanceof StrongholdStructure))
             for (StructurePiece piece : start.getPieces())
                 if (piece instanceof StrongholdPieces.PortalRoom) rooms.add(piece.getBoundingBox());
+        if (ExpeditionWorldOrigin.modpack(level)) {
+            int minX = pos.getMinBlockX(), maxX = pos.getMaxBlockX(), minZ = pos.getMinBlockZ(), maxZ = pos.getMaxBlockZ();
+            var registry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+            for (StructureStart start : structures.startsForStructure(pos.x(), pos.z(),
+                    s -> !(s instanceof StrongholdStructure) && registry.wrapAsHolder(s).is(YggdrasilCommon.SINK_UNDER_BASIN_TAG)))
+                for (StructurePiece piece : start.getPieces()) {
+                    BoundingBox box = piece.getBoundingBox();
+                    if (box.maxX() >= minX && box.minX() <= maxX && box.maxZ() >= minZ && box.minZ() <= maxZ) rooms.add(box);
+                }
+        }
         return rooms;
     }
 
     /**
-     * Structures left alone: strongholds (eyes of ender must still find one) and anything from another mod, since
-     * the design asks only for vanilla structures to be kept out.
+     * Structures left alone inside a basin:
+     * 1. #yggdrasil:blocked_in_basin -> always blocked.
+     * 2. #yggdrasil:allowed_in_basin or #yggdrasil:sink_under_basin -> always kept.
+     * 3. minecraft:* -> blocked.
+     * 4. Other namespaces -> kept in pre-1.2 worlds, blocked by default in 1.2+ worlds (opt-in via allowed_in_basin).
      */
     private static boolean keep(Holder<Structure> holder) {
-        if (holder.is(StructureTags.EYE_OF_ENDER_LOCATED)) return true;
-        return holder.unwrapKey().map(k -> !k.identifier().getNamespace().equals("minecraft")).orElse(true);
+        return keep(holder, ExpeditionWorldOrigin.modpackOverworld());
+    }
+
+    static boolean keep(Holder<Structure> holder, boolean modpackRules) {
+        if (holder.is(YggdrasilCommon.BLOCKED_IN_BASIN_TAG)) return false;
+        if (holder.is(YggdrasilCommon.ALLOWED_IN_BASIN_TAG) || holder.is(YggdrasilCommon.SINK_UNDER_BASIN_TAG)) return true;
+        boolean vanilla = holder.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false);
+        if (vanilla) return false;
+        return !modpackRules;
     }
 
     /** True when every placed feature in the basin biome is present in the chunk generator's feature index. */
