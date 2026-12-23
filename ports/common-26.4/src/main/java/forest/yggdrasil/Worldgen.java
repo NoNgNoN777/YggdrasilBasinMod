@@ -330,18 +330,24 @@ public final class Worldgen {
         BasinLayout layout = layout(seed, x0, z0);
         if (layout == null) return;
         TreeShape tree = layout.tree();
+        ServerLevel level = region.getLevel();
+        // Basin branches are planned first so the small trees and flowers can keep off them.
+        List<BranchShape> branches = ExpeditionWorldOrigin.fallen(level) && layout.touchesChunk(x0, z0)
+            ? FallenBranches.of(layout, true) : List.of();
         if (layout.touchesChunk(x0, z0)) {
-            groves(region, generator, layout, tree, x0, z0);
+            groves(region, generator, layout, tree, branches, x0, z0);
             int sea = region.getSeaLevel();
             for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++)
                 if (Terrain.waterfall(layout, x0 + i, z0 + j) != 0)
                     region.scheduleTick(new BlockPos(x0 + i, Terrain.springY(layout, x0 + i, z0 + j, sea), z0 + j), Fluids.WATER, 2);
             logs(region, layout, x0, z0);
             boulders(region, layout, x0, z0);
-            flowers(region, chunk, layout, x0, z0);
+            var portals = portalRooms(level, structures, chunk.getPos());
+            for (BranchShape branch : branches)
+                BranchBlocks.place(region, branch, chunk.getPos().getMinBlockX() >> 4, chunk.getPos().getMinBlockZ() >> 4, portals);
+            flowers(region, chunk, layout, branches, x0, z0);
             dock(region, layout, x0, z0);
         }
-        ServerLevel level = region.getLevel();
         var rooms = portalRooms(level, structures, chunk.getPos());
         TreeWood wood = TreeWood.forLevel(level);
         WorldTree.draw(region, chunk, tree, rooms, wood);
@@ -451,7 +457,8 @@ public final class Worldgen {
      * drier ground. Each patch has one main kind with a few others mixed in. Paths and cliffs stay bare, open meadows
      * get fewer patches.
      */
-    private static void flowers(WorldGenLevel region, ChunkAccess chunk, BasinLayout layout, int x0, int z0) {
+    private static void flowers(WorldGenLevel region, ChunkAccess chunk, BasinLayout layout, List<BranchShape> branches,
+            int x0, int z0) {
         var pos = new BlockPos.MutableBlockPos();
         var shape = new BasinLayout.Shape();
         double threshold = layout.openMeadow ? .36 : .26;
@@ -468,7 +475,7 @@ public final class Worldgen {
             layout.shape(cx, cz, shape);
             if (shape.u < layout.band(cx, cz, shape.hw) + 3) continue;
             double wet = layout.waterEdge(cx, cz, null);
-            if (wet < .5) continue;
+            if (wet < .5 || FallenBranches.near(branches, cx, cz, 2)) continue;
             int y = chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, i, j);
             if (!region.getBlockState(pos.set(x, y, z)).is(Blocks.GRASS_BLOCK)) continue;
             if (!region.getBlockState(pos.set(x, y + 1, z)).isAir()) continue;
@@ -511,7 +518,8 @@ public final class Worldgen {
     }
 
     /** Small trees by the cliff feet and in groves, kept off the creek, the paths and the open ground around the trunk. */
-    private static void groves(WorldGenLevel region, ChunkGenerator generator, BasinLayout layout, TreeShape tree, int x0, int z0) {
+    private static void groves(WorldGenLevel region, ChunkGenerator generator, BasinLayout layout, TreeShape tree,
+            List<BranchShape> branches, int x0, int z0) {
         var features = region.registryAccess().lookupOrThrow(Registries.FEATURE);
         var random = new WorldgenRandom(new LegacyRandomSource(0));
         var shape = new BasinLayout.Shape();
@@ -522,7 +530,7 @@ public final class Worldgen {
             if (Math.hypot(cx - layout.treeX, cz - layout.treeZ) < tree.groundReach + 10) continue;
             if (layout.waterEdge(cx, cz, null) < 4 || layout.walkDistance(cx, cz) < (layout.openMeadow ? 28 : 7)) continue;
             if (layout.nearBridge(cx, cz, 5) || layout.nearBoulder(cx, cz, 4)) continue;   // room for the limb and boulders
-            if (layout.nearVillage(cx, cz, 8)) continue;
+            if (layout.nearVillage(cx, cz, 8) || FallenBranches.near(branches, cx, cz, 4)) continue;
             layout.shape(cx, cz, shape);
             double density;
             if (shape.u < 0) density = layout.nearSpine(cx, cz, -20) ? .42 : 0;
@@ -568,7 +576,7 @@ public final class Worldgen {
         VillageSite.Size size = townSize(holder);
         if (validStart(start) && size != null)
             return generator instanceof NoiseBasedChunkGenerator && (overworld == null || generator == overworld)
-                && villageStart(seed, start.getChunkPos().x(), start.getChunkPos().z(), size);
+                && ourStyle(holder) && villageStart(seed, start.getChunkPos().x(), start.getChunkPos().z(), size);
         if (!validStart(start) || generator != overworld || !(generator instanceof NoiseBasedChunkGenerator)) return true;
         boolean modpack = ExpeditionWorldOrigin.modpackOverworld();
         boolean moddedSink = modpack && moddedSinkStructure(structure, holder);
@@ -594,7 +602,7 @@ public final class Worldgen {
         Holder<Structure> holder = findStructureHolder(access, structure);
         if (holder == null) return false;
         VillageSite.Size size = townSize(holder);
-        if (size != null) return !villageStart(seed, pos.x(), pos.z(), size);
+        if (size != null) return !ourStyle(holder) || !villageStart(seed, pos.x(), pos.z(), size);
         int x = pos.getMiddleBlockX(), z = pos.getMiddleBlockZ();
         Basin basin = Basin.at(seed, x, z);
         if (!basin.reaches(x, z, 10)) return false;
@@ -645,8 +653,17 @@ public final class Worldgen {
     static VillageSite.Size townSize(Holder<Structure> holder) {
         Identifier id = holder.unwrapKey().map(ResourceKey::identifier).orElse(null);
         if (id == null || !id.getNamespace().equals("yggdrasil")) return null;
-        for (VillageSite.Size size : VillageSite.Size.values()) if (size.structure.equals(id.getPath())) return size;
+        String path = id.getPath().replace(NEW_STYLE, "rootbank_");
+        for (VillageSite.Size size : VillageSite.Size.values()) if (size.structure.equals(path)) return size;
         return null;
+    }
+
+    private static final String NEW_STYLE = "rootbank2_";
+
+    /** Whether this Rootbank structure is in the style this world builds: rootbank2_* from 1.3, rootbank_* before. */
+    private static boolean ourStyle(Holder<Structure> holder) {
+        return holder.unwrapKey().map(key -> key.identifier().getPath().startsWith(NEW_STYLE)).orElse(false)
+            == BasinLayout.rules().reborn();
     }
 
     /** The planned village of the 12,288-block region holding chunk (cx,cz), or null. Cheap when the seed rolled none. */

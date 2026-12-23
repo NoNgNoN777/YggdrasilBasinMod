@@ -1438,11 +1438,25 @@ public final class BasinLayout {
         return v != null && (v.covers(x, z, margin) || v.pathDistance(x, z) < margin + 1.5 || v.nearHarbour(x, z, margin));
     }
 
-    private boolean nearLog(double x, double z, double margin) {
+    boolean nearLog(double x, double z, double margin) {
         for (Log l : logs()) {
             double x1 = l.x() + (l.alongX() ? l.len() : l.rows()), z1 = l.z() + (l.alongX() ? l.rows() : l.len());
             if (x > l.x() - margin && x < x1 + margin && z > l.z() - margin && z < z1 + margin) return true;
         }
+        return false;
+    }
+
+    /** Whether (x,z) is within margin blocks of the old landing under the roots, its signs or its lectern. */
+    boolean nearLanding(double x, double z, double margin) {
+        VillageSite v = village();
+        OldLandingPlan.Result river = v != null ? v.landing(this) : abandoned();
+        if (river == null) return false;
+        var landing = river.landing();
+        if (landing != null && Math.hypot(x - landing.x(), z - landing.z()) < margin + 14) return true;
+        var lectern = river.lectern();
+        if (lectern != null && Math.hypot(x - lectern.x(), z - lectern.z()) < margin) return true;
+        for (var sign : river.signs())
+            if (Math.hypot(x - sign.bank().x(), z - sign.bank().z()) < margin) return true;
         return false;
     }
 

@@ -4,6 +4,13 @@
     "yggdrasil:yggdrasil_wood",
     "yggdrasil:stripped_yggdrasil_wood",
     "yggdrasil:yggdrasil_planks",
-    "yggdrasil:yggdrasil_stairs"
+    "yggdrasil:yggdrasil_stairs",
+    "yggdrasil:yggdrasil_slab",
+    "yggdrasil:yggdrasil_fence",
+    "yggdrasil:yggdrasil_fence_gate",
+    "yggdrasil:yggdrasil_door",
+    "yggdrasil:yggdrasil_trapdoor",
+    "yggdrasil:yggdrasil_button",
+    "yggdrasil:yggdrasil_pressure_plate"
   ]
 }

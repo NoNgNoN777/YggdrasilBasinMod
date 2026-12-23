@@ -1,0 +1,16 @@
+{
+  "local": "minecraft:salmon",
+  "trades": [
+    {
+      "cost": {
+        "item": "minecraft:salmon",
+        "count": 8
+      },
+      "result": {
+        "item": "minecraft:emerald",
+        "count": 1
+      },
+      "max_uses": 12
+    }
+  ]
+}

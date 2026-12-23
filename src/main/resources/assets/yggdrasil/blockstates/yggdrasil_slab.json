@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "yggdrasil:block/yggdrasil_slab"
+    },
+    "type=double": {
+      "model": "yggdrasil:block/yggdrasil_planks"
+    },
+    "type=top": {
+      "model": "yggdrasil:block/yggdrasil_slab_top"
+    }
+  }
+}

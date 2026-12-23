@@ -1,5 +1,22 @@
 # Changelog
 
+## Yggdrasil Basin 1.3.0 — Fallen Branches (unreleased, waiting for in-game testing)
+
+**In every world, new and old**
+
+- Add seven Yggdrasil wood blocks: slab, fence, fence gate, door, trapdoor, button and pressure plate. Textures are vanilla dark oak's for now.
+- Give the basin its own sound and air: a slow lush-cave music mood and drifting spore particles.
+- Make the Ominous Trial in the Heartwood rooms harder than the normal one, with its own reward table. Only trunks generated after the update have it.
+- Fallen world-tree branches appear in **new chunks** of ordinary Overworld biomes, pointing back towards the nearest world tree. They come in five looks (temperate, snowy, arid, lush, coastal), can be walked into, and about one in four is someone's home.
+- A Branch Keeper lives in the inhabited branches and trades wood, leaves, the local goods, a map to the world tree and one Root Key per player. Trades are read from datapack files.
+
+**Only in worlds created with 1.3.0**
+
+- Branches, some of them inhabited, also lie on the floor of the basins.
+- Rootbank towns are built in a new style: Yggdrasil wood, pale walls and coloured roofs, eight new kinds of home, new farm, map house, shrine and mason lots, a well on the plaza. Town sites, sizes and rewards are the same as before; older worlds keep the old town.
+
+**For pack authors:** new tags `#yggdrasil:has_structure/fallen_branch`, `#yggdrasil:no_fallen_branch`, `#yggdrasil:branch_variant/*`, `#yggdrasil:branch_cannot_replace`, `#yggdrasil:fallen_branches`; `/yggdrasil info` now counts the biomes branches can grow in. See the [Modpack & server guide](docs/MODPACK-GUIDE.md).
+
 ## Yggdrasil Basin 1.2.0 — Modpack & Server Ready
 
 - Lower minimum NeoForge 1.21.1 requirement from `21.1.268+` to `21.1.249+` so the mod loads in major modpacks (such as Craftoria and Tensura Neo Otherworld).

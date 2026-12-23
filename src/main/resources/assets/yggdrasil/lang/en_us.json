@@ -53,5 +53,14 @@
   "command.yggdrasil.info.water": "Water rule: %1$s | modded water biomes (%2$s): %3$s",
   "command.yggdrasil.info.tag": "Tag #yggdrasil:%1$s: %2$s",
   "command.yggdrasil.info.placements": "Stronghold placements: %1$s",
-  "command.yggdrasil.info.cache": "Caches: BasinLayout=%1$s, CanopyWalk=%2$s, Heartwood=%3$s"
+  "command.yggdrasil.info.branches": "Fallen branch biomes: %1$s (temperate %2$s, snowy %3$s, arid %4$s, lush %5$s, coastal %6$s)",
+  "command.yggdrasil.info.cache": "Caches: BasinLayout=%1$s, CanopyWalk=%2$s, Heartwood=%3$s",
+  "block.yggdrasil.yggdrasil_slab": "Yggdrasil Slab",
+  "block.yggdrasil.yggdrasil_fence": "Yggdrasil Fence",
+  "block.yggdrasil.yggdrasil_fence_gate": "Yggdrasil Fence Gate",
+  "block.yggdrasil.yggdrasil_door": "Yggdrasil Door",
+  "block.yggdrasil.yggdrasil_trapdoor": "Yggdrasil Trapdoor",
+  "block.yggdrasil.yggdrasil_button": "Yggdrasil Button",
+  "block.yggdrasil.yggdrasil_pressure_plate": "Yggdrasil Pressure Plate",
+  "entity.yggdrasil.branch_keeper": "Branch Keeper"
 }

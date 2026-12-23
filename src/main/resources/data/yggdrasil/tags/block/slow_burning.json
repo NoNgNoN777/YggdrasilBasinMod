@@ -5,6 +5,9 @@
     "yggdrasil:stripped_yggdrasil_wood",
     "yggdrasil:yggdrasil_planks",
     "yggdrasil:yggdrasil_stairs",
-    "yggdrasil:yggdrasil_leaves"
+    "yggdrasil:yggdrasil_leaves",
+    "yggdrasil:yggdrasil_slab",
+    "yggdrasil:yggdrasil_fence",
+    "yggdrasil:yggdrasil_fence_gate"
   ]
 }

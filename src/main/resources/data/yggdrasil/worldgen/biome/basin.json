@@ -5,11 +5,21 @@
   "downfall": 0.4,
   "effects": {
     "fog_color": 12638463,
+    "music": {
+      "sound": "minecraft:music.overworld.lush_caves",
+      "min_delay": 12000,
+      "max_delay": 24000,
+      "replace_current_music": false
+    },
+    "particle": {
+      "options": { "type": "minecraft:spore_blossom_air" },
+      "probability": 0.004
+    },
     "mood_sound": {
       "block_search_extent": 8,
       "offset": 2.0,
       "sound": "minecraft:ambient.cave",
-      "tick_delay": 6000
+      "tick_delay": 12000
     },
     "sky_color": 7907327,
     "water_color": 4159204,

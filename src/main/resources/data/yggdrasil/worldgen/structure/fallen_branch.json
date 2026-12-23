@@ -1,0 +1,8 @@
+{
+  "type": "yggdrasil:fallen_branch",
+  "biomes": "#yggdrasil:has_structure/fallen_branch",
+  "step": "surface_structures",
+  "terrain_adaptation": "none",
+  "spawn_overrides": {},
+  "inhabited": false
+}

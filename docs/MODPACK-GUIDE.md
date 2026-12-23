@@ -1,4 +1,4 @@
-# Yggdrasil Basin — Modpack & Server Guide (1.2.0+)
+# Yggdrasil Basin — Modpack & Server Guide (1.2.0+, with 1.3.0 additions)
 
 Everything a modpack author or server admin needs to integrate **Yggdrasil Basin** using Datapacks, **KubeJS**, **LootJS**, and **FTB Quests**—with zero Java changes required.
 
@@ -19,6 +19,27 @@ Everything a modpack author or server admin needs to integrate **Yggdrasil Basin
 
 > **World-origin rule:** In worlds created on **1.2.0+**, structures from other namespaces are **blocked inside basins by default** unless listed in `#yggdrasil:allowed_in_basin` or `#yggdrasil:sink_under_basin`. Worlds created on 1.0.x / 1.1.x keep their original behavior so existing saves stay consistent, with one exception: structures in `#yggdrasil:sink_under_basin` (modded strongholds by default) that generate in **new chunks** are lowered under basins in every world, including older ones. Strongholds that already exist do not move.
 
+| Structure | `yggdrasil:rootbank2_village`, `rootbank2_town`, `rootbank2_port` | The same three tiers in the 1.3 style (worlds created with 1.3.0+); in `#yggdrasil:rootbank` too |
+| Structure | `yggdrasil:fallen_branch` | A fallen world-tree branch (1.3.0+) |
+| Structure | `yggdrasil:keeper_branch` | An inhabited fallen branch with a Branch Keeper (1.3.0+) |
+| Structure Tag | `#yggdrasil:fallen_branches` | Both branch structures (`/locate structure #yggdrasil:fallen_branches`) |
+| Structure Set | `yggdrasil:fallen_branches` | Spacing 40 / separation 16 chunks, weights 3 (empty) to 1 (inhabited), kept 6 chunks from `#minecraft:villages` |
+
+### Fallen Branches (1.3.0+)
+- Where they may lie: `#yggdrasil:has_structure/fallen_branch`. `#yggdrasil:no_fallen_branch` always wins (oceans, rivers, void, underground and magical biomes by default), so you can exclude a biome without rewriting someone else's tag.
+- Which look they take: `#yggdrasil:branch_variant/snowy`, `coastal`, `arid`, `lush` (checked in that order); any other biome gets the temperate look.
+- Blocks a branch never overwrites: `#yggdrasil:branch_cannot_replace`.
+- They are placed only in the Overworld with vanilla-style noise terrain, away from basins, on fairly level dry ground. `/yggdrasil info` prints how many biomes qualify, per look.
+- To turn them off with a datapack, put this in `data/yggdrasil/tags/worldgen/biome/has_structure/fallen_branch.json`:
+```json
+{ "replace": true, "values": [] }
+```
+  Branches inside basins (worlds created with 1.3.0+) are part of the basin itself and are not affected by this tag.
+
+### Branch Keeper (1.3.0+)
+- Entity: `yggdrasil:branch_keeper`.
+- Trades: `data/yggdrasil/keeper_trades/common.json` plus one file per look (`temperate`, `snowy`, `arid`, `lush`, `coastal`, `basin`). Each trade has `cost`, optional `cost_b`, `result` and `max_uses`; `"item": "local"` means the look's local goods. A broken line is skipped and logged; a file with nothing usable falls back to the built-in one.
+
 ### Biomes & Biome Tags
 - Biome: `yggdrasil:basin`
 - Structure placement biome tag: `#yggdrasil:has_structure/rootbank_village`
@@ -30,6 +51,7 @@ Everything a modpack author or server admin needs to integrate **Yggdrasil Basin
 ### Blocks, Items & Block/Item Tags
 - Registered item: `yggdrasil:root_key` (registered mod item — reference directly by ID in KubeJS/LootJS)
 - Registered blocks: `yggdrasil:yggdrasil_wood`, `yggdrasil:stripped_yggdrasil_wood`, `yggdrasil:yggdrasil_planks`, `yggdrasil:yggdrasil_stairs`, `yggdrasil:yggdrasil_leaves`
+- Added in 1.3.0: `yggdrasil:yggdrasil_slab`, `yggdrasil_fence`, `yggdrasil_fence_gate`, `yggdrasil_door`, `yggdrasil_trapdoor`, `yggdrasil_button`, `yggdrasil_pressure_plate` (in the matching `#minecraft:wooden_*` tags)
 - Block tags: `#yggdrasil:wood`, `#yggdrasil:slow_burning`
 - Item tags: `#yggdrasil:wood` (intentionally **not** in `#minecraft:logs` so tree-felling mods like FallingTree ignore the giant world tree)
 
@@ -41,6 +63,7 @@ Everything a modpack author or server admin needs to integrate **Yggdrasil Basin
   - `yggdrasil:chests/heartwood/secret_sap`
   - `yggdrasil:chests/heartwood/secret_subroot`
   - `yggdrasil:spawners/heartwood/reward`
+  - `yggdrasil:spawners/heartwood/reward_ominous` (1.3.0+)
   - `yggdrasil:vaults/heartwood/root`
 - **Rootbank:**
   - `yggdrasil:chests/rootbank/abandoned_landing`
@@ -50,6 +73,8 @@ Everything a modpack author or server admin needs to integrate **Yggdrasil Basin
   - `yggdrasil:chests/rootbank/old_landing`
   - `yggdrasil:chests/rootbank/old_landing_key`
   - `yggdrasil:chests/rootbank/trade_hall`
+- **Fallen branches (1.3.0+):**
+  - `yggdrasil:chests/keeper_branch`
 
 ### Advancements (for FTB Quests)
 - `yggdrasil:heartwood/root` — Beneath the Great Canopy (*Discover a Yggdrasil Basin*)

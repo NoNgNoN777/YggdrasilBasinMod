@@ -19,6 +19,79 @@ final class NeoForgeYggdrasilWood {
 
     private NeoForgeYggdrasilWood() {}
 
+    /** One block of the wood set; slabs, fences and gates burn slowly like the other Yggdrasil wood. */
+    static Block build(forest.yggdrasil.TreeWood.Extra extra, BlockBehaviour.Properties properties) {
+        return switch (extra.name()) {
+            case "yggdrasil_slab" -> new Slab(properties);
+            case "yggdrasil_fence" -> new Fence(properties);
+            case "yggdrasil_fence_gate" -> new Gate(properties);
+            default -> extra.factory().apply(properties);
+        };
+    }
+
+    static final class Slab extends net.minecraft.world.level.block.SlabBlock {
+        Slab(BlockBehaviour.Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        public boolean isFlammable(BlockState state, BlockGetter level, BlockPos pos, Direction face) {
+            return state.getFluidState().isEmpty();
+        }
+
+        @Override
+        public int getIgniteOdds(BlockState state, BlockGetter level, BlockPos pos, Direction face) {
+            return 0;
+        }
+
+        @Override
+        public int getBurnOdds(BlockState state, BlockGetter level, BlockPos pos, Direction face) {
+            return state.getFluidState().isEmpty() ? BURN_ODDS : 0;
+        }
+    }
+
+    static final class Fence extends net.minecraft.world.level.block.FenceBlock {
+        Fence(BlockBehaviour.Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        public boolean isFlammable(BlockState state, BlockGetter level, BlockPos pos, Direction face) {
+            return state.getFluidState().isEmpty();
+        }
+
+        @Override
+        public int getIgniteOdds(BlockState state, BlockGetter level, BlockPos pos, Direction face) {
+            return 0;
+        }
+
+        @Override
+        public int getBurnOdds(BlockState state, BlockGetter level, BlockPos pos, Direction face) {
+            return state.getFluidState().isEmpty() ? BURN_ODDS : 0;
+        }
+    }
+
+    static final class Gate extends net.minecraft.world.level.block.FenceGateBlock {
+        Gate(BlockBehaviour.Properties properties) {
+            super(net.minecraft.world.level.block.state.properties.WoodType.DARK_OAK, properties);
+        }
+
+        @Override
+        public boolean isFlammable(BlockState state, BlockGetter level, BlockPos pos, Direction face) {
+            return state.getFluidState().isEmpty();
+        }
+
+        @Override
+        public int getIgniteOdds(BlockState state, BlockGetter level, BlockPos pos, Direction face) {
+            return 0;
+        }
+
+        @Override
+        public int getBurnOdds(BlockState state, BlockGetter level, BlockPos pos, Direction face) {
+            return state.getFluidState().isEmpty() ? BURN_ODDS : 0;
+        }
+    }
+
     static final class Pillar extends RotatedPillarBlock {
         Pillar(BlockBehaviour.Properties properties) {
             super(properties);
