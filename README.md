@@ -4,7 +4,7 @@ A Minecraft world-generation mod that carves deep sunken basins beneath giant wo
 
 **Minecraft Java 1.21.1 (Java 21) & 26.4 (Java 25) · NeoForge & Fabric**
 
-**1.21.1:** [NeoForge](release/yggdrasil-basin-1.1.0.jar) · [Fabric](release/yggdrasil-basin-1.1.0-fabric-1.21.1.jar) | **26.4:** [Fabric](release/yggdrasil-basin-1.1.0-fabric-26.4.jar) · [NeoForge](release/yggdrasil-basin-1.1.0-neoforge-26.4.jar) | [CurseForge](https://www.curseforge.com/minecraft/mc-mods/yggdrasil-basin) · [Changelog](CHANGELOG.md)
+**1.21.1:** [NeoForge](release/1.2.0/yggdrasil-basin-1.2.0.jar) · [Fabric](release/1.2.0/yggdrasil-basin-1.2.0-fabric-1.21.1.jar) | **26.4:** [Fabric](release/1.2.0/yggdrasil-basin-1.2.0-fabric-26.4.jar) · [NeoForge](release/1.2.0/yggdrasil-basin-1.2.0-neoforge-26.4.jar) | [CurseForge](https://www.curseforge.com/minecraft/mc-mods/yggdrasil-basin) · [Changelog](CHANGELOG.md) · [Modpack & server guide](docs/MODPACK-GUIDE.md)
 
 ## What's inside
 
@@ -13,36 +13,42 @@ A Minecraft world-generation mod that carves deep sunken basins beneath giant wo
 - **Rootbank river towns:** Market towns, craft towns, and river ports with widened boating channels, docks, guild banners, reward chests, merchant manors or archives, and English/Thai lore books.
 - **Expeditions & Canopy Walks:** Trade with journeyman cartographers for a chance at an expedition map, follow river journals and lanterns to old docks or abandoned warehouses, and climb lantern-lit Canopy Walks winding up the roots and trunk to a 6×6 lookout.
 - **Stronghold protection:** Strongholds that generate under dug-out basin terrain are lowered deeper underground so End portals stay intact, and trees sitting too close to a stronghold skip Heartwood/Canopy Walk carving.
+- **Modpack & server ready (1.2.0+):** Works with modded strongholds such as YUNG's Better Strongholds, detects modded ocean, beach, river, and swamp biomes through biome tags, and lets pack authors choose which modded structures may appear inside basins. IDs, tags, loot tables, and examples are in the [Modpack & server guide](docs/MODPACK-GUIDE.md); tested packs are in the [compatibility matrix](docs/COMPAT-MATRIX.md).
 - **Same worldgen planner across all 4 targets:** All four builds (NeoForge 1.21.1, Fabric 1.21.1, Fabric 26.4, and NeoForge 26.4) share the exact same pure world-generation planner, so the same seed places the same basins, giant trees, and styles across loaders. *(Actual town sites can still vary between 1.21.1 and 26.4 where vanilla biome layouts differ.)*
 
 ## Installing
 
 1. Set up one of the supported targets:
-   - **Minecraft Java 1.21.1 (Java 21):** NeoForge `21.1.268+` (21.1.x), or Fabric Loader `0.20.1+` with Fabric API for `1.21.1`.
-   - **Minecraft Java 26.4 (Java 25):** Fabric Loader `0.20.1+` with Fabric API for `26.4`, or NeoForge `26.4.0.16-beta+`.
-2. Download the matching `1.1.0` JAR from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/yggdrasil-basin) or from `release/` ([NeoForge 1.21.1](release/yggdrasil-basin-1.1.0.jar) / [Fabric 1.21.1](release/yggdrasil-basin-1.1.0-fabric-1.21.1.jar) / [Fabric 26.4](release/yggdrasil-basin-1.1.0-fabric-26.4.jar) / [NeoForge 26.4](release/yggdrasil-basin-1.1.0-neoforge-26.4.jar)), and place it in your `mods` folder. Make sure only one copy of Yggdrasil Basin is installed.
+   - **Minecraft Java 1.21.1 (Java 21):** NeoForge `21.1.249+` (21.1.x), or Fabric Loader `0.20.1+` with Fabric API `0.116.0+`.
+   - **Minecraft Java 26.4 (Java 25):** Fabric Loader `0.20.1+` with Fabric API `0.169.0+`, or NeoForge `26.4.0.16-beta+`.
+2. Download the matching `1.2.0` JAR from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/yggdrasil-basin) or from `release/` ([NeoForge 1.21.1](release/1.2.0/yggdrasil-basin-1.2.0.jar) / [Fabric 1.21.1](release/1.2.0/yggdrasil-basin-1.2.0-fabric-1.21.1.jar) / [Fabric 26.4](release/1.2.0/yggdrasil-basin-1.2.0-fabric-26.4.jar) / [NeoForge 26.4](release/1.2.0/yggdrasil-basin-1.2.0-neoforge-26.4.jar)), and place it in your `mods` folder. Make sure only one copy of Yggdrasil Basin is installed.
 3. Start a **new world** with **Generate Structures** turned on to get Heartwood, Rootbank towns, Canopy Walks, and expedition features. For multiplayer, install the same version on both client and server.
 
-> **Removing the mod from a 1.1.0 world deletes the world tree trunk**, because it is built from the mod's own wood.
+> **Removing the mod from a world created on 1.1.0 or later deletes the world tree trunk**, because it is built from the mod's own wood.
 
-> **Upgrading an existing world?** Back up your save first. Existing chunks won't regenerate, and older worlds (`1.0.1` and earlier) automatically keep their original generation rules and dark-oak trunks instead of switching mid-save. Compatibility with Distant Horizons and other terrain mods hasn't been verified yet.
+> **Upgrading an existing world?** Back up your save first. Existing chunks won't regenerate, and older worlds keep the generation rules of the version they were created with: `1.0.1` and earlier keep dark-oak trunks, and `1.1.x` worlds do not get the 1.2 biome and structure rules. One exception: modded strongholds that generate in new chunks are now lowered under basins in older worlds too. Tectonic was tested as part of Craftoria; Distant Horizons hasn't been verified yet.
 
 ## Finding a basin
 
 - `/yggdrasil locate` — prints the coordinates and a clickable teleport view for the nearest world tree and its town, if it has one (requires OP / cheats).
+- `/yggdrasil info` — shows the version the world was created with, active features, detected modded water biomes, and structure tags (requires OP / cheats).
 - `/locate structure #yggdrasil:rootbank` — locates the nearest Rootbank settlement.
 - **Local seed finder:** clone or download this repo and open [concept/new-basin-concepts.html](concept/new-basin-concepts.html#tools) in a browser. *(The renders on that page are concept art, not in-game screenshots.)*
 
-## 1.1.0 testing & build status
+## 1.2.0 testing & build status
 
-| Build | Requirements | CI & Offline Checks | In-Game & Server Notes |
-| --- | --- | --- | --- |
-| **NeoForge 1.21.1** | NeoForge `21.1.268+`, Java 21 | Passing on GitHub Actions (build, JAR audit, baselines, 100-basin `HeartwoodWalkCheck`, boat/canopy/village/save checks) | Playtested in-game by the author; Dedicated Server verified (Heartwood `.mca`, secret door redstone, 14 loot tables, reload, and `1.0.1 → 1.1.0` save upgrade) |
-| **Fabric 1.21.1** | Fabric Loader `0.20.1+`, Fabric API `1.21.1`, Java 21 | Passing on GitHub Actions (build, Intermediary remap, JAR audit) | Playtested in-game by the author; Dedicated Server verified (Heartwood `.mca`, secret door redstone, 14 loot tables, and reload) |
-| **Fabric 26.4** | Fabric Loader `0.20.1+`, Fabric API `0.169.3+26.4`, Java 25 | Passing on GitHub Actions (build, 25 JUnit tests incl. redstone simulator, `DataPackCheck26_4`, JAR audit) | Playtested in-game by the author; Dedicated Server verified (Heartwood `.mca`, secret door redstone, 14 loot tables, reload, and `1.0.1 → 1.1.0` save upgrade) |
-| **NeoForge 26.4** | NeoForge `26.4.0.16-beta+`, Java 25 | Passing on GitHub Actions (build, 25 JUnit tests incl. redstone simulator, `DataPackCheck26_4`, JAR audit) | Playtested in-game by the author; Dedicated Server verified (Heartwood `.mca`, secret door redstone, 14 loot tables, and reload) |
+All four builds pass GitHub Actions: build, JAR audit, offline baselines, and the 100-basin `HeartwoodWalkCheck`, plus JUnit tests and `DataPackCheck26_4` for 26.4.
 
-Older `1.0.1` and `0.9.6` release files are kept in [release/](release/README.md) with their checksums in [SHA256SUMS.txt](release/SHA256SUMS.txt).
+| Build | Requirements | In-game & server notes |
+| --- | --- | --- |
+| **NeoForge 1.21.1** | NeoForge `21.1.249+`, Java 21 | 1.2.0 playtested by the author in Craftoria 1.37.0 (523 mods) |
+| **Fabric 1.21.1** | Fabric Loader `0.20.1+`, Fabric API `0.116.0+`, Java 21 | No recorded 1.2.0 playtest yet; earlier versions playtested by the author |
+| **Fabric 26.4** | Fabric Loader `0.20.1+`, Fabric API `0.169.0+`, Java 25 | No recorded 1.2.0 playtest yet; earlier versions playtested by the author |
+| **NeoForge 26.4** | NeoForge `26.4.0.16-beta+`, Java 25 | No recorded 1.2.0 playtest yet; earlier versions playtested by the author |
+
+The last recorded dedicated-server checks were done with 1.1.1 on all four builds. Multiplayer with several players has not been fully tested.
+
+Older release files are kept in [release/](release/README.md) with their checksums in [SHA256SUMS.txt](release/SHA256SUMS.txt).
 
 ## Building from source
 

@@ -17,7 +17,7 @@ Everything a modpack author or server admin needs to integrate **Yggdrasil Basin
 | Structure Tag | `#yggdrasil:allowed_in_basin` | Structures always allowed inside a basin. Default: `["#minecraft:eye_of_ender_located"]`. |
 | Structure Tag | `#yggdrasil:blocked_in_basin` | Structures always blocked inside a basin (overrides `allowed_in_basin` and `sink_under_basin`). Default: `[]`. |
 
-> **World-origin rule:** In worlds created on **1.2.0+**, structures from other namespaces are **blocked inside basins by default** unless listed in `#yggdrasil:allowed_in_basin` or `#yggdrasil:sink_under_basin`. Worlds created on 1.0.x / 1.1.x keep their original behavior so existing saves stay consistent.
+> **World-origin rule:** In worlds created on **1.2.0+**, structures from other namespaces are **blocked inside basins by default** unless listed in `#yggdrasil:allowed_in_basin` or `#yggdrasil:sink_under_basin`. Worlds created on 1.0.x / 1.1.x keep their original behavior so existing saves stay consistent, with one exception: structures in `#yggdrasil:sink_under_basin` (modded strongholds by default) that generate in **new chunks** are lowered under basins in every world, including older ones. Strongholds that already exist do not move.
 
 ### Biomes & Biome Tags
 - Biome: `yggdrasil:basin`
@@ -102,4 +102,4 @@ Create an **Advancement** task pointing to `yggdrasil:heartwood/open_vault` (or 
 
 ## 3. Important Warnings for Pack Authors
 - **Removing the mod from a 1.1.0+ world deletes the giant tree trunks**, because they are built from `yggdrasil:yggdrasil_wood`.
-- **Start a new world** after updating to 1.2.0 to activate the 1.2 biome-tag and modded-structure filtering rules. Existing 1.0/1.1 worlds automatically retain their original generation rules.
+- **Start a new world** after updating to 1.2.0 to activate the 1.2 biome-tag and modded-structure filtering rules. Existing 1.0/1.1 worlds automatically retain their original generation rules, except for the `#yggdrasil:sink_under_basin` lowering described in section 1.

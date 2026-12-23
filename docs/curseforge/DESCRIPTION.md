@@ -1,33 +1,91 @@
 # Yggdrasil Basin
 
-Discover a vast sunken landscape beneath a towering world tree. Follow glowing roots, descend natural cliffs, cross creeks, explore the river-port towns of Rootbank, and descend into the Heartwood labyrinth hidden inside the trunk.
+**Discover a forgotten world beneath the roots of a colossal world tree.**
 
-## What you will find
+Yggdrasil Basin brings an extraordinary exploration destination to the Overworld. Descend into enormous sunken basins surrounded by towering cliffs, where ancient trees reach toward the world's height limit and glowing roots stretch across the landscape.
 
-- 28 basin variants and three world-tree crown shapes, with salmon in basin ponds and lakes.
-- Waterfalls, walking routes and coastal falls that can span 40–96 blocks where the shore is wide enough.
-- Rootbank markets, craft towns and ports with a merchant manor or archive.
-- Cartographer maps, river journals, old docks and abandoned landings.
-- Lantern-lit Canopy Walks with 6×6 lookouts where terrain allows.
-- **Heartwood Labyrinth (1.1+):** A 10-floor dungeon inside each world tree with ring corridors, 8 Trial Spawner fight rooms, 3 secret rooms behind mangrove-root curtains, a flush 1×2 hidden sticky-piston bark door at the trunk base, Root Keys, and a central per-player Root Vault.
-- **Yggdrasil Wood Set (1.1+):** Yggdrasil Wood, Stripped Yggdrasil Wood, Planks, and Stairs—harder than dark oak, slow to burn, barely spreading fire, 2× furnace burn time, and excluded from `#minecraft:logs` so tree-felling mods leave the giant trunk alone.
-- River docks, guild banners, loot and lore books with English and Thai text.
+Follow winding rivers, discover thriving settlements, uncover abandoned docks, and climb the world tree to witness the basin from above.
 
-## Requirements and installation
+## Rootbank Expeditions & Highlights
 
-Choose **only ONE JAR** matching your Minecraft version and mod loader, and place it in `mods` on both client and server for multiplayer:
+- **Explorer Maps** — Trade with cartographers for a chance to obtain a map leading to a Yggdrasil tree.
+- **Expanded Rootbank Settlements** — Discover three settlement sizes, from peaceful market towns to bustling river ports.
+- **River Expeditions** — Follow journals, flags, and lanterns along waterways to discover old landings hidden beneath massive roots.
+- **Abandoned Landings** — Explore forgotten warehouses reclaimed by nature, containing supplies, treasure, and stories from the past.
+- **Canopy Walk** — Climb lantern-lit wooden stairways winding around the world tree to reach elevated observation platforms.
+- **Improved Waterways** — Navigate wider turning bays and raised crossings designed for boat travel.
 
-- **Minecraft Java 1.21.1 (Java 21):** NeoForge 21.1.268+ (in the 21.1.x series) **OR** Fabric Loader 0.20.1+ with Fabric API for 1.21.1.
-- **Minecraft Java 26.4 (Java 25):** Fabric Loader 0.20.1+ with Fabric API for 26.4 **OR** NeoForge 26.4.0.16-beta+.
+## Explore the Basin
 
-**Back up your save and start a new world for all features.** Worlds created with older versions keep their original generation rules. Existing chunks do not regenerate, and generation changes between mod versions can cause abrupt boundaries. Enable Generate Structures for Rootbank towns and Heartwood labyrinths. Note that removing the mod from a 1.1+ world will delete world tree trunks built from `yggdrasil_wood`.
+- **Colossal World Trees** — Three distinct canopy shapes, enormous branches, sprawling roots, and glowing veins.
+- **28 Basin Variants** — Discover different terrain formations, cliff styles, meadows, and waterways.
+- **Giant Coastal Waterfalls** — Where suitable basins meet the ocean, magnificent waterfalls stretching up to 96 blocks wide descend into the depths.
+- **Natural Exploration Routes** — Follow trails through forests, across waterways, and beneath enormous root arches.
+- **Adapted Strongholds** — Strongholds beneath affected basin terrain are moved deeper underground to help preserve access to the End.
 
-OPs can use `/yggdrasil locate` or `/locate structure #yggdrasil:rootbank` to explore.
+## Heartwood Labyrinth & Yggdrasil Wood (1.1.0+)
 
-## Support
+- **Heartwood Dungeon:** Each world tree (when clear of strongholds) hides a 10-floor labyrinth carved inside the giant trunk—descending from the Canopy Walk lookout or a core bubble lift down to the Vault Hall beneath the roots. Explore ring corridors, 8 Trial Spawner fight rooms, 3 hidden rooms behind mangrove-root curtains with moss clues, verdant froglight stair markers, and a Root Hall journal lectern.
+- **Hidden Bark Door:** A flush 1×2 sticky-piston bark door is concealed at the base of every trunk (with an inside stone button on all trees, and a camouflaged outside dark-oak button with subtle moss clues on trees without a Canopy Walk).
+- **Root Key & Vault:** Find Root Keys in Heartwood key chests, Trial Spawner rewards, or Old Landings to unlock the central Vault (per-player loot).
+- **Yggdrasil Wood Set:** Giant trunks are built from new Yggdrasil Wood, Stripped Wood, Planks, and Stairs—harder than dark oak, slow to burn with minimal fire spread, 2× furnace burn time, and excluded from `#minecraft:logs` so tree-felling mods leave the world tree intact. Yggdrasil Leaves also barely spread fire, and salmon now swim in basin waters.
 
-Report issues at https://github.com/NoNgNoN777/YggdrasilBasinMod/issues with mod version, seed, coordinates, mod list and `latest.log`. Remove personal information from logs before posting.
+## Modpack & Server Ready (1.2.0+)
 
-Source: https://github.com/NoNgNoN777/YggdrasilBasinMod
+- **Broad Modpack Compatibility** — Zero `@Redirect` / `@Overwrite` mixins and lowered NeoForge 1.21.1 minimum (21.1.249+), verified in large modpacks (such as Craftoria with 500+ mods).
+- **Structure & Stronghold Tags** — Supports modded strongholds (including YUNG's Better Strongholds) via `#yggdrasil:sink_under_basin`, plus `#yggdrasil:allowed_in_basin` and `#yggdrasil:blocked_in_basin` to control modded structures inside basins.
+- **Modded Water-Edge Biomes** — Automatically detects modded ocean, beach, river, and swamp biomes via standard Minecraft and `#c:` biome tags.
+- **Server & Pre-Gen Ready** — Thread-safe BasinLayout caching for multi-threaded chunk pre-generators (C2ME / Chunky). See [docs/MODPACK-GUIDE.md](https://github.com/NoNgNoN777/YggdrasilBasinMod/blob/main/docs/MODPACK-GUIDE.md) on GitHub for full KubeJS, LootJS, and Datapack integration.
+
+## Life in Rootbank
+
+The people of Rootbank have built their settlements around the rivers that connect the vast basin.
+
+Discover three types of settlements:
+
+- **Market Towns** — Cozy homes, trading halls, farms, and lively marketplaces.
+- **Craft Towns** — Specialized workshops featuring sawmills, blacksmiths, or weaving houses.
+- **River Ports** — Larger settlements featuring ship repair facilities, fishing nets, cargo yards, and signal towers.
+
+Explore merchant mansions and archives, collect guild banners, discover valuable supplies, and uncover the history of Rootbank through lore books.
+
+Not every basin contains a settlement. Some hold abandoned structures, while others remain untouched wilderness.
+
+## Find Your Way
+
+Begin your journey naturally by trading with cartographers, or explore using commands with cheats enabled.
+
+- `/yggdrasil locate` — Locate the nearest Yggdrasil Basin.
+- `/locate structure #yggdrasil:rootbank` — Locate a Rootbank settlement.
+- `/yggdrasil info` — Inspect world origin version, active features, modded water biomes, structure tags, and cache stats.
+
+## Requirements
+
+Choose one supported Minecraft version and mod loader:
+
+- **Minecraft Java Edition 1.21.1 (Java 21)** — NeoForge 21.1.249+ (in the 21.1.x series, no additional library mods required) OR Fabric Loader 0.20.1+ with Fabric API 0.116.0+ for Minecraft 1.21.1.
+- **Minecraft Java Edition 26.4 (Java 25)** — Fabric Loader 0.20.1+ with Fabric API 0.169.0+ for Minecraft 26.4 OR NeoForge 26.4.0.16-beta+ (no additional library mods required).
+- Download only the single Yggdrasil Basin file matching your Minecraft version and mod loader.
+- For multiplayer, install the matching mod version and required dependencies on both the client and server.
+
+## World Generation
+
+**A new world is highly recommended.**
+
+Enable Generate Structures to experience all available exploration features.
+
+Existing worlds retain their original generation rules. Previously generated terrain will not automatically update.
+
+Always back up your worlds before updating.
+
+**Removing the mod deletes the world tree trunks** in worlds created with 1.1.0 or later, because they are built from the mod's own Yggdrasil Wood.
+
+## Feedback and Bug Reports
+
+Found a generation issue, unexpected terrain, or a problem with a settlement?
+
+Please include your mod version, world seed, coordinates, screenshots, and mod list when reporting issues. If you attach `latest.log`, remove personal information first.
+
+[Report an Issue](https://github.com/NoNgNoN777/YggdrasilBasinMod/issues)
 
 All Rights Reserved. This is an independent mod, not an official Minecraft product.
