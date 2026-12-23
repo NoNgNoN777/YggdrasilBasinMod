@@ -1,0 +1,26 @@
+package forest.yggdrasil;
+import java.util.*;import java.util.stream.*;
+/** How many giant fallen branches fit on real basin floors, with the same clearances as BasinLayout.logFits. */
+public final class FitSurvey {
+  static boolean ok(BasinLayout l,double x,double z,BasinLayout.Shape s,boolean village){
+    l.shape(x,z,s); if(s.u<l.band(x,z,s.hw)+12) return false;
+    if(l.waterEdge(x,z,null)<8||l.walkDistance(x,z)<5) return false;
+    if(l.waterfallDistance(x,z)<40||l.onRamp(x,z,8)||l.nearVillage(x,z,24)) return false;
+    if(l.nearBoulder(x,z,3)||l.nearBridge(x,z,4)) return false;
+    double f=l.floorY(x,z); return l.ringWall(x,z,f)==Double.NEGATIVE_INFINITY && !(l.fan(x,z,90,f)>f+.5);
+  }
+  public static void main(String[] a){
+    BasinLayout.useRules(VillageSite.Rules.TOWNS);
+    int n=Integer.parseInt(a[0]);
+    var res=IntStream.range(0,n).parallel().mapToObj(i->{long seed=1000+i*7;Basin b=Basin.cell(seed,i%5-2,i%3-1);BasinLayout l=b.layout(seed);l.village();
+      double reach=l.tree().groundReach;var s=new BasinLayout.Shape();Random r=new Random(i);List<double[]> got=new ArrayList<>();int tries=0,relOut=0;
+      for(int k=0;k<240&&got.size()<3;k++){tries++;double an=r.nextDouble()*Math.PI*2,d=reach+30+r.nextDouble()*420,cx=l.treeX+Math.cos(an)*d,cz=l.treeZ+Math.sin(an)*d;int len=44+r.nextInt(27);
+        // the thin end points back at the trunk, give or take 35 degrees
+        double yaw=Math.atan2(l.treeZ-cz,l.treeX-cx)+(r.nextDouble()-.5)*1.2,dx=Math.cos(yaw),dz=Math.sin(yaw);boolean fit=true;int lo=999,hi=-999;
+        for(int t=-len/2;t<=len/2&&fit;t+=3)for(int w=-9;w<=9;w+=3){double x=cx+dx*t-dz*w,z=cz+dz*t+dx*w;if(!ok(l,x,z,s,true)){fit=false;break;}if(w==0){int y=l.floorY(x,z);lo=Math.min(lo,y);hi=Math.max(hi,y);}}
+        if(!fit)continue;if(hi-lo>7){relOut++;continue;}boolean apart=true;for(double[] g:got)if(Math.hypot(g[0]-cx,g[1]-cz)<110)apart=false;if(apart)got.add(new double[]{cx,cz,hi-lo,d});}
+      return new int[]{got.size(),tries,relOut,l.village()!=null?1:0};}).toList();
+    int[] c=new int[4];int tr=0,v0=0;for(int[] r:res){c[r[0]]++;tr+=r[1];if(r[0]==0&&r[3]==1)v0++;}
+    System.out.printf("basins=%d fit0=%d fit1=%d fit2=%d fit3=%d avgTries=%.0f fit0WithTown=%d%n",n,c[0],c[1],c[2],c[3],tr/(double)n,v0);
+  }
+}

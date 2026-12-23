@@ -1,0 +1,171 @@
+import java.util.*;
+
+/**
+ * Prototype geometry of a fallen Yggdrasil branch. Pure Java: no Minecraft classes, same result for the same inputs.
+ * The mod version should keep this split: one planner here, one thin adapter per Minecraft version.
+ */
+final class BranchShape {
+    enum Variant { TEMPERATE, SNOWY, ARID, LUSH, COASTAL }
+    enum Kind { BARK, STRIPPED, AIR, FLOOR, LEAF, LIGHT, DOOR, BED, STOVE, BARREL, TABLE, CHIMNEY, KEEPER, MOSS, SNOW, SAND, VINE, ICICLE, MUSHROOM, CHEST }
+    interface Ground { int y(int x, int z); }          // top solid block of the column
+    record Seg(double ax, double ay, double az, double bx, double by, double bz, double ra, double rb) {}
+
+    final long seed; final Variant variant; final boolean inhabited;
+    final double x, z, dx, dz, length, bow, r0;
+    final int[] floor;                                 // walking level per station: flat in the room, at most one step per block elsewhere
+    final double relief;                                // height range of the ground under the axis; the caller rejects large values
+    final double[] cy;                                  // axis height every block along the axis
+    final int hollow, wallA, wallB;                     // hollow length; the keeper's room lies between the walls
+    final List<Seg> arms = new ArrayList<>();
+    final Map<Long, Kind> blocks = new HashMap<>();
+    int minX = 1 << 30, maxX = -(1 << 30), minZ = 1 << 30, maxZ = -(1 << 30), minY = 1 << 30, maxY = -(1 << 30);
+
+    /** Shell thickness: an outer layer of bark and an inner layer of stripped wood. */
+    static final double WALL = 2.0;
+    static long key(int x, int y, int z) { return ((x + 33554432L) << 38) | ((z + 33554432L) << 12) | (y + 2048); }
+    static int kx(long k) { return (int) (k >>> 38) - 33554432; }
+    static int kz(long k) { return (int) ((k >>> 12) & 0x3FFFFFF) - 33554432; }
+    static int ky(long k) { return (int) (k & 0xFFF) - 2048; }
+
+    /** yaw: the direction the thin end points, in radians; aim it at the nearest world tree. */
+    BranchShape(long seed, double x, double z, double yaw, Variant variant, boolean inhabited, Ground ground) {
+        this.seed = seed; this.variant = variant; this.inhabited = inhabited;
+        Random r = new Random(seed);
+        // Doors and plank walls only close properly on the block grid, so an inhabited branch lies due N, E, S or W and straight.
+        if (inhabited) yaw = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2);
+        dx = inhabited ? Math.rint(Math.cos(yaw)) : Math.cos(yaw); dz = inhabited ? Math.rint(Math.sin(yaw)) : Math.sin(yaw);
+        length = 44 + r.nextInt(inhabited ? 19 : 27);
+        r0 = (inhabited ? 6.2 : 5.0) + r.nextDouble() * .7;
+        double curve = (r.nextDouble() - .5) * 10;
+        bow = inhabited ? 0 : curve;
+        this.x = x - dx * length / 2; this.z = z - dz * length / 2;
+        int n = (int) length;
+        // Rest on the ground: a straight chord fitted to the ground under both ends, lifted where the ground would swallow it.
+        double[] g = new double[n + 1];
+        for (int i = 0; i <= n; i++) g[i] = ground.y((int) Math.floor(px(i)), (int) Math.floor(pz(i)));
+        double a = avg(g, 0, n / 4), b = avg(g, n - n / 4, n);
+        cy = new double[n + 1];
+        double lift = 0;
+        for (int i = 0; i <= n; i++) { cy[i] = a + (b - a) * i / n + 1 + radius(i) * sink(); lift = Math.max(lift, g[i] + 1 - (cy[i] + radius(i) * .15)); }
+        for (int i = 0; i <= n; i++) cy[i] += Math.max(0, lift);
+        hollow = (int) (length * (inhabited ? .5 : .42));
+        wallA = inhabited ? 7 : -1; wallB = inhabited ? 18 : -1;
+        floor = levels(n);
+        double lo = 1e9, hi = -1e9; for (double q : g) { lo = Math.min(lo, q); hi = Math.max(hi, q); } relief = hi - lo;
+        trunk(n);
+        for (int i = 0, m = 3 + r.nextInt(3); i < m; i++) arm(r, (.40 + .52 * (i + r.nextDouble() * .7) / m) * n, i);
+        crown(px(n), cy[n] + 1, pz(n), 2.6 + r.nextDouble(), r.nextLong());
+        if (inhabited) room();
+        dress(r, ground);
+        blocks.values().removeIf(k -> k == null);
+        for (long k : blocks.keySet()) { minX = Math.min(minX, kx(k)); maxX = Math.max(maxX, kx(k)); minZ = Math.min(minZ, kz(k)); maxZ = Math.max(maxZ, kz(k)); minY = Math.min(minY, ky(k)); maxY = Math.max(maxY, ky(k)); }
+    }
+
+    /** Share of the radius that stands above the ground line. */
+    double sink() { return variant == Variant.ARID ? .15 : variant == Variant.COASTAL ? .3 : .45; }
+    double radius(double i) { double t = i / length; return r0 + (1.7 - r0) * Math.pow(t, 1.15); }
+    double px(double i) { return x + dx * i - dz * bow * Math.sin(Math.PI * i / length); }
+    double pz(double i) { return z + dz * i + dx * bow * Math.sin(Math.PI * i / length); }
+    static double avg(double[] g, int a, int b) { double s = 0; for (int i = a; i <= b; i++) s += g[i]; return s / (b - a + 1); }
+    void put(int x, int y, int z, Kind k) { blocks.put(key(x, y, z), k); }
+    Kind at(int x, int y, int z) { return blocks.get(key(x, y, z)); }
+    static double hash(long s, int x, int y, int z) { long h = s ^ x * 0x9E3779B97F4A7C15L ^ y * 0xC2B2AE3D27D4EB4FL ^ z * 0x165667B19E3779F9L; h ^= h >>> 31; h *= 0xBF58476D1CE4E5B9L; h ^= h >>> 29; h *= 0x94D049BB133111EBL; h ^= h >>> 32; return (h >>> 11) * 0x1p-53; }
+
+    int floorY(int i) { return floor[Math.max(0, Math.min(i, floor.length - 1))]; }
+    private int[] levels(int n) {
+        int[] f = new int[n + 1];
+        for (int i = 0; i <= n; i++) f[i] = (int) Math.floor(cy[i] - (radius(i) - WALL) * .62);
+        if (inhabited) { int m = f[(wallA + wallB) / 2]; for (int i = wallA - 1; i <= wallB + 1; i++) f[i] = m; }
+        int from = inhabited ? wallB + 1 : 0, back = inhabited ? wallA - 1 : 0;
+        for (int i = from + 1; i <= n; i++) f[i] = Math.max(f[i - 1] - 1, Math.min(f[i - 1] + 1, f[i]));
+        for (int i = back - 1; i >= 0; i--) f[i] = Math.max(f[i + 1] - 1, Math.min(f[i + 1] + 1, f[i]));
+        return f;
+    }
+
+    void trunk(int n) {
+        int rr = (int) Math.ceil(r0) + 1;
+        // Nearest axis station per column, then a true distance test against that station: round, no gaps on the bend.
+        for (int cx = (int) Math.floor(Math.min(px(0), px(n)) - 12); cx <= Math.max(px(0), px(n)) + 12; cx++)
+            for (int cz = (int) Math.floor(Math.min(pz(0), pz(n)) - 12); cz <= Math.max(pz(0), pz(n)) + 12; cz++) {
+                double best = 1e9; int bi = 0;
+                for (int i = 0; i <= n; i++) { double d = sq(px(i) - cx - .5) + sq(pz(i) - cz - .5); if (d < best) { best = d; bi = i; } }
+                double side = Math.sqrt(best), rad = radius(bi);
+                if (side > rad || (cx + .5 - px(0)) * dx + (cz + .5 - pz(0)) * dz < 0) continue;      // flat cut: an open mouth, not a rounded cap
+                for (int y = (int) Math.floor(cy[bi]) - rr; y <= cy[bi] + rr; y++) {
+                    double d = Math.hypot(side, y + .5 - cy[bi]);
+                    if (d > rad + .35 * (hash(seed, cx >> 1, y >> 1, cz >> 1) - .5)) continue;
+                    // The broken end is jagged.
+                    if (bi < 3 && hash(seed + 5, cx, y, cz) < .45 - bi * .15) continue;
+                    double in = rad - WALL;
+                    if (bi <= hollow && in > 1.6 && d < in) {
+                        int f = floorY(bi);
+                        put(cx, y, cz, y < f ? Kind.BARK : y == f ? (inhabited && bi > wallA && bi < wallB ? Kind.FLOOR : Kind.STRIPPED) : Kind.AIR);
+                    } else put(cx, y, cz, bi <= hollow && in > 1.6 && d < in + .85 && y > floorY(bi) ? Kind.STRIPPED : Kind.BARK);
+                }
+            }
+    }
+
+    void arm(Random r, double at, int i) {
+        double side = (i & 1) == 0 ? 1 : -1, yaw = Math.atan2(dz, dx) + side * (.6 + r.nextDouble() * .6), up = .25 + r.nextDouble() * .75;
+        double len = 7 + r.nextInt(8), ra = Math.min(1.9, radius(at) * .55), k = Math.cos(up) * len;
+        int s = (int) at;
+        double ax = px(at), ay = cy[s] + radius(at) * .3, az = pz(at);
+        Seg seg = new Seg(ax, ay, az, ax + Math.cos(yaw) * k, ay + Math.sin(up) * len, az + Math.sin(yaw) * k, ra, .8);
+        arms.add(seg);
+        for (double t = 0; t <= 1; t += .25 / len) {
+            double qx = ax + (seg.bx - ax) * t, qy = ay + (seg.by - ay) * t, qz = az + (seg.bz - az) * t, q = ra + (.8 - ra) * t;
+            for (int X = (int) Math.floor(qx - q); X <= qx + q; X++) for (int Y = (int) Math.floor(qy - q); Y <= qy + q; Y++) for (int Z = (int) Math.floor(qz - q); Z <= qz + q; Z++)
+                if (sq(X + .5 - qx) + sq(Y + .5 - qy) + sq(Z + .5 - qz) <= q * q + .15 && at(X, Y, Z) == null) put(X, Y, Z, Kind.BARK);
+        }
+        crown(seg.bx, seg.by, seg.bz, 2.2 + r.nextDouble() * 1.5, r.nextLong());
+    }
+
+    void crown(double cx, double cy, double cz, double w, long s) {
+        if (variant == Variant.ARID) return;                         // dried out: bare
+        double keep = variant == Variant.SNOWY ? .55 : variant == Variant.COASTAL ? .4 : .88;
+        for (int X = (int) Math.floor(cx - w); X <= cx + w; X++) for (int Y = (int) Math.floor(cy - w); Y <= cy + w; Y++) for (int Z = (int) Math.floor(cz - w); Z <= cz + w; Z++)
+            if (sq((X + .5 - cx) / w) + sq((Y + .5 - cy) / (w * .75)) + sq((Z + .5 - cz) / w) <= 1 && at(X, Y, Z) == null && hash(s, X, Y, Z) < keep) put(X, Y, Z, Kind.LEAF);
+    }
+
+    /** The keeper's room between two plank walls. Door at the axis; every piece stands on the flat floor of its own station. */
+    void room() {
+        int f = floorY(wallA);
+        for (int i = wallA; i <= wallB; i++) for (double s = -8; s <= 8; s += .5) {
+            int X = (int) Math.floor(px(i) - dz * s), Z = (int) Math.floor(pz(i) + dx * s);
+            for (int y = f - 4; y < f + 12; y++) {
+                Kind k = at(X, y, Z);
+                if (k != Kind.AIR && k != Kind.FLOOR && k != Kind.STRIPPED) continue;
+                if (i == wallA || i == wallB) { if (k == Kind.AIR) put(X, y, Z, Kind.FLOOR); }
+                else if (y == f && k == Kind.AIR) put(X, y, Z, Kind.FLOOR);
+                else if (y > f && k == Kind.FLOOR) put(X, y, Z, Kind.AIR);
+            }
+        }
+        spot(wallA, 0, 1, Kind.DOOR, f); spot(wallA, 0, 2, Kind.DOOR, f);
+        spot(wallB, 0, 1, Kind.DOOR, f); spot(wallB, 0, 2, Kind.DOOR, f);
+        spot(wallB - 2, 2, 1, Kind.BED, f); spot(wallB - 3, 2, 1, Kind.BED, f);
+        spot(wallA + 3, -2, 1, Kind.STOVE, f); spot(wallA + 5, -2, 1, Kind.BARREL, f); spot(wallA + 3, 2, 1, Kind.TABLE, f); spot(wallB - 2, -2, 1, Kind.CHEST, f);
+        spot((wallA + wallB) / 2, 0, 1, Kind.KEEPER, f);
+        spot((wallA + wallB) / 2, 0, 6, Kind.LIGHT, f); spot(wallA + 1, 0, 5, Kind.LIGHT, f); spot(wallB - 1, 0, 5, Kind.LIGHT, f); spot(3, 1, 4, Kind.LIGHT, floorY(3));
+        int X = (int) Math.floor(px(wallA + 3) + dz * 2), Z = (int) Math.floor(pz(wallA + 3) - dx * 2);
+        for (int y = f + 3; y < f + 12; y++) { Kind k = at(X, y, Z); if (k == Kind.BARK || k == Kind.STRIPPED || y > f + 6 && y < f + 11) put(X, y, Z, Kind.CHIMNEY); }
+    }
+    void spot(int i, double s, int up, Kind k, int f) { put((int) Math.floor(px(i) - dz * s), f + up, (int) Math.floor(pz(i) + dx * s), k); }
+
+    void dress(Random r, Ground ground) {
+        for (long k : new ArrayList<>(blocks.keySet())) {
+            Kind b = blocks.get(k); int X = kx(k), Y = ky(k), Z = kz(k); double h = hash(seed + 9, X, Y, Z);
+            if (b != Kind.BARK && !(b == Kind.LEAF && variant == Variant.SNOWY)) continue;
+            if (at(X, Y + 1, Z) == null && Y + 1 > ground.y(X, Z) && Y > floorY(0)) {
+                if (variant == Variant.SNOWY) put(X, Y + 1, Z, Kind.SNOW);
+                else if (variant == Variant.ARID) { if (Y - ground.y(X, Z) < 3 && h < .5) put(X, Y + 1, Z, Kind.SAND); }
+                else if (h < (variant == Variant.LUSH ? .7 : variant == Variant.COASTAL ? .2 : .5)) put(X, Y + 1, Z, Kind.MOSS);
+                else if (variant == Variant.TEMPERATE && h > .985) put(X, Y + 1, Z, Kind.MUSHROOM);
+            }
+            if (b == Kind.BARK && at(X, Y - 1, Z) == null && Y - 1 > ground.y(X, Z)) {
+                int len = variant == Variant.LUSH && h < .35 ? 2 + (int) (h * 12) : variant == Variant.SNOWY && h < .25 ? 1 + (int) (h * 8) : 0;
+                for (int j = 1; j <= len && at(X, Y - j, Z) == null && Y - j > ground.y(X, Z); j++) put(X, Y - j, Z, variant == Variant.LUSH ? Kind.VINE : Kind.ICICLE);
+            }
+        }
+    }
+    static double sq(double a) { return a * a; }
+}
