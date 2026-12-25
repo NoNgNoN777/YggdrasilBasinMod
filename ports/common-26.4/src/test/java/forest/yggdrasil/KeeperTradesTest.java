@@ -47,6 +47,27 @@ class KeeperTradesTest {
         assertEquals(Items.APPLE, sheet.trades().getFirst().cost().item());
     }
 
+    /** The Root Key in common.json costs local goods: a rewritten file that names none used to lose it in silence. */
+    @Test
+    void tradesInLocalGoodsNobodyNamesAreLeftOutAndLogged() {
+        String forLocalGoods = APPLES.replace("\"max_uses\"", "\"cost_b\":{\"item\":\"local\",\"count\":16},\"max_uses\"");
+        var common = parse("{\"trades\":[" + forLocalGoods + "," + APPLES + "]}");
+        assertEquals(2, common.trades().size());
+
+        var named = parse("{\"local\":\"minecraft:cactus\",\"trades\":[" + APPLES + "]}");
+        assertEquals(3, KeeperTrades.trades(common, named, "named").size());
+        assertTrue(KeeperTrades.REPORTED.stream().noneMatch(line -> line.startsWith("named")));
+
+        var silent = parse("{\"trades\":[" + APPLES + "]}");
+        assertEquals(2, KeeperTrades.trades(common, silent, "silent").size());
+        assertTrue(KeeperTrades.REPORTED.stream().anyMatch(line -> line.startsWith("silent")));
+
+        var misspelt = parse("{\"local\":\"minecraft:cactsu\",\"trades\":[" + APPLES + "]}");
+        assertTrue(KeeperTrades.REPORTED.stream().anyMatch(line -> line.contains("minecraft:cactsu")));
+        assertEquals(2, KeeperTrades.trades(common, misspelt, "misspelt").size());
+        assertTrue(KeeperTrades.REPORTED.stream().anyMatch(line -> line.startsWith("misspelt")));
+    }
+
     @Test
     void everyBranchVariantShipsItsLocalGoods() {
         for (var variant : BranchShape.Variant.values()) {

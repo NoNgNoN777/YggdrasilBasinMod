@@ -26,12 +26,13 @@ import org.slf4j.Logger;
 
 /**
  * What a keeper trades, read from data/yggdrasil/keeper_trades so a datapack can change it: common.json for everyone
- * plus one file per branch variant, which also names the local goods. A broken line is skipped and logged once; a file
- * with nothing usable falls back to the copy inside the mod, so a bad datapack never leaves a keeper empty-handed.
+ * plus one file per branch variant, which also names the local goods. A line that is broken, or deals in local goods that
+ * the variant's file does not name, is skipped and logged once; a file with nothing usable falls back to the copy inside
+ * the mod, so a bad datapack never leaves a keeper empty-handed.
  */
 final class KeeperTrades {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Set<String> REPORTED = ConcurrentHashMap.newKeySet();
+    static final Set<String> REPORTED = ConcurrentHashMap.newKeySet();
 
     /** A null item means the local goods of the branch variant. */
     record Price(Item item, int count) {}
@@ -39,6 +40,10 @@ final class KeeperTrades {
     /** result is null for the map to the nearest world tree. */
     record Trade(Price cost, Price costB, Price result, int maxUses) {
         boolean map() { return result == null; }
+
+        boolean dealsInLocalGoods() {
+            return cost.item() == null || costB != null && costB.item() == null || !map() && result.item() == null;
+        }
     }
 
     /** One parsed file: the variant's local goods (null if it names none) and the usable trades. */
@@ -47,10 +52,9 @@ final class KeeperTrades {
     private KeeperTrades() {}
 
     static List<MerchantOffer> offers(ServerLevel level, BranchKeeper keeper) {
-        Sheet local = load(level, keeper.variant().name().toLowerCase(Locale.ROOT));
-        Sheet common = load(level, "common");
-        List<Trade> trades = new ArrayList<>(common.trades());
-        trades.addAll(local.trades());
+        String look = keeper.variant().name().toLowerCase(Locale.ROOT);
+        Sheet local = load(level, look);
+        List<Trade> trades = trades(load(level, "common"), local, file(look).toString());
         List<MerchantOffer> offers = new ArrayList<>(trades.size());
         for (Trade trade : trades) {
             ItemStack result;
@@ -61,15 +65,22 @@ final class KeeperTrades {
                 result = chart.getResult();
             } else {
                 Item item = trade.result().item() != null ? trade.result().item() : local.local();
-                if (item == null) continue;
                 result = new ItemStack(item, trade.result().count());
             }
             ItemCost cost = cost(trade.cost(), local.local());
-            ItemCost costB = cost(trade.costB(), local.local());
-            if (cost == null || trade.costB() != null && costB == null) continue;
-            offers.add(new MerchantOffer(cost, Optional.ofNullable(costB), result, trade.maxUses(), 0, 0.0F));
+            Optional<ItemCost> costB = Optional.ofNullable(trade.costB()).map(price -> cost(price, local.local()));
+            offers.add(new MerchantOffer(cost, costB, result, trade.maxUses(), 0, 0.0F));
         }
         return offers;
+    }
+
+    /** Everyone's trades, then the variant's own. source is the variant's file, which has to name the local goods. */
+    static List<Trade> trades(Sheet common, Sheet own, String source) {
+        List<Trade> trades = new ArrayList<>(common.trades());
+        trades.addAll(own.trades());
+        if (own.local() == null && trades.removeIf(Trade::dealsInLocalGoods))
+            report(source, "names no usable \"local\" goods: the trades that deal in them are left out");
+        return trades;
     }
 
     static boolean isKey(MerchantOffer offer) {
@@ -77,13 +88,15 @@ final class KeeperTrades {
     }
 
     private static ItemCost cost(Price price, Item local) {
-        if (price == null) return null;
-        Item item = price.item() != null ? price.item() : local;
-        return item == null || item == Items.AIR ? null : new ItemCost(item, price.count());
+        return new ItemCost(price.item() != null ? price.item() : local, price.count());
+    }
+
+    private static ResourceLocation file(String name) {
+        return ResourceLocation.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, "keeper_trades/" + name + ".json");
     }
 
     private static Sheet load(ServerLevel level, String name) {
-        var id = ResourceLocation.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, "keeper_trades/" + name + ".json");
+        var id = file(name);
         var resource = level.getServer().getResourceManager().getResource(id);
         if (resource.isPresent()) {
             try (Reader reader = resource.get().openAsReader()) {
@@ -113,7 +126,11 @@ final class KeeperTrades {
         Item local = null;
         try {
             JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
-            if (root.has("local")) local = item(root.get("local").getAsString());
+            if (root.has("local")) {
+                String name = root.get("local").getAsString();
+                local = item(name);
+                if (local == null) report(source, "names unknown local goods " + name);
+            }
             for (JsonElement element : root.getAsJsonArray("trades")) {
                 try {
                     JsonObject trade = element.getAsJsonObject();

@@ -38,7 +38,7 @@ Everything a modpack author or server admin needs to integrate **Yggdrasil Basin
 
 ### Branch Keeper (1.3.0+)
 - Entity: `yggdrasil:branch_keeper`.
-- Trades: `data/yggdrasil/keeper_trades/common.json` plus one file per look (`temperate`, `snowy`, `arid`, `lush`, `coastal`, `basin`). Each trade has `cost`, optional `cost_b`, `result` and `max_uses`; `"item": "local"` means the look's local goods. A broken line is skipped and logged; a file with nothing usable falls back to the built-in one.
+- Trades: `data/yggdrasil/keeper_trades/common.json` plus one file per look (`temperate`, `snowy`, `arid`, `lush`, `coastal`, `basin`). Each trade has `cost`, optional `cost_b`, `result` and `max_uses`; `"item": "local"` means the look's local goods, which the look's own file names in `local`. Keep that field when you rewrite a file: the Root Key in `common.json` is paid with local goods. A broken line is skipped and logged, and so is every trade in local goods when the look's file names none; a file with nothing usable falls back to the built-in one.
 
 ### Biomes & Biome Tags
 - Biome: `yggdrasil:basin`
