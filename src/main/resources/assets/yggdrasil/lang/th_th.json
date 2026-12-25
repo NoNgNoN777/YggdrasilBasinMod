@@ -53,5 +53,14 @@
   "command.yggdrasil.info.water": "กฎไบโอมน้ำ: %1$s | ไบโอมน้ำจากมอด (%2$s): %3$s",
   "command.yggdrasil.info.tag": "แท็ก #yggdrasil:%1$s: %2$s",
   "command.yggdrasil.info.placements": "Stronghold placement: %1$s",
-  "command.yggdrasil.info.cache": "แคช: BasinLayout=%1$s, CanopyWalk=%2$s, Heartwood=%3$s"
+  "command.yggdrasil.info.branches": "ไบโอมที่กิ่งร่วงเกิดได้: %1$s (อบอุ่น %2$s, หิมะ %3$s, แห้งแล้ง %4$s, ชุ่มชื้น %5$s, ชายฝั่ง %6$s)",
+  "command.yggdrasil.info.cache": "แคช: BasinLayout=%1$s, CanopyWalk=%2$s, Heartwood=%3$s",
+  "block.yggdrasil.yggdrasil_slab": "แผ่นไม้อิกดราซิลครึ่งบล็อก",
+  "block.yggdrasil.yggdrasil_fence": "รั้วไม้อิกดราซิล",
+  "block.yggdrasil.yggdrasil_fence_gate": "ประตูรั้วไม้อิกดราซิล",
+  "block.yggdrasil.yggdrasil_door": "ประตูไม้อิกดราซิล",
+  "block.yggdrasil.yggdrasil_trapdoor": "ประตูกลไม้อิกดราซิล",
+  "block.yggdrasil.yggdrasil_button": "ปุ่มไม้อิกดราซิล",
+  "block.yggdrasil.yggdrasil_pressure_plate": "แผ่นเหยียบไม้อิกดราซิล",
+  "entity.yggdrasil.branch_keeper": "คนเฝ้ากิ่ง"
 }

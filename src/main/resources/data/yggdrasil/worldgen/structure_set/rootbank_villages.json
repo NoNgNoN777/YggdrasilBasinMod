@@ -3,6 +3,9 @@
   "structures": [
     { "structure": "yggdrasil:rootbank_village", "weight": 1 },
     { "structure": "yggdrasil:rootbank_town", "weight": 1 },
-    { "structure": "yggdrasil:rootbank_port", "weight": 1 }
+    { "structure": "yggdrasil:rootbank_port", "weight": 1 },
+    { "structure": "yggdrasil:rootbank2_village", "weight": 1 },
+    { "structure": "yggdrasil:rootbank2_town", "weight": 1 },
+    { "structure": "yggdrasil:rootbank2_port", "weight": 1 }
   ]
 }

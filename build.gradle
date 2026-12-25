@@ -237,12 +237,44 @@ tasks.register('checkBoatPassage', JavaExec) {
     maxHeapSize = '1g'
 }
 
+def branchClassesDir = layout.buildDirectory.dir('qa-branch-classes')
+def compileBranchQa = tasks.register('compileBranchQa', JavaCompile) {
+    source = files(
+        'src/main/java/forest/yggdrasil/Noise.java',
+        'src/main/java/forest/yggdrasil/Basin.java',
+        'src/main/java/forest/yggdrasil/BasinLayout.java',
+        'src/main/java/forest/yggdrasil/TreeShape.java',
+        'src/main/java/forest/yggdrasil/Terrain.java',
+        'src/main/java/forest/yggdrasil/RootLightPaths.java',
+        'src/main/java/forest/yggdrasil/VillageSite.java',
+        'src/main/java/forest/yggdrasil/OldLandingPlan.java',
+        'src/main/java/forest/yggdrasil/HeartwoodPlan.java',
+        'src/main/java/forest/yggdrasil/BranchShape.java',
+        'src/main/java/forest/yggdrasil/FallenBranches.java',
+        'tools/branches/BranchCheck.java'
+    )
+    classpath = files()
+    destinationDirectory.set(branchClassesDir)
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+
+tasks.register('checkBranches', JavaExec) {
+    group = 'verification'
+    description = 'Check the fallen-branch planner: many shapes, and the branches planned into basins.'
+    dependsOn compileBranchQa
+    classpath = files(branchClassesDir)
+    mainClass = 'forest.yggdrasil.BranchCheck'
+    maxHeapSize = '2g'
+}
+
 def integrationQaDir = layout.buildDirectory.dir('qa-integration-classes')
 def compileIntegrationQa = tasks.register('compileIntegrationQa', JavaCompile) {
     dependsOn tasks.named('classes')
     source = files(
         'tools/preview/forest/yggdrasil/Preview.java',
         'tools/baseline/IntegrationBaselineCheck.java',
+        'tools/qa/forest/yggdrasil/QaContent.java',
         'tools/expeditions/CanopySurvey.java',
         'tools/expeditions/LandingSurvey.java',
         'tools/village/forest/yggdrasil/VillageDataCheck.java',

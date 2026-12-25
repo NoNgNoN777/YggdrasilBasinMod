@@ -1,15 +1,20 @@
 package forest.yggdrasil.fabric;
 
 import forest.yggdrasil.BasinVillagePlacement;
+import forest.yggdrasil.BranchKeeper;
+import forest.yggdrasil.BranchStructure;
 import forest.yggdrasil.ExpeditionMap;
 import forest.yggdrasil.SunLeaves;
 import forest.yggdrasil.SwapBlockProcessor;
 import forest.yggdrasil.TreeWood;
 import forest.yggdrasil.YggdrasilCommon;
+import java.util.ArrayList;
+import java.util.List;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.object.builder.v1.trade.TradeOfferHelper;
 import net.fabricmc.fabric.api.registry.FlammableBlockRegistry;
 import net.fabricmc.fabric.api.registry.FuelRegistry;
@@ -17,6 +22,7 @@ import net.fabricmc.fabric.api.registry.StrippableBlockRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -25,6 +31,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
+import net.minecraft.world.level.levelgen.structure.StructureType;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
 
 /**
@@ -39,10 +47,10 @@ public final class YggdrasilFabric implements ModInitializer {
             new SunLeaves(TreeWood.leavesProperties()));
         Registry.register(BuiltInRegistries.ITEM, leavesId, new BlockItem(leaves, new Item.Properties()));
 
-        RotatedPillarBlock wood = registerBlockWithItem("yggdrasil_wood", new RotatedPillarBlock(TreeWood.woodProperties()), true);
-        RotatedPillarBlock strippedWood = registerBlockWithItem("stripped_yggdrasil_wood", new RotatedPillarBlock(TreeWood.woodProperties()), true);
-        Block planks = registerBlockWithItem("yggdrasil_planks", new Block(TreeWood.woodProperties()), true);
-        StairBlock stairs = registerBlockWithItem("yggdrasil_stairs", new StairBlock(planks.defaultBlockState(), TreeWood.woodProperties()), true);
+        RotatedPillarBlock wood = registerBlockWithItem("yggdrasil_wood", new RotatedPillarBlock(TreeWood.woodProperties()));
+        RotatedPillarBlock strippedWood = registerBlockWithItem("stripped_yggdrasil_wood", new RotatedPillarBlock(TreeWood.woodProperties()));
+        Block planks = registerBlockWithItem("yggdrasil_planks", new Block(TreeWood.woodProperties()));
+        StairBlock stairs = registerBlockWithItem("yggdrasil_stairs", new StairBlock(planks.defaultBlockState(), TreeWood.woodProperties()));
 
         // Slow-burning fire values: ignite=0, burn=20 (leaves) / burn=10 (wood); FabricFireBlockMixin lets fire catch dry blocks
         FlammableBlockRegistry flammable = FlammableBlockRegistry.getDefaultInstance();
@@ -54,6 +62,17 @@ public final class YggdrasilFabric implements ModInitializer {
 
         StrippableBlockRegistry.register(wood, strippedWood);
 
+        List<Block> woodSet = new ArrayList<>();
+        for (TreeWood.Extra extra : TreeWood.WOOD_SET) {
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, extra.name());
+            Block block = Registry.register(BuiltInRegistries.BLOCK, id, extra.factory().apply(extra.properties().get()));
+            FuelRegistry.INSTANCE.add(
+                Registry.register(BuiltInRegistries.ITEM, id, extra.item(block, new Item.Properties())), extra.fuel());
+            if (extra.burns()) flammable.add(block, 0, 10);
+            if (extra.name().equals("yggdrasil_door")) YggdrasilCommon.bindDoor(() -> block);
+            woodSet.add(block);
+        }
+
         StructurePlacementType<BasinVillagePlacement> placement = Registry.register(
             BuiltInRegistries.STRUCTURE_PLACEMENT,
             ResourceLocation.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, "basin_village"),
@@ -63,6 +82,18 @@ public final class YggdrasilFabric implements ModInitializer {
             BuiltInRegistries.STRUCTURE_PROCESSOR,
             ResourceLocation.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, "swap_blocks"),
             () -> SwapBlockProcessor.CODEC);
+
+        StructureType<BranchStructure> branch = Registry.register(BuiltInRegistries.STRUCTURE_TYPE,
+            ResourceLocation.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, "fallen_branch"), () -> BranchStructure.CODEC);
+        StructurePieceType branchPiece = Registry.register(BuiltInRegistries.STRUCTURE_PIECE,
+            ResourceLocation.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, "fallen_branch"), BranchStructure.Piece.type());
+        YggdrasilCommon.bindBranches(() -> branch, () -> branchPiece);
+
+        EntityType<BranchKeeper> keeper = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ResourceLocation.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, "branch_keeper"),
+            BranchKeeper.builder().build("yggdrasil:branch_keeper"));
+        FabricDefaultAttributeRegistry.register(keeper, BranchKeeper.createAttributes());
+        YggdrasilCommon.bindKeeper(() -> keeper);
 
         Item rootKey = Registry.register(BuiltInRegistries.ITEM,
             ResourceLocation.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, "root_key"),
@@ -77,6 +108,7 @@ public final class YggdrasilFabric implements ModInitializer {
             entries.accept(strippedWood);
             entries.accept(planks);
             entries.accept(stairs);
+            woodSet.forEach(entries::accept);
         });
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.NATURAL_BLOCKS).register(entries -> entries.accept(leaves));
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.INGREDIENTS).register(entries -> entries.accept(rootKey));
@@ -94,13 +126,11 @@ public final class YggdrasilFabric implements ModInitializer {
             factories -> factories.add(ExpeditionMap::createOffer));
     }
 
-    private static <T extends Block> T registerBlockWithItem(String name, T block, boolean fuel) {
+    private static <T extends Block> T registerBlockWithItem(String name, T block) {
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, name);
         T registered = Registry.register(BuiltInRegistries.BLOCK, id, block);
         Item item = Registry.register(BuiltInRegistries.ITEM, id, new BlockItem(registered, new Item.Properties()));
-        if (fuel) {
-            FuelRegistry.INSTANCE.add(item, 600);
-        }
+        FuelRegistry.INSTANCE.add(item, 600);
         return registered;
     }
 }

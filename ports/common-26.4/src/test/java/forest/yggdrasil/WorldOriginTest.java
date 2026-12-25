@@ -2,6 +2,8 @@ package forest.yggdrasil;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -75,5 +77,21 @@ class WorldOriginTest {
         assertEquals(-1, ExpeditionWorldOrigin.parse(found.version()));
         assertEquals(VillageSite.Rules.LEGACY, ExpeditionWorldOrigin.rules(ExpeditionWorldOrigin.parse(found.version())));
         assertArrayEquals(before, Files.readAllBytes(file));
+    }
+
+    @Test
+    void theNewRootbankAndFallenBranchesStartWith130() {
+        for (String older : new String[] {"0.9.4", "1.0.0", "1.2.0", "1.2.9"}) {
+            int origin = ExpeditionWorldOrigin.parse(older);
+            assertEquals(VillageSite.Rules.TOWNS, ExpeditionWorldOrigin.rules(origin), older);
+            assertFalse(ExpeditionWorldOrigin.has(origin, ExpeditionWorldOrigin.RELEASE_1_3), older);
+        }
+        int origin = ExpeditionWorldOrigin.parse("1.3.0");
+        assertEquals(VillageSite.Rules.REBORN, ExpeditionWorldOrigin.rules(origin));
+        assertTrue(ExpeditionWorldOrigin.has(origin, ExpeditionWorldOrigin.RELEASE_1_3));
+        // The new style keeps the old plan: only what is built differs.
+        assertEquals(VillageSite.Rules.TOWNS.chance(), VillageSite.Rules.REBORN.chance());
+        assertEquals(VillageSite.Rules.TOWNS.sizes(), VillageSite.Rules.REBORN.sizes());
+        assertSame(VillageSite.Rules.TOWNS.aims(), VillageSite.Rules.REBORN.aims());
     }
 }

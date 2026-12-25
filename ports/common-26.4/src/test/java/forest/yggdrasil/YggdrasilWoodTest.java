@@ -7,11 +7,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
 import java.util.IdentityHashMap;
+import java.util.concurrent.Callable;
 import net.minecraft.core.MappedRegistry;
+import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.DoubleHighBlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RotatedPillarBlock;
@@ -33,32 +38,54 @@ class YggdrasilWoodTest {
     @BeforeAll
     static void boot() throws Exception {
         TestWorld.registries();
-        // Temporarily enable intrusive holders on BLOCK to construct standalone test block instances
-        // without mutating BuiltInRegistries entries (in case the loader's mod init did not run in unit tests).
-        Field frozenField = MappedRegistry.class.getDeclaredField("frozen");
-        frozenField.setAccessible(true);
-        Field intrusiveField = MappedRegistry.class.getDeclaredField("unregisteredIntrusiveHolders");
-        intrusiveField.setAccessible(true);
-        boolean wasFrozen = frozenField.getBoolean(BuiltInRegistries.BLOCK);
-        Object previous = intrusiveField.get(BuiltInRegistries.BLOCK);
-        frozenField.setBoolean(BuiltInRegistries.BLOCK, false);
-        if (previous == null) intrusiveField.set(BuiltInRegistries.BLOCK, new IdentityHashMap<>());
-        try {
+        unlocked(BuiltInRegistries.BLOCK, () -> {
             wood = new RotatedPillarBlock(TreeWood.woodProperties().setId(blockKey("yggdrasil_wood")));
             stripped = new RotatedPillarBlock(TreeWood.woodProperties().setId(blockKey("stripped_yggdrasil_wood")));
             planks = new Block(TreeWood.woodProperties().setId(blockKey("yggdrasil_planks")));
             stairs = new StairBlock(planks.defaultBlockState(), TreeWood.woodProperties().setId(blockKey("yggdrasil_stairs")));
             leaves = new SunLeaves(TreeWood.leavesProperties().setId(blockKey("yggdrasil_leaves")));
-        } finally {
-            intrusiveField.set(BuiltInRegistries.BLOCK, previous);
-            frozenField.setBoolean(BuiltInRegistries.BLOCK, wasFrozen);
-        }
+            return null;
+        });
         YggdrasilCommon.bindLeaves(() -> leaves);
         YggdrasilCommon.bindWood(() -> wood, () -> stripped, () -> planks, () -> stairs);
     }
 
+    /**
+     * Temporarily enables intrusive holders on a registry to construct standalone test blocks or items without mutating
+     * its entries (in case the loader's mod init did not run in unit tests).
+     */
+    private static <T> T unlocked(Registry<?> registry, Callable<T> make) throws Exception {
+        Field frozenField = MappedRegistry.class.getDeclaredField("frozen");
+        frozenField.setAccessible(true);
+        Field intrusiveField = MappedRegistry.class.getDeclaredField("unregisteredIntrusiveHolders");
+        intrusiveField.setAccessible(true);
+        boolean wasFrozen = frozenField.getBoolean(registry);
+        Object previous = intrusiveField.get(registry);
+        frozenField.setBoolean(registry, false);
+        if (previous == null) intrusiveField.set(registry, new IdentityHashMap<>());
+        try {
+            return make.call();
+        } finally {
+            intrusiveField.set(registry, previous);
+            frozenField.setBoolean(registry, wasFrozen);
+        }
+    }
+
     private static ResourceKey<Block> blockKey(String path) {
         return ResourceKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("yggdrasil", path));
+    }
+
+    /** With a plain block item a door put on tall grass is used up and leaves nothing standing. */
+    @Test
+    void onlyTheDoorHasATwoBlockHighItem() throws Exception {
+        for (TreeWood.Extra extra : TreeWood.WOOD_SET) {
+            Block block = unlocked(BuiltInRegistries.BLOCK,
+                () -> extra.factory().apply(extra.properties().get().setId(blockKey(extra.name()))));
+            BlockItem item = unlocked(BuiltInRegistries.ITEM, () -> extra.item(block, new Item.Properties()
+                .setId(ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("yggdrasil", extra.name())))));
+            assertEquals(extra.name().equals("yggdrasil_door"), item instanceof DoubleHighBlockItem, extra.name());
+            assertEquals(block, item.getBlock());
+        }
     }
 
     @Test

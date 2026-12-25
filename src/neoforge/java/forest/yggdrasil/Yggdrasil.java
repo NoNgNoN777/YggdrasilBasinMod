@@ -1,9 +1,15 @@
 package forest.yggdrasil;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.levelgen.structure.StructureType;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
 import net.neoforged.bus.api.EventPriority;
@@ -12,6 +18,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.village.VillagerTradesEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -48,6 +55,16 @@ public final class Yggdrasil {
         ITEMS.registerSimpleBlockItem(STAIRS);
     }
 
+    static final List<DeferredBlock<Block>> WOOD_SET = new ArrayList<>();
+    static {
+        for (TreeWood.Extra extra : TreeWood.WOOD_SET) {
+            DeferredBlock<Block> block = BLOCKS.register(extra.name(), () -> NeoForgeYggdrasilWood.build(extra));
+            ITEMS.register(extra.name(), () -> extra.item(block.get(), new net.minecraft.world.item.Item.Properties()));
+            WOOD_SET.add(block);
+            if (extra.name().equals("yggdrasil_door")) YggdrasilCommon.bindDoor(block);
+        }
+    }
+
     private static final DeferredRegister<StructurePlacementType<?>> PLACEMENTS =
         DeferredRegister.create(Registries.STRUCTURE_PLACEMENT, YggdrasilCommon.MOD_ID);
     static final DeferredHolder<StructurePlacementType<?>, StructurePlacementType<BasinVillagePlacement>> VILLAGE_PLACEMENT =
@@ -58,7 +75,23 @@ public final class Yggdrasil {
     static final DeferredHolder<StructureProcessorType<?>, StructureProcessorType<SwapBlockProcessor>> SWAP_BLOCKS =
         PROCESSORS.register("swap_blocks", () -> () -> SwapBlockProcessor.CODEC);
 
+    private static final DeferredRegister<StructureType<?>> STRUCTURES =
+        DeferredRegister.create(Registries.STRUCTURE_TYPE, YggdrasilCommon.MOD_ID);
+    static final DeferredHolder<StructureType<?>, StructureType<BranchStructure>> BRANCH_STRUCTURE =
+        STRUCTURES.register("fallen_branch", () -> () -> BranchStructure.CODEC);
+    private static final DeferredRegister<StructurePieceType> PIECES =
+        DeferredRegister.create(Registries.STRUCTURE_PIECE, YggdrasilCommon.MOD_ID);
+    static final DeferredHolder<StructurePieceType, StructurePieceType> BRANCH_PIECE =
+        PIECES.register("fallen_branch", BranchStructure.Piece::type);
+
+    private static final DeferredRegister<EntityType<?>> ENTITIES =
+        DeferredRegister.create(Registries.ENTITY_TYPE, YggdrasilCommon.MOD_ID);
+    static final DeferredHolder<EntityType<?>, EntityType<BranchKeeper>> KEEPER =
+        ENTITIES.register("branch_keeper", () -> BranchKeeper.builder().build("yggdrasil:branch_keeper"));
+
     static {
+        YggdrasilCommon.bindKeeper(KEEPER);
+        YggdrasilCommon.bindBranches(BRANCH_STRUCTURE, BRANCH_PIECE);
         YggdrasilCommon.bindRegistries(LEAVES, VILLAGE_PLACEMENT, SWAP_BLOCKS);
         YggdrasilCommon.bindWood(WOOD, STRIPPED_WOOD, PLANKS, STAIRS);
         YggdrasilCommon.bindRootKey(ROOT_KEY);
@@ -69,6 +102,10 @@ public final class Yggdrasil {
         ITEMS.register(bus);
         PLACEMENTS.register(bus);
         PROCESSORS.register(bus);
+        STRUCTURES.register(bus);
+        PIECES.register(bus);
+        ENTITIES.register(bus);
+        bus.addListener(Yggdrasil::attributes);
         bus.addListener(Yggdrasil::creativeTabs);
         NeoForge.EVENT_BUS.addListener(Yggdrasil::trades);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, Yggdrasil::initialSpawn);
@@ -77,12 +114,17 @@ public final class Yggdrasil {
         NeoForge.EVENT_BUS.addListener(Yggdrasil::levelLoaded);
     }
 
+    private static void attributes(EntityAttributeCreationEvent event) {
+        event.put(KEEPER.get(), BranchKeeper.createAttributes().build());
+    }
+
     private static void creativeTabs(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS) {
             event.accept(WOOD);
             event.accept(STRIPPED_WOOD);
             event.accept(PLANKS);
             event.accept(STAIRS);
+            WOOD_SET.forEach(block -> event.accept(block.get()));
         } else if (event.getTabKey() == CreativeModeTabs.NATURAL_BLOCKS) {
             event.accept(LEAVES);
         } else if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {

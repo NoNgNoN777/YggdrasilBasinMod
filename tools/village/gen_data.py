@@ -1,12 +1,15 @@
 """Generates the Rootbank village data: the town's own templates (templates.py), the jigsaw pools that fill its lots,
 processor lists built from the vanilla 1.21.1 client jar, and the structure.
 
+The town is written twice: the 0.9.4 style (templates.py, "rootbank") for worlds born before 1.3, and the 1.3 style
+(reborn.py, "rootbank2") for newer ones. One structure set offers both; the mod keeps the one the world was born with.
+
 usage: python gen_data.py <path to 1.21.1.jar> <repo root>
 """
 import gzip, io, json, os, shutil, struct, sys, zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import nbt, rewards, templates
+import nbt, reborn, rewards, templates
 
 JAR, REPO = sys.argv[1], sys.argv[2]
 DATA = os.path.join(REPO, 'src', 'main', 'resources', 'data', 'yggdrasil')
@@ -109,7 +112,7 @@ def payload(v):
 
 def structure_file(name, root):
     _, body = payload(root)
-    p = os.path.join(DATA, 'structure', 'rootbank', name + '.nbt')
+    p = os.path.join(DATA, 'structure', FOLDER, name + '.nbt')
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, 'wb') as f:
         f.write(gzip.compress(b'\x0a' + utf('') + body, mtime=0))
@@ -128,7 +131,7 @@ def vanilla_extent(name):
 
 
 def own_extent(name):
-    b = templates.OWN[name]()
+    b = OWN[name]()
     doors = [pos for pos, c in b.cells.items() if c[0] == 'minecraft:jigsaw' and c[2]['name'] == 'minecraft:building_entrance']
     assert len(doors) == 1 and doors[0][0] == 0, (name, doors)
     return doors[0][2], b.size[2] - 1 - doors[0][2], b.size[0]
@@ -144,7 +147,7 @@ def element(template, kind):
     extent = own_extent(name) if own else vanilla_extent(name)
     assert all(e <= m for e, m in zip(extent, templates.LIMITS[kind])), (template, extent, 'does not fit', kind)
     if own:
-        return {'element_type': 'minecraft:single_pool_element', 'location': 'yggdrasil:rootbank/' + name,
+        return {'element_type': 'minecraft:single_pool_element', 'location': 'yggdrasil:%s/%s' % (FOLDER, name),
                 'processors': processor_list('minecraft:mossify_20_percent'), 'projection': 'rigid'}
     location = 'minecraft:village/plains/houses/' + name
     pool = read('data/minecraft/worldgen/template_pool/village/plains/houses.json')
@@ -154,52 +157,64 @@ def element(template, kind):
 
 
 def pool(name, elements):
-    write('worldgen/template_pool/rootbank/%s.json' % name, {'elements': elements, 'fallback': 'minecraft:empty'})
+    write('worldgen/template_pool/%s/%s.json' % (FOLDER, name), {'elements': elements, 'fallback': 'minecraft:empty'})
+
+
+WATERFRONT = [('own:boatyard', 1), ('own:net_rack', 1), ('own:cargo_yard', 1), ('own:signal_tower', 1)]
+
+
+def single(name):
+    return {'weight': 1, 'element': {'element_type': 'minecraft:single_pool_element', 'location': 'yggdrasil:%s/%s' % (FOLDER, name),
+                                     'processors': {'processors': []}, 'projection': 'rigid'}}
+
+
+def town(dwellings, mixed):
+    """Templates and pools of the style in FOLDER/OWN; returns how many templates were written."""
+    # Streets: the plaza and its four arms, written as they are (no processors: the bell and lamps stay put).
+    for name in ('plaza', 'arm_hall', 'arm_market', 'arm_warehouse', 'arm_special'):
+        structure_file(name, OWN[name]().tree())
+        pool('town_centers' if name == 'plaza' else name, [{'weight': 1, 'element': {
+            'element_type': 'minecraft:single_pool_element', 'location': 'yggdrasil:%s/%s' % (FOLDER, name),
+            'processors': {'processors': []}, 'projection': 'rigid'}}])
+
+    # The craft and port towns: one plaza per trade, each naming its own four arms, so a town has a single trade.
+    district = []
+    for size in ('craft', 'port'):
+        for trade in templates.TRADES:
+            plaza = 'plaza_%s_%s' % (size, trade)
+            structure_file(plaza, OWN[plaza]().tree())
+            district.append(plaza)
+            for arm in templates.ARMS:
+                name = 'arm_%s_%s_%s' % (size, trade, arm)
+                structure_file(name, OWN[name]().tree())
+                district.append(name)
+                pool('%s_%s/arm_%s' % (size, trade, arm), [single(name)])
+        pool('town_centers_' + size, [single('plaza_%s_%s' % (size, trade)) for trade in templates.TRADES])
+    for trade in templates.TRADES:
+        pool('workshop_' + trade, [{'weight': 1, 'element': element('own:workshop_' + trade, 'workshop')}])
+    pool('waterfront', [{'weight': w, 'element': element(t, 'waterfront')} for t, w in WATERFRONT])
+
+    own = {t[4:] for choices in list(CIVIC.values()) + [dwellings, mixed, WATERFRONT] for t, _ in choices if t.startswith('own:')}
+    own |= {'workshop_' + trade for trade in templates.TRADES}
+    for name in sorted(own):
+        structure_file(name, OWN[name]().tree())
+    for name, choices in CIVIC.items():
+        pool(name, [{'weight': w, 'element': element(t, 'civic')} for t, w in choices])
+    pool('dwellings', [{'weight': w, 'element': element(t, 'dwelling')} for t, w in dwellings])
+    pool('mixed', [{'weight': w, 'element': element(t, 'mixed')} for t, w in mixed])
+    return len(own) + 5 + len(district)
 
 
 for _size in templates.LAYOUTS:
     templates.check_lots(_size)
-for sub in ('worldgen/template_pool/rootbank', 'worldgen/processor_list/rootbank', 'structure/rootbank'):
+for sub in ('worldgen/template_pool/rootbank', 'worldgen/processor_list/rootbank', 'structure/rootbank',
+            'worldgen/template_pool/rootbank2', 'structure/rootbank2'):
     shutil.rmtree(os.path.join(DATA, sub), ignore_errors=True)
 
-# Streets: the plaza and its four arms, written as they are (no processors: the bell and lamps stay put).
-for name in ('plaza', 'arm_hall', 'arm_market', 'arm_warehouse', 'arm_special'):
-    structure_file(name, templates.OWN[name]().tree())
-    pool('town_centers' if name == 'plaza' else name, [{'weight': 1, 'element': {
-        'element_type': 'minecraft:single_pool_element', 'location': 'yggdrasil:rootbank/' + name,
-        'processors': {'processors': []}, 'projection': 'rigid'}}])
-
-# The craft and port towns: one plaza per trade, each naming its own four arms, so a town has a single trade.
-def single(name):
-    return {'weight': 1, 'element': {'element_type': 'minecraft:single_pool_element', 'location': 'yggdrasil:rootbank/' + name,
-                                     'processors': {'processors': []}, 'projection': 'rigid'}}
-
-
-district = []
-for size in ('craft', 'port'):
-    for trade in templates.TRADES:
-        plaza = 'plaza_%s_%s' % (size, trade)
-        structure_file(plaza, templates.OWN[plaza]().tree())
-        district.append(plaza)
-        for arm in templates.ARMS:
-            name = 'arm_%s_%s_%s' % (size, trade, arm)
-            structure_file(name, templates.OWN[name]().tree())
-            district.append(name)
-            pool('%s_%s/arm_%s' % (size, trade, arm), [single(name)])
-    pool('town_centers_' + size, [single('plaza_%s_%s' % (size, trade)) for trade in templates.TRADES])
-for trade in templates.TRADES:
-    pool('workshop_' + trade, [{'weight': 1, 'element': element('own:workshop_' + trade, 'workshop')}])
-WATERFRONT = [('own:boatyard', 1), ('own:net_rack', 1), ('own:cargo_yard', 1), ('own:signal_tower', 1)]
-pool('waterfront', [{'weight': w, 'element': element(t, 'waterfront')} for t, w in WATERFRONT])
-
-own = {t[4:] for choices in list(CIVIC.values()) + [DWELLINGS, MIXED, WATERFRONT] for t, _ in choices if t.startswith('own:')}
-own |= {'workshop_' + trade for trade in templates.TRADES}
-for name in sorted(own):
-    structure_file(name, templates.OWN[name]().tree())
-for name, choices in CIVIC.items():
-    pool(name, [{'weight': w, 'element': element(t, 'civic')} for t, w in choices])
-pool('dwellings', [{'weight': w, 'element': element(t, 'dwelling')} for t, w in DWELLINGS])
-pool('mixed', [{'weight': w, 'element': element(t, 'mixed')} for t, w in MIXED])
+FOLDER, OWN = 'rootbank', templates.OWN
+templates_written = town(DWELLINGS, MIXED)
+FOLDER, OWN = 'rootbank2', reborn.OWN
+templates_written += town([('own:' + n, w) for n, w in reborn.DWELLINGS], [('own:' + n, w) for n, w in reborn.MIXED])
 
 # Rewards: loot tables and the text of the banner and books.
 for name, pools in rewards.tables().items():
@@ -221,16 +236,19 @@ for name, body in sorted(LISTS.items()):
 # keeps only the size the basin planned; max_distance_from_center bounds the jigsaw and must cover the size's reach.
 STRUCTURES = {'rootbank_village': ('town_centers', 64, 'market'), 'rootbank_town': ('town_centers_craft', 80, 'craft'),
               'rootbank_port': ('town_centers_port', 96, 'port')}
-for name, (start, reach, size) in STRUCTURES.items():
+ids = []
+for folder, prefix in (('rootbank', 'rootbank_'), ('rootbank2', 'rootbank2_')):
+  for name, (start, reach, size) in STRUCTURES.items():
+    name = prefix + name[len('rootbank_'):]
+    ids.append('yggdrasil:' + name)
     along, across = templates.pad_reach(size)
     assert along < reach and across < reach, (name, along, reach)
     write('worldgen/structure/%s.json' % name, {
         'type': 'minecraft:jigsaw', 'biomes': '#yggdrasil:has_structure/rootbank_village',
         'max_distance_from_center': reach, 'project_start_to_heightmap': 'WORLD_SURFACE_WG', 'size': 6,
         'spawn_overrides': {}, 'start_height': {'absolute': 0}, 'start_jigsaw_name': 'yggdrasil:center',
-        'start_pool': 'yggdrasil:rootbank/' + start, 'step': 'surface_structures', 'terrain_adaptation': 'none',
+        'start_pool': 'yggdrasil:%s/%s' % (folder, start), 'step': 'surface_structures', 'terrain_adaptation': 'none',
         'use_expansion_hack': False})
-ids = ['yggdrasil:' + name for name in STRUCTURES]
 NL = chr(10)
 with io.open(os.path.join(DATA, 'worldgen', 'structure_set', 'rootbank_villages.json'), 'w', encoding='utf-8', newline=NL) as f:
     f.write('{' + NL + '  "placement": { "type": "yggdrasil:basin_village" },' + NL + '  "structures": [' + NL
@@ -240,5 +258,5 @@ vanilla = os.path.join(REPO, 'src', 'main', 'resources', 'data', 'minecraft', 't
 with io.open(vanilla, 'w', encoding='utf-8', newline=NL) as f:
     json.dump({'replace': False, 'values': ids}, f, indent=2)
     f.write(NL)
-print('loot tables', len(rewards.tables()), 'templates', len(own) + 5 + len(district), 'processor lists', sorted(LISTS),
+print('loot tables', len(rewards.tables()), 'templates', templates_written, 'processor lists', sorted(LISTS),
       'reach', {size: templates.pad_reach(size) for size in templates.LAYOUTS})
