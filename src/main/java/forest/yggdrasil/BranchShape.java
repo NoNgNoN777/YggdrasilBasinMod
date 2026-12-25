@@ -432,7 +432,8 @@ final class BranchShape {
         double h = Noise.unit(Noise.hash(frame.seed() + 9, x, y, z));
         return switch (variant) {
             case SNOWY -> Dressing.SNOW;
-            case ARID -> h < .5 && y < floor[0] + 3 ? Dressing.SAND : Dressing.NONE;
+            // Drifts against the outside only: a full block of sand on the passage floor would shut the keeper's door.
+            case ARID -> h < .5 && y < floor[0] + 3 && kind(x, y + 1, z) != Kind.AIR ? Dressing.SAND : Dressing.NONE;
             case LUSH -> h < .7 ? Dressing.MOSS : Dressing.NONE;
             case COASTAL -> h < .2 ? Dressing.MOSS : Dressing.NONE;
             default -> h < .5 ? Dressing.MOSS : h > .985 ? Dressing.MUSHROOM : Dressing.NONE;

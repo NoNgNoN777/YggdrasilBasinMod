@@ -11,8 +11,9 @@ import java.util.stream.IntStream;
 
 /**
  * Offline check of the fallen branches, without Minecraft.
- * Shapes on synthetic ground: a player standing outside can walk in to the end of the hollow, the wood is one piece, the
- * reach and size stay bounded, the same inputs give the same blocks, and a keeper's room is closed, furnished and lit.
+ * Shapes on synthetic ground: a player standing outside can walk in to the end of the hollow, no sand settles in it, the
+ * wood is one piece, the reach and size stay bounded, the same inputs give the same blocks, and a keeper's room is
+ * closed, furnished and lit.
  * Placement in real basins: every branch can be walked into from the basin floor, and nothing lands on water, paths, the
  * town, the landing, logs or other branches.
  * Arguments: [shapes] [basins]; exits non-zero on any failure.
@@ -71,6 +72,13 @@ public final class BranchCheck {
             if (b.blocks.size() > 6500) fail(id + ": " + b.blocks.size() + " blocks");
             if (!walks(b, land)) fail(id + ": cannot be walked into from outside");
             if (!onePiece(b)) fail(id + ": wood is split");
+            for (var e : b.blocks.entrySet()) {
+                int x = BranchShape.keyX(e.getKey()), y = BranchShape.keyY(e.getKey()), z = BranchShape.keyZ(e.getKey());
+                if (b.top(e.getValue().kind(), x, y, z) == BranchShape.Dressing.SAND && open(b, x, y + 1, z)) {
+                    fail(id + ": sand in the passage");
+                    break;
+                }
+            }
             var again = new BranchShape(BranchShape.frame(seed, 8, 8, yaw, inhabited), variant, ground.clone());
             if (!again.blocks.equals(b.blocks)) fail(id + ": not deterministic");
             if (inhabited) room(b, id);
