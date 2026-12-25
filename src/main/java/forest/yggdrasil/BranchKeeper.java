@@ -133,6 +133,7 @@ public final class BranchKeeper extends AbstractVillager {
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
+        // New stock with every new day of the day clock, as villagers get it: sleeping through a night brings it on.
         long day = level().getDayTime() / 24000;
         if (day == restockDay) return;
         restockDay = day;
