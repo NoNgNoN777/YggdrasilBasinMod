@@ -12,29 +12,28 @@ Everything a modpack author or server admin needs to integrate **Yggdrasil Basin
 | Structure | `yggdrasil:rootbank_village` | Market town (smallest Rootbank tier) |
 | Structure | `yggdrasil:rootbank_town` | Craft town (medium Rootbank tier) |
 | Structure | `yggdrasil:rootbank_port` | River port (largest Rootbank tier) |
-| Structure Tag | `#yggdrasil:rootbank` | All three Rootbank settlement tiers (used by `/locate structure #yggdrasil:rootbank`) |
-| Structure Tag | `#yggdrasil:sink_under_basin` | Structures pushed below carved basin floors. Finite concentric-ring placements (such as vanilla Stronghold) are avoided by tree roots and Canopy Walk / Heartwood / Old Landing siting; non-concentric modded strongholds (such as **YUNG's Better Strongholds**) instead defer to the world tree by dropping starts that overlap the trunk core (`TRUNK_EXCLUDE_BLOCKS`). Default: `["#minecraft:eye_of_ender_located"]`. |
-| Structure Tag | `#yggdrasil:allowed_in_basin` | Structures always allowed inside a basin. Default: `["#minecraft:eye_of_ender_located"]`. |
-| Structure Tag | `#yggdrasil:blocked_in_basin` | Structures always blocked inside a basin (overrides `allowed_in_basin` and `sink_under_basin`). Default: `[]`. |
-
-> **World-origin rule:** In worlds created on **1.2.0+**, structures from other namespaces are **blocked inside basins by default** unless listed in `#yggdrasil:allowed_in_basin` or `#yggdrasil:sink_under_basin`. Worlds created on 1.0.x / 1.1.x keep their original behavior so existing saves stay consistent, with one exception: structures in `#yggdrasil:sink_under_basin` (modded strongholds by default) that generate in **new chunks** are lowered under basins in every world, including older ones. Strongholds that already exist do not move.
-
 | Structure | `yggdrasil:rootbank2_village`, `rootbank2_town`, `rootbank2_port` | The same three tiers in the 1.3 style (worlds created with 1.3.0+); in `#yggdrasil:rootbank` too |
 | Structure | `yggdrasil:fallen_branch` | A fallen world-tree branch (1.3.0+) |
 | Structure | `yggdrasil:keeper_branch` | An inhabited fallen branch with a Branch Keeper (1.3.0+) |
+| Structure Tag | `#yggdrasil:rootbank` | All three Rootbank settlement tiers (used by `/locate structure #yggdrasil:rootbank`) |
 | Structure Tag | `#yggdrasil:fallen_branches` | Both branch structures (`/locate structure #yggdrasil:fallen_branches`) |
-| Structure Set | `yggdrasil:fallen_branches` | Spacing 40 / separation 16 chunks, weights 3 (empty) to 1 (inhabited), kept 6 chunks from `#minecraft:villages` |
+| Structure Tag | `#yggdrasil:sink_under_basin` | Structures pushed below carved basin floors. Finite concentric-ring placements (such as vanilla Stronghold) are avoided by tree roots and Canopy Walk / Heartwood / Old Landing siting; non-concentric modded strongholds (such as **YUNG's Better Strongholds**) instead defer to the world tree by dropping starts that overlap the trunk core (`TRUNK_EXCLUDE_BLOCKS`). Default: `["#minecraft:eye_of_ender_located"]`. |
+| Structure Tag | `#yggdrasil:allowed_in_basin` | Structures always allowed inside a basin. Default: `["#minecraft:eye_of_ender_located"]`. |
+| Structure Tag | `#yggdrasil:blocked_in_basin` | Structures always blocked inside a basin (overrides `allowed_in_basin` and `sink_under_basin`). Default: `[]`. |
+| Structure Set | `yggdrasil:fallen_branches` | Spacing 40 / separation 16 chunks, weights 3 (empty) to 1 (inhabited), kept 6 chunks from `#minecraft:villages`. Measured on vanilla terrain, 36% are inhabited: where one kind does not fit, the game tries the other. |
+
+> **World-origin rule:** In worlds created on **1.2.0+**, structures from other namespaces are **blocked inside basins by default** unless listed in `#yggdrasil:allowed_in_basin` or `#yggdrasil:sink_under_basin`. Worlds created on 1.0.x / 1.1.x keep their original behavior so existing saves stay consistent, with one exception: structures in `#yggdrasil:sink_under_basin` (modded strongholds by default) that generate in **new chunks** are lowered under basins in every world, including older ones. Strongholds that already exist do not move.
 
 ### Fallen Branches (1.3.0+)
 - Where they may lie: `#yggdrasil:has_structure/fallen_branch`. `#yggdrasil:no_fallen_branch` always wins (oceans, rivers, void, underground and magical biomes by default), so you can exclude a biome without rewriting someone else's tag.
 - Which look they take: `#yggdrasil:branch_variant/snowy`, `coastal`, `arid`, `lush` (checked in that order); any other biome gets the temperate look.
 - Blocks a branch never overwrites: `#yggdrasil:branch_cannot_replace`.
-- They are placed only in the Overworld with vanilla-style noise terrain, away from basins, on fairly level dry ground. `/yggdrasil info` prints how many biomes qualify, per look.
+- They are placed only in the Overworld with vanilla-style noise terrain, away from basins, on fairly level dry ground, and only where a player can step into the mouth. `/yggdrasil info` prints how many biomes qualify, per look.
 - To turn them off with a datapack, put this in `data/yggdrasil/tags/worldgen/biome/has_structure/fallen_branch.json`:
 ```json
 { "replace": true, "values": [] }
 ```
-  Branches inside basins (worlds created with 1.3.0+) are part of the basin itself and are not affected by this tag.
+  Branches inside basins (worlds created with 1.3.0+) are part of the basin itself and are not affected by this tag. With Generate Structures off there are none outside basins, and those inside are bare, without keepers.
 
 ### Branch Keeper (1.3.0+)
 - Entity: `yggdrasil:branch_keeper`.

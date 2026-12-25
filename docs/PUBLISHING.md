@@ -17,7 +17,7 @@
 
 ## ไฟล์อัปโหลด
 
-- ไฟล์: [yggdrasil-basin-0.9.6.jar](../release/yggdrasil-basin-0.9.6.jar)
+- ไฟล์: [yggdrasil-basin-0.9.6.jar](../release/legacy/yggdrasil-basin-0.9.6.jar)
 - Display name: `Yggdrasil Basin 0.9.6 — NeoForge 1.21.1`
 - Release type: **Release**; game version: **1.21.1**; mod loader: **NeoForge**; Java: **21** หากมีช่องให้เลือก
 - Changelog: [คัดลอกข้อความภาษาอังกฤษ](curseforge/CHANGELOG-0.9.6.txt)
