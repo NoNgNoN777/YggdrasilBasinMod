@@ -11,7 +11,7 @@ import java.util.stream.IntStream;
 
 /**
  * Offline check of the fallen branches, without Minecraft.
- * Shapes on synthetic ground: a player standing outside can walk in to the end of the hollow, no sand settles in it, the
+ * Shapes on synthetic ground: a player standing outside can walk in to the end of the hollow, no sand or ice is in it, the
  * wood is one piece, the reach and size stay bounded, the same inputs give the same blocks, and a keeper's room is
  * closed, furnished and lit.
  * Placement in real basins: every branch can be walked into from the basin floor, and nothing lands on water, paths, the
@@ -74,8 +74,12 @@ public final class BranchCheck {
             if (!onePiece(b)) fail(id + ": wood is split");
             for (var e : b.blocks.entrySet()) {
                 int x = BranchShape.keyX(e.getKey()), y = BranchShape.keyY(e.getKey()), z = BranchShape.keyZ(e.getKey());
-                if (b.top(e.getValue().kind(), x, y, z) == BranchShape.Dressing.SAND && open(b, x, y + 1, z)) {
-                    fail(id + ": sand in the passage");
+                var kind = e.getValue().kind();
+                boolean inTheWay = b.top(kind, x, y, z) == BranchShape.Dressing.SAND && open(b, x, y + 1, z);
+                if (b.under(kind, x, y, z) == BranchShape.Dressing.ICICLE)
+                    for (int k = 1; k <= b.hangingLength(x, y, z); k++) inTheWay |= open(b, x, y - k, z);
+                if (inTheWay) {
+                    fail(id + ": sand or an icicle in the passage");
                     break;
                 }
             }

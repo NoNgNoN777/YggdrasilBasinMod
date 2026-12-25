@@ -447,8 +447,12 @@ final class BranchShape {
             return variant == Variant.BASIN && Noise.unit(Noise.hash(frame.seed() + 13, x, y, z)) < .06
                 ? Dressing.LICHEN : Dressing.NONE;
         if (kind != Kind.BARK) return Dressing.NONE;
-        if (hangingLength(x, y, z) == 0) return Dressing.NONE;
-        return variant == Variant.LUSH ? Dressing.VINE : variant == Variant.SNOWY ? Dressing.ICICLE : Dressing.NONE;
+        int length = hangingLength(x, y, z);
+        if (length == 0) return Dressing.NONE;
+        if (variant == Variant.LUSH) return Dressing.VINE;
+        // Icicles hang outside only: in the passage they would be in the way, and a keeper's lamps would melt them.
+        for (int i = 1; i <= length; i++) if (kind(x, y - i, z) == Kind.AIR) return Dressing.NONE;
+        return Dressing.ICICLE;
     }
 
     int hangingLength(int x, int y, int z) {

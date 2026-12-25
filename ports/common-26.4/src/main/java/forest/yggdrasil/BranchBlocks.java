@@ -18,16 +18,19 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FurnaceBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.MultifaceBlock;
+import net.minecraft.world.level.block.SpeleothemBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.SpeleothemThickness;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.storage.loot.LootTable;
 
 /**
  * Turns the part of a branch plan that lies in one chunk into blocks. The plan is the same in every chunk; only what
- * settles on it (moss, snow, sand, vines) looks at the world, and only at the column it is in.
+ * settles on it (moss, snow, sand, vines, icicles) looks at the world, and only at the column it is in.
  */
 final class BranchBlocks {
     private static final ResourceKey<LootTable> LOOT = ResourceKey.create(Registries.LOOT_TABLE,
@@ -133,7 +136,17 @@ final class BranchBlocks {
                     .defaultBlockState().setValue(CaveVines.BERRIES, false), 2);
                 if (end) break;
             }
+        } else if (under == BranchShape.Dressing.ICICLE) {
+            // One or two blocks, in the states the game gives icicles hung by hand: a tip, or a thicker piece above a tip.
+            int length = shape.hangingLength(x, y, z);
+            for (int i = 1; i <= length; i++) {
+                boolean end = i == length || !level.getBlockState(pos.set(x, y - i - 1, z)).isAir();
+                level.setBlock(pos.set(x, y - i, z), Blocks.ICICLE.defaultBlockState()
+                    .setValue(SpeleothemBlock.TIP_DIRECTION, Direction.DOWN)
+                    .setValue(SpeleothemBlock.THICKNESS, end ? SpeleothemThickness.TIP : SpeleothemThickness.FRUSTUM)
+                    .setValue(BlockStateProperties.ATTACHED, i == 1), 2);
+                if (end) break;
+            }
         }
-        // Icicles only exist from Minecraft 26.4; here the snow on top is enough.
     }
 }
