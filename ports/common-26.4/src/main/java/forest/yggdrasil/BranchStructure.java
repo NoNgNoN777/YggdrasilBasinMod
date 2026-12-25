@@ -64,14 +64,16 @@ public final class BranchStructure extends Structure {
         int[] ground = new int[BranchShape.POINTS];
         var height = context.heightAccessor();
         var random = context.randomState();
+        int least = Integer.MAX_VALUE;
         for (int i = 0; i < ground.length; i++) {
             int x = frame.sampleX(i), z = frame.sampleZ(i);
             int floor = generator.getFirstFreeHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, height, random);
-            // Water or lava above the ground, or ground under the branch below sea level: it would fill up, or be cut off.
-            if (i < BranchShape.SAMPLES && floor - 1 < generator.getSeaLevel()
+            // Water or lava above the ground, or ground under the branch below the waterline: it would fill up, or be cut off.
+            if (i < BranchShape.SAMPLES && floor < generator.getSeaLevel()
                 || generator.getFirstFreeHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, height, random) != floor)
                 return Optional.empty();
             ground[i] = floor - 1;
+            if (i < BranchShape.SAMPLES) least = Math.min(least, ground[i]);
         }
         if (BranchShape.relief(ground) > BranchShape.MAX_RELIEF) return Optional.empty();
 
@@ -80,7 +82,10 @@ public final class BranchStructure extends Structure {
             Holder<Biome> biome = context.biomeSource().createUncachedResolver(random).getNoiseBiome(QuartPos.fromBlock(frame.sampleX(i)),
                 QuartPos.fromBlock(ground[i] + 1), QuartPos.fromBlock(frame.sampleZ(i)));
             if (!context.validBiome().test(biome) || biome.is(YggdrasilCommon.NO_FALLEN_BRANCH)) return Optional.empty();
-            if (i == BranchShape.SAMPLES / 2) variant = variantOf(biome);
+            if (i != BranchShape.SAMPLES / 2) continue;
+            variant = variantOf(biome);
+            // Beaches lie level with the water for most of their width; anywhere else such low ground is a wet edge.
+            if (least < generator.getSeaLevel() && !biome.is(YggdrasilCommon.BRANCH_COASTAL)) return Optional.empty();
         }
 
         BranchShape shape = BranchShape.lay(frame, variant, ground);
