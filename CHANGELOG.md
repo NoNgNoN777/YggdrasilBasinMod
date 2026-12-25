@@ -7,12 +7,13 @@
 - Add seven Yggdrasil wood blocks: slab, fence, fence gate, door, trapdoor, button and pressure plate. Textures are vanilla dark oak's for now.
 - Give the basin its own sound and air: a slow lush-cave music mood and drifting spore particles.
 - Make the Ominous Trial in the Heartwood rooms harder than the normal one, with its own reward table. Only trunks generated after the update have it.
-- Fallen world-tree branches appear in **new chunks** of ordinary Overworld biomes, pointing back towards the nearest world tree. They come in five looks (temperate, snowy, arid, lush, coastal), can be walked into, and about one in four is someone's home.
-- A Branch Keeper lives in the inhabited branches and trades wood, leaves, the local goods, a map to the world tree and one Root Key per player. Trades are read from datapack files.
+- Fallen world-tree branches appear in **new chunks** of ordinary Overworld biomes, pointing back towards the nearest world tree. They come in five looks (temperate, snowy, arid, lush, coastal), can all be walked into, and about one in three is someone's home (36% of 3,180 branches measured on eight seeds). A spot where the ground in front of the mouth is too steep to step in stays empty. Beach branches may lie level with the water; on Minecraft 26.4 snowy ones carry icicles.
+- A Branch Keeper lives in the inhabited branches and trades wood, leaves, the local goods, a map to the world tree and one Root Key per player. The shop restocks with every new day, so sleeping through the night brings it on. Trades are read from datapack files; the log says when one of them leaves out the local goods.
+- Minecraft 26.4: Yggdrasil wood is now in the tag that lets wood stop rain and count as ground, as dark oak is. 1.2.0 for 26.4 left it out, so rain may reach the rooms inside the trunk there.
 
 **Only in worlds created with 1.3.0**
 
-- Branches, some of them inhabited, also lie on the floor of the basins.
+- Branches, some of them inhabited, also lie on the floor of the basins. With Generate Structures off they are bare, without houses or keepers.
 - Rootbank towns are built in a new style: Yggdrasil wood, pale walls and coloured roofs, eight new kinds of home, new farm, map house, shrine and mason lots, a well on the plaza. Town sites, sizes and rewards are the same as before; older worlds keep the old town.
 
 **For pack authors:** new tags `#yggdrasil:has_structure/fallen_branch`, `#yggdrasil:no_fallen_branch`, `#yggdrasil:branch_variant/*`, `#yggdrasil:branch_cannot_replace`, `#yggdrasil:fallen_branches`; `/yggdrasil info` now counts the biomes branches can grow in. See the [Modpack & server guide](docs/MODPACK-GUIDE.md).
