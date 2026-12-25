@@ -21,6 +21,7 @@ final class FallenBranches {
 
     private FallenBranches() {}
 
+    /** keepers is false in worlds without structures: every branch is bare then. */
     static List<BranchShape> of(BasinLayout layout, boolean keepers) {
         if (CACHE.size() > BasinLayout.MAX_CACHE_ENTRIES) CACHE.clear();
         return CACHE.computeIfAbsent(new Key(layout, keepers), k -> plan(k.layout(), k.keepers()));

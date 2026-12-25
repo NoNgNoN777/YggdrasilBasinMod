@@ -331,9 +331,11 @@ public final class Worldgen {
         if (layout == null) return;
         TreeShape tree = layout.tree();
         ServerLevel level = region.getLevel();
-        // Basin branches are planned first so the small trees and flowers can keep off them.
+        boolean buildings = level.structureManager().shouldGenerateStructures();
+        // Basin branches are planned first so the small trees and flowers can keep off them. A keeper's house is a
+        // building: with Generate Structures off the branches are still there, but bare.
         List<BranchShape> branches = ExpeditionWorldOrigin.fallen(level) && layout.touchesChunk(x0, z0)
-            ? FallenBranches.of(layout, true) : List.of();
+            ? FallenBranches.of(layout, buildings) : List.of();
         if (layout.touchesChunk(x0, z0)) {
             groves(region, generator, layout, tree, branches, x0, z0);
             int sea = region.getSeaLevel();
@@ -352,7 +354,7 @@ public final class Worldgen {
         TreeWood wood = TreeWood.forLevel(level);
         WorldTree.draw(region, chunk, tree, rooms, wood);
         HeartwoodPlan heartwood = Heartwood.draw(region, chunk, layout, wood);
-        if (ExpeditionWorldOrigin.canopy(level) && level.structureManager().shouldGenerateStructures())
+        if (ExpeditionWorldOrigin.canopy(level) && buildings)
             CanopyWalk.draw(level, layout, chunk, wood, heartwood);
         if (ExpeditionWorldOrigin.landings(level) && layout.touchesChunk(x0,z0)) {
             var village = layout.village();

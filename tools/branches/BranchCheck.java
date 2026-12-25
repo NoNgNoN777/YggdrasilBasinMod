@@ -248,7 +248,7 @@ public final class BranchCheck {
             }
             if (inhabited > 1) problems.add("two keepers");
             if (layout.village() == null && !branches.isEmpty() && inhabited != 1) problems.add("no keeper without a town");
-            for (var b : FallenBranches.plan(layout, false)) if (b.frame.inhabited()) problems.add("keeper in an old world");
+            for (var b : FallenBranches.plan(layout, false)) if (b.frame.inhabited()) problems.add("a keeper with Generate Structures off");
             var again = FallenBranches.plan(layout, keepers);
             if (again.size() != branches.size()) problems.add("count differs between runs");
             else for (int a = 0; a < again.size(); a++)
