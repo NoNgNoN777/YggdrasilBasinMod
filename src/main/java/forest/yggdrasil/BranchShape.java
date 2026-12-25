@@ -23,8 +23,16 @@ final class BranchShape {
 
     /** Ground samples taken along the axis. */
     static final int SAMPLES = 9;
+    /** Ground samples taken on the way out of the mouth, one per block. */
+    static final int FRONT = 5;
+    /** All ground samples of a branch: along the axis, then out of the mouth. */
+    static final int POINTS = SAMPLES + FRONT;
     /** Ground that rises or falls more than this under the branch is rejected. */
     static final int MAX_RELIEF = 7;
+    /** A trunk that has to come down to let people in may sink this share of its radius into higher ground behind the mouth. */
+    private static final double SUNK = .4;
+    /** The thin end of such a trunk hangs at most this many blocks above the ground. */
+    private static final int HANG = 5;
     /** Shell thickness: an outer layer of bark and an inner layer of stripped wood. */
     private static final double WALL = 2.0;
     /** No block lies farther than this from the centre along either axis. */
@@ -42,9 +50,40 @@ final class BranchShape {
             return centreZ + .5 + dz * (i - length / 2) + dx * bow * Math.sin(Math.PI * i / length);
         }
 
-        int sampleX(int k) { return (int) Math.floor(px(k * length / (double) (SAMPLES - 1))); }
+        int sampleX(int k) {
+            return k < SAMPLES ? (int) Math.floor(px(k * length / (double) (SAMPLES - 1))) : wayX(k - SAMPLES);
+        }
 
-        int sampleZ(int k) { return (int) Math.floor(pz(k * length / (double) (SAMPLES - 1))); }
+        int sampleZ(int k) {
+            return k < SAMPLES ? (int) Math.floor(pz(k * length / (double) (SAMPLES - 1))) : wayZ(k - SAMPLES);
+        }
+
+        /**
+         * Block k of the straight way through the mouth: 0 is the first one outside, higher ones lead away, negative
+         * ones lie in the passage. Each shares a side with the next, so level ground along it can be walked.
+         */
+        int wayX(int k) { return (int) Math.floor(px(0)) - (int) Math.signum(dx) * alongX(k + firstOutside()); }
+
+        int wayZ(int k) {
+            int steps = k + firstOutside();
+            return (int) Math.floor(pz(0)) - (int) Math.signum(dz) * (steps - alongX(steps));
+        }
+
+        /** How many of this many steps out of the mouth go along x; the others go along z. */
+        private int alongX(int steps) { return (int) Math.floor(steps * Math.abs(dx) / (Math.abs(dx) + Math.abs(dz)) + .5); }
+
+        /** Steps from the block of station 0 to the first one whose middle lies in front of the flat cut. */
+        private int firstOutside() {
+            int k = 3;
+            while (ahead(k - 1) > 0) k--;
+            return k;
+        }
+
+        private double ahead(int steps) {
+            double x = Math.floor(px(0)) - Math.signum(dx) * alongX(steps) + .5 - px(0);
+            double z = Math.floor(pz(0)) - Math.signum(dz) * (steps - alongX(steps)) + .5 - pz(0);
+            return -(x * dx + z * dz);
+        }
     }
 
     /**
@@ -64,13 +103,24 @@ final class BranchShape {
         return new Frame(seed, centreX, centreZ, dx, dz, (int) length, bow, r0, inhabited);
     }
 
+    /** How much the ground under the branch rises and falls. */
     static int relief(int[] ground) {
         int lo = ground[0], hi = ground[0];
-        for (int g : ground) {
-            lo = Math.min(lo, g);
-            hi = Math.max(hi, g);
+        for (int k = 1; k < SAMPLES; k++) {
+            lo = Math.min(lo, ground[k]);
+            hi = Math.max(hi, ground[k]);
         }
         return hi - lo;
+    }
+
+    /**
+     * Lays a branch on the ground, or returns null where nobody could walk into it: the ground in front of the mouth is
+     * too steep, or the trunk would have to vanish under a rise to bring the mouth down to it.
+     */
+    static BranchShape lay(Frame frame, Variant variant, int[] ground) {
+        for (int k = SAMPLES + 1; k < POINTS; k++) if (Math.abs(ground[k] - ground[k - 1]) > 1) return null;
+        var branch = new BranchShape(frame, variant, ground);
+        return branch.rests && branch.opens(ground) ? branch : null;
     }
 
     final Frame frame;
@@ -78,6 +128,8 @@ final class BranchShape {
     /** Walking level per station: flat in the keeper's room, at most one block up or down per step elsewhere. */
     private final int[] floor;
     private final double[] axisY;
+    /** False where the trunk cannot come to rest with its mouth on the ground. */
+    private final boolean rests;
     /** Stations 0..hollow can be walked into. The keeper's room lies between the two walls. */
     final int hollow, wallA, wallB;
     /** Where the keeper stands; only meaningful when inhabited. */
@@ -87,7 +139,7 @@ final class BranchShape {
     int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE,
         minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
 
-    /** ground holds the top solid block under each of the frame's sample points. */
+    /** ground holds the top solid block at each of the frame's sample points; lay also tells whether the branch fits there. */
     BranchShape(Frame frame, Variant variant, int[] ground) {
         this.frame = frame;
         this.variant = variant;
@@ -110,7 +162,21 @@ final class BranchShape {
         hollow = (int) (n * (inhabited ? .5 : .42));
         wallA = inhabited ? 7 : -1;
         wallB = inhabited ? 18 : -1;
-        floor = levels(n);
+        int[] f = levels(n);
+        // The mouth has to be within a step of the ground in front of it. Where it is not, that end comes to rest there,
+        // the trunk leans on whatever rises highest behind it, and the thin end hangs free if it has to.
+        int step = f[0] - ground[SAMPLES];
+        boolean rests = true;
+        if (Math.abs(step) > 1) {
+            double mouth = axisY[0] - radius(0) * sink() - step + Integer.signum(step), tip = b + 1;
+            for (int i = 1; i <= n; i++)
+                tip = Math.max(tip, mouth + (g[i] + 1 - radius(i) * (sink() + SUNK) - mouth) * n / i);
+            rests = tip <= b + 1 + HANG;
+            for (int i = 0; i <= n; i++) axisY[i] = mouth + (tip - mouth) * i / n + radius(i) * sink();
+            f = levels(n);
+        }
+        this.rests = rests;
+        floor = f;
         trunk(n);
         int arms = 3 + (int) (roll(frame.seed(), 4) * 3);
         for (int i = 0; i < arms; i++) arm((.40 + .52 * (i + roll(frame.seed(), 10 + i) * .7) / arms) * n, i);
@@ -189,6 +255,24 @@ final class BranchShape {
         for (int i = from + 1; i <= n; i++) f[i] = Math.max(f[i - 1] - 1, Math.min(f[i - 1] + 1, f[i]));
         for (int i = back - 1; i >= 0; i--) f[i] = Math.max(f[i + 1] - 1, Math.min(f[i + 1] + 1, f[i]));
         return f;
+    }
+
+    /** Whether a player can walk through the mouth both ways: every block of the way is at most one step from the last. */
+    private boolean opens(int[] ground) {
+        int last = ground[SAMPLES];
+        for (int k = -1; k >= -4; k--) {
+            int x = frame.wayX(k), z = frame.wayZ(k), y = last + 1;
+            while (y >= last - 1 && !stands(x, y, z)) y--;
+            if (y < last - 1) return false;
+            last = y;
+        }
+        return true;
+    }
+
+    /** Whether (x,y,z) is floor with room for a player above it. */
+    private boolean stands(int x, int y, int z) {
+        Kind under = kind(x, y, z);
+        return under != null && under != Kind.AIR && kind(x, y + 1, z) == Kind.AIR && kind(x, y + 2, z) == Kind.AIR;
     }
 
     private void trunk(int n) {

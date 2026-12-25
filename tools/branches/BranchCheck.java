@@ -6,13 +6,15 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.IntBinaryOperator;
 import java.util.stream.IntStream;
 
 /**
  * Offline check of the fallen branches, without Minecraft.
- * Shapes on synthetic ground: the hollow can be walked from outside, the wood is one piece, the reach and size stay
- * bounded, the same inputs give the same blocks, and a keeper's room is closed, furnished and lit.
- * Placement in real basins: nothing lands on water, paths, the town, the landing, logs or other branches.
+ * Shapes on synthetic ground: a player standing outside can walk in to the end of the hollow, the wood is one piece, the
+ * reach and size stay bounded, the same inputs give the same blocks, and a keeper's room is closed, furnished and lit.
+ * Placement in real basins: every branch can be walked into from the basin floor, and nothing lands on water, paths, the
+ * town, the landing, logs or other branches.
  * Arguments: [shapes] [basins]; exits non-zero on any failure.
  */
 public final class BranchCheck {
@@ -33,7 +35,7 @@ public final class BranchCheck {
 
     private static void shapes(int count) {
         var variants = BranchShape.Variant.values();
-        int rejected = 0, mouthBad = 0;
+        int rejected = 0, skipped = 0, skippedGentle = 0;
         int[] sizes = new int[count];
         int reachMax = 0, built = 0;
         long start = System.nanoTime();
@@ -44,14 +46,22 @@ public final class BranchCheck {
             int shift = (int) (Noise.unit(Noise.mix(seed)) * 500);
             double amplitude = Noise.unit(Noise.mix(seed ^ 5)) * 1.6;
             double yaw = Noise.unit(Noise.mix(seed ^ 7)) * Math.PI * 2;
+            // Every fourth branch lies across a ledge two to four blocks high, where not every mouth can be reached.
+            int ledge = i % 4 == 3 ? 2 + i / 4 % 3 : 0;
+            IntBinaryOperator land = (x, z) -> ground(x, z, shift, amplitude) + (Math.floorMod(x + z + shift, 60) < 30 ? ledge : 0);
             var frame = BranchShape.frame(seed, 8, 8, yaw, inhabited);
-            int[] ground = new int[BranchShape.SAMPLES];
-            for (int k = 0; k < ground.length; k++) ground[k] = ground(frame.sampleX(k), frame.sampleZ(k), shift, amplitude);
+            int[] ground = new int[BranchShape.POINTS];
+            for (int k = 0; k < ground.length; k++) ground[k] = land.applyAsInt(frame.sampleX(k), frame.sampleZ(k));
             if (BranchShape.relief(ground) > BranchShape.MAX_RELIEF) {
                 rejected++;
                 continue;
             }
-            var b = new BranchShape(frame, variant, ground);
+            var b = BranchShape.lay(frame, variant, ground);
+            if (b == null) {
+                skipped++;
+                if (ledge == 0) skippedGentle++;
+                continue;
+            }
             built++;
             sizes[i] = b.blocks.size();
             int reach = Math.max(Math.max(b.maxX - 8, 8 - b.minX), Math.max(b.maxZ - 8, 8 - b.minZ));
@@ -59,20 +69,18 @@ public final class BranchCheck {
             String id = "shape " + i + " " + variant + (inhabited ? " inhabited" : "");
             if (reach > BranchShape.REACH) fail(id + ": reaches " + reach);
             if (b.blocks.size() > 6500) fail(id + ": " + b.blocks.size() + " blocks");
-            if (!walks(b, 3, b.hollow - 3)) fail(id + ": hollow cannot be walked");
+            if (!walks(b, land)) fail(id + ": cannot be walked into from outside");
             if (!onePiece(b)) fail(id + ": wood is split");
             var again = new BranchShape(BranchShape.frame(seed, 8, 8, yaw, inhabited), variant, ground.clone());
             if (!again.blocks.equals(b.blocks)) fail(id + ": not deterministic");
-            // The mouth must be a step a player can take from the ground in front of it.
-            int outside = ground(b.blockX(0, 0) - (int) Math.round(frame.dx()), b.blockZ(0, 0) - (int) Math.round(frame.dz()), shift, amplitude);
-            if (Math.abs(b.floorY(0) - outside) > 2) mouthBad++;
             if (inhabited) room(b, id);
         }
         int[] sorted = Arrays.stream(sizes).filter(s -> s > 0).sorted().toArray();
-        System.out.printf("shapes built=%d rejected=%d maxReach=%d blocks p50=%d max=%d mouthStepOver2=%d time=%.2fms%n",
-            built, rejected, reachMax, sorted[sorted.length / 2], sorted[sorted.length - 1], mouthBad,
+        System.out.printf("shapes built=%d rejected=%d skipped=%d (%d without a ledge) maxReach=%d blocks p50=%d max=%d time=%.2fms%n",
+            built, rejected, skipped, skippedGentle, reachMax, sorted[sorted.length / 2], sorted[sorted.length - 1],
             (System.nanoTime() - start) / 1e6 / Math.max(1, built));
-        if (mouthBad > built / 20) fail("mouth step too high on " + mouthBad + " of " + built);
+        if (skipped == 0) fail("no ledge was steep enough to try the rule that skips a spot");
+        if (skippedGentle > built / 100) fail("skipped " + skippedGentle + " spots on gentle ground");
     }
 
     private static int ground(int x, int z, int shift, double amplitude) {
@@ -90,22 +98,37 @@ public final class BranchCheck {
         return open(b, x, y, z) && open(b, x, y + 1, z) && under != null && !open(b, x, y - 1, z);
     }
 
-    private static boolean walks(BranchShape b, int from, int to) {
+    /** Whether a body can be at (x,y,z): the plan decides where it has a block, the land everywhere else. */
+    private static boolean free(BranchShape b, IntBinaryOperator land, int x, int y, int z) {
+        return b.at(x, y, z) == null ? y > land.applyAsInt(x, z) : open(b, x, y, z);
+    }
+
+    /**
+     * From the ground outside to the end of the hollow, through a keeper's doors, never more than one block up or down a
+     * step, so the same way leads back out. Starts where the way in ends, which has to be well in front of the mouth.
+     */
+    private static boolean walks(BranchShape b, IntBinaryOperator land) {
+        var f = b.frame;
+        int x0 = f.wayX(BranchShape.FRONT - 1), z0 = f.wayZ(BranchShape.FRONT - 1), y0 = land.applyAsInt(x0, z0) + 1;
+        if ((x0 + .5 - f.px(0)) * f.dx() + (z0 + .5 - f.pz(0)) * f.dz() > -2.5) return false;
         var queue = new ArrayDeque<Long>();
         var seen = new HashSet<Long>();
-        int x0 = b.blockX(from, 0), z0 = b.blockZ(from, 0), tx = b.blockX(to, 0), tz = b.blockZ(to, 0);
-        for (int y = b.floorY(from) - 1; y < b.floorY(from) + 4; y++)
-            if (stands(b, x0, y, z0)) queue.add(BranchShape.key(x0, y, z0));
+        queue.add(BranchShape.key(x0, y0, z0));
+        int tx = b.blockX(b.hollow - 3, 0), tz = b.blockZ(b.hollow - 3, 0), ty = b.floorY(b.hollow - 3) + 1;
         int[][] around = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
         while (!queue.isEmpty()) {
             long k = queue.poll();
             if (!seen.add(k)) continue;
             int x = BranchShape.keyX(k), y = BranchShape.keyY(k), z = BranchShape.keyZ(k);
-            if (Math.abs(x - tx) <= 1 && Math.abs(z - tz) <= 1) return true;
+            if (Math.abs(x - tx) <= 1 && Math.abs(z - tz) <= 1 && Math.abs(y - ty) <= 1) return true;
+            if (Math.hypot(x - x0, z - z0) > BranchShape.REACH) continue;
             for (int[] d : around)
-                for (int dy = -1; dy <= 1; dy++)
-                    if (stands(b, x + d[0], y + dy, z + d[1]) && (dy < 1 || open(b, x, y + 2, z)))
-                        queue.add(BranchShape.key(x + d[0], y + dy, z + d[1]));
+                for (int dy = -1; dy <= 1; dy++) {
+                    int nx = x + d[0], ny = y + dy, nz = z + d[1];
+                    if (free(b, land, nx, ny, nz) && free(b, land, nx, ny + 1, nz) && !free(b, land, nx, ny - 1, nz)
+                            && (dy < 1 || free(b, land, x, y + 2, z)) && (dy > -1 || free(b, land, nx, y + 1, nz)))
+                        queue.add(BranchShape.key(nx, ny, nz));
+                }
         }
         return false;
     }
@@ -191,11 +214,16 @@ public final class BranchCheck {
             List<String> problems = new ArrayList<>();
             int inhabited = 0;
             var shape = new BasinLayout.Shape();
+            var column = new Terrain.Column();
+            IntBinaryOperator land = (x, z) -> {
+                Terrain.plan(layout, x, z, 70, 63, column);
+                return column.walkTop();
+            };
             for (int a = 0; a < branches.size(); a++) {
                 var b = branches.get(a);
                 var f = b.frame;
                 if (f.inhabited()) inhabited++;
-                if (!walks(b, 3, b.hollow - 3)) problems.add("hollow cannot be walked");
+                if (!walks(b, land)) problems.add("a branch cannot be walked into from outside");
                 for (int s = 0; s <= f.length(); s += 2) {
                     double x = f.px(s), z = f.pz(s);
                     if (Math.hypot(x - layout.treeX, z - layout.treeZ) < FallenBranches.TRUNK_CLEAR - 1) problems.add("near trunk");

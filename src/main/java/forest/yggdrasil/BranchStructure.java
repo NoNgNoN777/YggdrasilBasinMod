@@ -61,14 +61,14 @@ public final class BranchStructure extends Structure {
         BranchShape.Frame frame = BranchShape.frame(branch, cx, cz, yaw, inhabited);
         if (nearBasin(seed, frame)) return Optional.empty();
 
-        int[] ground = new int[BranchShape.SAMPLES];
+        int[] ground = new int[BranchShape.POINTS];
         var height = context.heightAccessor();
         var random = context.randomState();
         for (int i = 0; i < ground.length; i++) {
             int x = frame.sampleX(i), z = frame.sampleZ(i);
             int floor = generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, height, random);
-            // Water or lava above the ground, or ground below sea level: a branch would fill up.
-            if (floor - 1 < generator.getSeaLevel()
+            // Water or lava above the ground, or ground under the branch below sea level: it would fill up, or be cut off.
+            if (i < BranchShape.SAMPLES && floor - 1 < generator.getSeaLevel()
                 || generator.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, height, random) != floor)
                 return Optional.empty();
             ground[i] = floor - 1;
@@ -83,7 +83,8 @@ public final class BranchStructure extends Structure {
             if (i == BranchShape.SAMPLES / 2) variant = variantOf(biome);
         }
 
-        BranchShape shape = new BranchShape(frame, variant, ground);
+        BranchShape shape = BranchShape.lay(frame, variant, ground);
+        if (shape == null) return Optional.empty();
         if (shape.minY <= height.getMinBuildHeight() || shape.maxY + 1 >= height.getMaxBuildHeight()) return Optional.empty();
         var data = new Data(branch, cx, cz, yaw, inhabited, variant, ground);
         return Optional.of(new GenerationStub(new BlockPos(cx, ground[BranchShape.SAMPLES / 2] + 1, cz),
@@ -140,7 +141,7 @@ public final class BranchStructure extends Structure {
             var variant = BranchShape.Variant.TEMPERATE;
             for (var v : BranchShape.Variant.values()) if (v.name().equals(tag.getString("variant"))) variant = v;
             int[] ground = tag.getIntArray("ground");
-            if (ground.length != BranchShape.SAMPLES) ground = new int[BranchShape.SAMPLES];
+            if (ground.length != BranchShape.POINTS) ground = new int[BranchShape.POINTS];
             return new Data(tag.getLong("seed"), tag.getInt("x"), tag.getInt("z"), tag.getDouble("yaw"),
                 tag.getBoolean("inhabited"), variant, ground);
         }

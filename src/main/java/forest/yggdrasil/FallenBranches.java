@@ -54,18 +54,20 @@ final class FallenBranches {
             double yaw = Math.atan2(l.treeZ - cz, l.treeX - cx) + (Noise.unit(Noise.hash(seed + 509, gx, k, gz)) - .5) * 1.2;
             BranchShape.Frame frame = BranchShape.frame(Noise.hash(seed + 511, cx, cz), cx, cz, yaw, inhabited);
             if (!fits(l, frame, shape)) continue;
-            int[] ground = new int[BranchShape.SAMPLES];
+            int[] ground = new int[BranchShape.POINTS];
             for (int i = 0; i < ground.length; i++) ground[i] = l.floorY(frame.sampleX(i) + .5, frame.sampleZ(i) + .5);
             if (BranchShape.relief(ground) > BranchShape.MAX_RELIEF) continue;
-            out.add(new BranchShape(frame, BranchShape.Variant.BASIN, ground));
+            BranchShape branch = BranchShape.lay(frame, BranchShape.Variant.BASIN, ground);
+            if (branch == null) continue;
+            out.add(branch);
             centres.add(new int[] {cx, cz});
         }
         return List.copyOf(out);
     }
 
-    /** Whether the ground under the whole branch, crown and arms included, is free of everything else in the basin. */
+    /** Whether the ground under the whole branch, crown, arms and the way in included, is free of everything else in the basin. */
     private static boolean fits(BasinLayout l, BranchShape.Frame f, BasinLayout.Shape s) {
-        for (int i = -2; i <= f.length() + 4; i += 3)
+        for (int i = -BranchShape.FRONT - 1; i <= f.length() + 4; i += 3)
             for (int w = -9; w <= 9; w += 3) {
                 int station = Math.max(0, Math.min(f.length(), i));
                 double x = f.px(station) + f.dx() * (i - station) - f.dz() * w;
