@@ -283,6 +283,13 @@ public final class DataPackCheck26_4 {
             if (!wood.defaultBlockState().is(YggdrasilCommon.WOOD_TAG) || !strippedWood.defaultBlockState().is(YggdrasilCommon.WOOD_TAG)) {
                 throw new AssertionError("Expected yggdrasil_wood and stripped_yggdrasil_wood in #yggdrasil:wood");
             }
+            List<Boolean> darkOak = solidity(Blocks.DARK_OAK_WOOD);
+            if (darkOak.contains(false)) throw new AssertionError("Dark oak wood is no measure for solid wood any more: " + darkOak);
+            for (Block b : List.of(wood, strippedWood)) {
+                if (!solidity(b).equals(darkOak)) {
+                    throw new AssertionError("Not as solid as dark oak wood, see #minecraft:blocks_motion_no_leaves: " + b + " " + solidity(b));
+                }
+            }
             for (Block b : woodSet.values()) {
                 if (!b.defaultBlockState().is(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE)) {
                     throw new AssertionError("Expected block in #minecraft:mineable/axe: " + b);
@@ -444,6 +451,21 @@ public final class DataPackCheck26_4 {
                 throw new AssertionError(name + ": the ominous trial is the same as the normal one");
             }
         }
+    }
+
+    /**
+     * What 26.4 reads from tags to call a block solid: it blocks motion, rain and snow stop on it (two height maps), a
+     * body inside it suffocates, and endermen may land on it. Wood outside #minecraft:logs has to be listed for all that.
+     */
+    private static List<Boolean> solidity(Block block) {
+        // The game works these out again whenever tags load; here it has to be asked to.
+        block.getStateDefinition().getPossibleStates().forEach(BlockBehaviour.BlockStateBase::initCache);
+        var state = block.defaultBlockState();
+        return List.of(state.is(net.minecraft.tags.BlockTags.BLOCKS_MOTION),
+            net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING.isOpaque().test(state),
+            net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES.isOpaque().test(state),
+            state.isSuffocating(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO),
+            state.is(net.minecraft.tags.BlockTags.ENTITIES_CAN_TELEPORT_TO));
     }
 
     private static Block registerSimpleBlock(String path, java.util.function.Function<Identifier, Block> factory,
