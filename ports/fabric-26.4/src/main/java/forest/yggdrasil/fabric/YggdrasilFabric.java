@@ -62,7 +62,7 @@ public final class YggdrasilFabric implements ModInitializer {
             Identifier id = Identifier.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, extra.name());
             Block block = Registry.register(BuiltInRegistries.BLOCK, id,
                 extra.factory().apply(extra.properties().get().setId(ResourceKey.create(Registries.BLOCK, id))));
-            Registry.register(BuiltInRegistries.ITEM, id, new BlockItem(block, new Item.Properties()
+            Registry.register(BuiltInRegistries.ITEM, id, extra.item(block, new Item.Properties()
                 .setId(ResourceKey.create(Registries.ITEM, id))
                 .useBlockDescriptionPrefix()
                 .cookingFuel(YggdrasilCommon.woodFuel(extra.fuel()))));

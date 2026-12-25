@@ -47,10 +47,10 @@ public final class YggdrasilFabric implements ModInitializer {
             new SunLeaves(TreeWood.leavesProperties()));
         Registry.register(BuiltInRegistries.ITEM, leavesId, new BlockItem(leaves, new Item.Properties()));
 
-        RotatedPillarBlock wood = registerBlockWithItem("yggdrasil_wood", new RotatedPillarBlock(TreeWood.woodProperties()), true);
-        RotatedPillarBlock strippedWood = registerBlockWithItem("stripped_yggdrasil_wood", new RotatedPillarBlock(TreeWood.woodProperties()), true);
-        Block planks = registerBlockWithItem("yggdrasil_planks", new Block(TreeWood.woodProperties()), true);
-        StairBlock stairs = registerBlockWithItem("yggdrasil_stairs", new StairBlock(planks.defaultBlockState(), TreeWood.woodProperties()), true);
+        RotatedPillarBlock wood = registerBlockWithItem("yggdrasil_wood", new RotatedPillarBlock(TreeWood.woodProperties()));
+        RotatedPillarBlock strippedWood = registerBlockWithItem("stripped_yggdrasil_wood", new RotatedPillarBlock(TreeWood.woodProperties()));
+        Block planks = registerBlockWithItem("yggdrasil_planks", new Block(TreeWood.woodProperties()));
+        StairBlock stairs = registerBlockWithItem("yggdrasil_stairs", new StairBlock(planks.defaultBlockState(), TreeWood.woodProperties()));
 
         // Slow-burning fire values: ignite=0, burn=20 (leaves) / burn=10 (wood); FabricFireBlockMixin lets fire catch dry blocks
         FlammableBlockRegistry flammable = FlammableBlockRegistry.getDefaultInstance();
@@ -64,8 +64,10 @@ public final class YggdrasilFabric implements ModInitializer {
 
         List<Block> woodSet = new ArrayList<>();
         for (TreeWood.Extra extra : TreeWood.WOOD_SET) {
-            Block block = registerBlockWithItem(extra.name(), extra.factory().apply(extra.properties().get()), false);
-            FuelRegistry.INSTANCE.add(block.asItem(), extra.fuel());
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, extra.name());
+            Block block = Registry.register(BuiltInRegistries.BLOCK, id, extra.factory().apply(extra.properties().get()));
+            FuelRegistry.INSTANCE.add(
+                Registry.register(BuiltInRegistries.ITEM, id, extra.item(block, new Item.Properties())), extra.fuel());
             if (extra.burns()) flammable.add(block, 0, 10);
             if (extra.name().equals("yggdrasil_door")) YggdrasilCommon.bindDoor(() -> block);
             woodSet.add(block);
@@ -124,13 +126,11 @@ public final class YggdrasilFabric implements ModInitializer {
             factories -> factories.add(ExpeditionMap::createOffer));
     }
 
-    private static <T extends Block> T registerBlockWithItem(String name, T block, boolean fuel) {
+    private static <T extends Block> T registerBlockWithItem(String name, T block) {
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath(YggdrasilCommon.MOD_ID, name);
         T registered = Registry.register(BuiltInRegistries.BLOCK, id, block);
         Item item = Registry.register(BuiltInRegistries.ITEM, id, new BlockItem(registered, new Item.Properties()));
-        if (fuel) {
-            FuelRegistry.INSTANCE.add(item, 600);
-        }
+        FuelRegistry.INSTANCE.add(item, 600);
         return registered;
     }
 }

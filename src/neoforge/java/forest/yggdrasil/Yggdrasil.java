@@ -59,7 +59,7 @@ public final class Yggdrasil {
     static {
         for (TreeWood.Extra extra : TreeWood.WOOD_SET) {
             DeferredBlock<Block> block = BLOCKS.register(extra.name(), () -> NeoForgeYggdrasilWood.build(extra));
-            ITEMS.registerSimpleBlockItem(block);
+            ITEMS.register(extra.name(), () -> extra.item(block.get(), new net.minecraft.world.item.Item.Properties()));
             WOOD_SET.add(block);
             if (extra.name().equals("yggdrasil_door")) YggdrasilCommon.bindDoor(block);
         }

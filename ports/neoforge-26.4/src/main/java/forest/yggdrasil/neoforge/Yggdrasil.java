@@ -75,8 +75,8 @@ public final class Yggdrasil {
         for (TreeWood.Extra extra : TreeWood.WOOD_SET) {
             DeferredBlock<net.minecraft.world.level.block.Block> block = BLOCKS.registerBlock(extra.name(),
                 props -> NeoForgeYggdrasilWood.build(extra, props), extra.properties());
-            ITEMS.registerSimpleBlockItem(block,
-                () -> new Item.Properties().cookingFuel(YggdrasilCommon.woodFuel(extra.fuel())));
+            ITEMS.registerItem(extra.name(), props -> extra.item(block.get(), props),
+                () -> new Item.Properties().useBlockDescriptionPrefix().cookingFuel(YggdrasilCommon.woodFuel(extra.fuel())));
             WOOD_SET.add(block);
             if (extra.name().equals("yggdrasil_door")) YggdrasilCommon.bindDoor(block);
         }

@@ -4,6 +4,9 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.DoubleHighBlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ButtonBlock;
@@ -61,7 +64,15 @@ public record TreeWood(BlockState bark, BlockState beam, BlockState stripped, Bl
 
     /** One block of the 1.3 wood set: how to build it, whether fire catches it (as in vanilla) and its furnace time. */
     public record Extra(String name, Function<BlockBehaviour.Properties, Block> factory,
-            Supplier<BlockBehaviour.Properties> properties, boolean burns, int fuel) {}
+            Supplier<BlockBehaviour.Properties> properties, boolean burns, int fuel) {
+        /**
+         * The item that places this block. A door needs the item vanilla doors have, which clears the space for the upper
+         * half first: with a plain block item a door put on tall grass is used up and nothing is left standing.
+         */
+        public BlockItem item(Block block, Item.Properties properties) {
+            return block instanceof DoorBlock ? new DoubleHighBlockItem(block, properties) : new BlockItem(block, properties);
+        }
+    }
 
     /** The seven blocks every loader registers, in creative-tab order. Textures and shapes are vanilla dark oak's. */
     public static final List<Extra> WOOD_SET = List.of(
