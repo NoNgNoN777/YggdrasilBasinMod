@@ -129,9 +129,7 @@ public class VillageDataCheck {
 
     /** Every template of the mod loads, and every block state in it names real blocks, properties and values. */
     static void templates(Path repo) throws Exception {
-        Path dir = repo.resolve("src/main/resources/data/yggdrasil/structure/rootbank");
-        List<Path> files;
-        try (var list = Files.list(dir)) { files = list.sorted().toList(); }
+        List<Path> files = townTemplates(repo);
         int states = 0;
         for (Path file : files) {
             var tag = net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
@@ -158,6 +156,16 @@ public class VillageDataCheck {
         System.out.println("templates " + files.size() + " palette entries " + states);
     }
 
+    /** The packaged templates of both town styles. */
+    static List<Path> townTemplates(Path repo) throws Exception {
+        List<Path> files = new ArrayList<>();
+        for (String folder : List.of("rootbank", "rootbank2"))
+            try (var list = Files.list(repo.resolve("src/main/resources/data/yggdrasil/structure/" + folder))) {
+                list.sorted().forEach(files::add);
+            }
+        return files;
+    }
+
     static final class Town {
         int dwellings, beds, villagers, buildings, doored, low = 999, high = -999;
         double far;
@@ -181,7 +189,7 @@ public class VillageDataCheck {
     static final List<String> SPECIAL = List.of("rootbank/manor", "rootbank/archive");
 
     static boolean dwelling(String name) {
-        return name.contains("rootbank/cottage_") || name.contains("plains_small_house") || name.contains("plains_big_house");
+        return name.contains("rootbank/cottage_") || name.contains("rootbank/home_") || name.contains("plains_small_house") || name.contains("plains_big_house");
     }
 
     /** Counts a town and checks it: the plaza, the four arms, every lot filled, one of each civic building, floors on
@@ -193,7 +201,10 @@ public class VillageDataCheck {
         int arms = 0, plazas = 0, golems = 0;
         for (var piece : start.getPieces()) {
             var box = piece.getBoundingBox();
-            String name = ((PoolElementStructurePiece) piece).getElement().toString();
+            String raw = ((PoolElementStructurePiece) piece).getElement().toString();
+            // A town is one style or the other, never a mix; the checks below read both under the old folder's name.
+            check(!raw.contains("yggdrasil:rootbank" + (BasinLayout.rules().reborn() ? "/" : "2/")), "style " + raw);
+            String name = raw.replace("rootbank2/", "rootbank/");
             for (int px : new int[] {box.minX(), box.maxX() + 1}) for (int pz : new int[] {box.minZ(), box.maxZ() + 1})
                 t.far = Math.max(t.far, v.pad(px, pz));
             if (name.contains("villagers/")) { t.villagers++; continue; }
@@ -274,6 +285,9 @@ public class VillageDataCheck {
         return STRUCTURES.get(v.size);
     }
 
+    /** The same sizes in the style this run's rules do not build. */
+    static final Map<VillageSite.Size, Structure> OTHER_STYLE = new EnumMap<>(VillageSite.Size.class);
+
     /** Every other size's structure is refused at the planned chunk; the planned one is not. */
     static void onlyPlannedSize(RegistryAccess access, long seed, VillageSite v) {
         for (var e : STRUCTURES.entrySet()) {
@@ -281,6 +295,9 @@ public class VillageDataCheck {
             check(Worldgen.blockedStart(access, seed, e.getValue(), new ChunkPos(v.chunkX, v.chunkZ)) != planned,
                 (planned ? "planned " : "other ") + e.getKey() + " structure at " + v.chunkX + "," + v.chunkZ);
         }
+        for (var e : OTHER_STYLE.entrySet())
+            check(Worldgen.blockedStart(access, seed, e.getValue(), new ChunkPos(v.chunkX, v.chunkZ)),
+                "other style " + e.getKey() + " structure at " + v.chunkX + "," + v.chunkZ);
     }
 
     static int beds(PoolElementStructurePiece piece) {
@@ -331,9 +348,7 @@ public class VillageDataCheck {
             for (String key : keys) check(lang.has(key), code + " lacks " + key);
         }
         int banners = 0;
-        var dir = repo.resolve("src/main/resources/data/yggdrasil/structure/rootbank");
-        List<Path> files;
-        try (var list = Files.list(dir)) { files = list.toList(); }
+        List<Path> files = townTemplates(repo);
         var nbtOps = net.minecraft.resources.RegistryOps.create(net.minecraft.nbt.NbtOps.INSTANCE, access);
         for (Path file : files) {
             var blocks = net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.unlimitedHeap()).getList("blocks", 10);
@@ -378,7 +393,7 @@ public class VillageDataCheck {
         check(ExpeditionWorldOrigin.parse("0.9.10") > ExpeditionWorldOrigin.parse("0.9.3"), "0.9.10 after 0.9.3");
         check(ExpeditionWorldOrigin.parse(Yggdrasil.VERSION) >= ExpeditionWorldOrigin.TOWNS, "current version has every feature");
         for (var e : Map.of("0.8.2", VillageSite.Rules.LEGACY, "0.9.3", VillageSite.Rules.LEGACY, "0.9.4", VillageSite.Rules.TOWNS,
-                "1.0.0", VillageSite.Rules.TOWNS, "", VillageSite.Rules.LEGACY).entrySet())
+                "1.0.0", VillageSite.Rules.TOWNS, "1.3.0", VillageSite.Rules.REBORN, "", VillageSite.Rules.LEGACY).entrySet())
             check(ExpeditionWorldOrigin.rules(ExpeditionWorldOrigin.parse(e.getKey())) == e.getValue(), "town rules for origin '" + e.getKey() + "'");
         // Every key RiverJournal.book can ask for, in both languages.
         List<String> keys = new ArrayList<>(List.of("title", "ledger", "start", "cargo", "lamp", "end"));
@@ -534,15 +549,8 @@ public class VillageDataCheck {
         net.minecraft.server.Bootstrap.bootStrap();
 
         // Register what the mod registers, as the mod bus would.
-        for (Registry<?> r : List.of(BuiltInRegistries.BLOCK, BuiltInRegistries.STRUCTURE_PLACEMENT, BuiltInRegistries.STRUCTURE_PROCESSOR))
-            ((MappedRegistry<?>) r).unfreeze();
-        Block leaves = Registry.register(BuiltInRegistries.BLOCK, ResourceLocation.fromNamespaceAndPath("yggdrasil", "yggdrasil_leaves"),
-            new SunLeaves(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LEAVES)));
-        StructurePlacementType<BasinVillagePlacement> placement = Registry.register(BuiltInRegistries.STRUCTURE_PLACEMENT,
-            ResourceLocation.fromNamespaceAndPath("yggdrasil", "basin_village"), () -> BasinVillagePlacement.CODEC);
-        StructureProcessorType<SwapBlockProcessor> processor = Registry.register(BuiltInRegistries.STRUCTURE_PROCESSOR,
-            ResourceLocation.fromNamespaceAndPath("yggdrasil", "swap_blocks"), () -> SwapBlockProcessor.CODEC);
-        YggdrasilCommon.bindRegistries(() -> leaves, () -> placement, () -> processor);
+        QaContent.register();
+        Block leaves = YggdrasilCommon.leaves();
 
         var vanilla = ServerPacksSource.createVanillaPackSource();
         var mod = new PathPackResources(new PackLocationInfo("yggdrasil", Component.literal("yggdrasil"), PackSource.BUILT_IN, Optional.empty()),
@@ -571,13 +579,17 @@ public class VillageDataCheck {
         var structures = access.registryOrThrow(Registries.STRUCTURE);
         Structure village = structures.get(ResourceLocation.fromNamespaceAndPath("yggdrasil", "rootbank_village"));
         check(village != null, "structure loaded");
+        boolean reborn = VillageSite.Rules.fromProperty().reborn();
         for (VillageSite.Size size : VillageSite.Size.values()) {
-            Structure s = structures.get(ResourceLocation.fromNamespaceAndPath("yggdrasil", size.structure));
-            check(s != null && s.biomes().equals(village.biomes()), "structure " + size.structure);
-            STRUCTURES.put(size, s);
+            for (boolean style : new boolean[] {false, true}) {
+                String name = style ? size.structure.replace("rootbank_", "rootbank2_") : size.structure;
+                Structure s = structures.get(ResourceLocation.fromNamespaceAndPath("yggdrasil", name));
+                check(s != null && s.biomes().equals(village.biomes()), "structure " + name);
+                (style == reborn ? STRUCTURES : OTHER_STYLE).put(size, s);
+            }
         }
         check(access.registryOrThrow(Registries.STRUCTURE_SET).get(ResourceLocation.fromNamespaceAndPath("yggdrasil", "rootbank_villages"))
-            .structures().size() == VillageSite.Size.values().length, "structure set offers every size");
+            .structures().size() == 2 * VillageSite.Size.values().length, "structure set offers every size in both styles");
         check(village.biomes().size() > 50 && village.biomes().contains(biomeReg.getHolderOrThrow(net.minecraft.world.level.biome.Biomes.PLAINS))
             && !village.biomes().contains(biomeReg.getHolderOrThrow(net.minecraft.world.level.biome.Biomes.NETHER_WASTES)),
             "village biome tag is the Overworld, " + village.biomes().size() + " biomes");

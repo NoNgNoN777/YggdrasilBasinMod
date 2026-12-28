@@ -51,16 +51,7 @@ public final class PerfAndSaveAudit {
         net.neoforged.fml.loading.LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
-        for (Registry<?> r : List.of(BuiltInRegistries.BLOCK, BuiltInRegistries.STRUCTURE_PLACEMENT, BuiltInRegistries.STRUCTURE_PROCESSOR)) {
-            ((MappedRegistry<?>) r).unfreeze();
-        }
-        Block leaves = Registry.register(BuiltInRegistries.BLOCK, ResourceLocation.fromNamespaceAndPath("yggdrasil", "yggdrasil_leaves"),
-            new SunLeaves(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LEAVES)));
-        StructurePlacementType<BasinVillagePlacement> placement = Registry.register(BuiltInRegistries.STRUCTURE_PLACEMENT,
-            ResourceLocation.fromNamespaceAndPath("yggdrasil", "basin_village"), () -> BasinVillagePlacement.CODEC);
-        StructureProcessorType<SwapBlockProcessor> processor = Registry.register(BuiltInRegistries.STRUCTURE_PROCESSOR,
-            ResourceLocation.fromNamespaceAndPath("yggdrasil", "swap_blocks"), () -> SwapBlockProcessor.CODEC);
-        YggdrasilCommon.bindRegistries(() -> leaves, () -> placement, () -> processor);
+        QaContent.register();
 
         var vanilla = ServerPacksSource.createVanillaPackSource();
         var mod = new PathPackResources(

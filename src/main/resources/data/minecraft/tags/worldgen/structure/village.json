@@ -3,6 +3,9 @@
   "values": [
     "yggdrasil:rootbank_village",
     "yggdrasil:rootbank_town",
-    "yggdrasil:rootbank_port"
+    "yggdrasil:rootbank_port",
+    "yggdrasil:rootbank2_village",
+    "yggdrasil:rootbank2_town",
+    "yggdrasil:rootbank2_port"
   ]
 }

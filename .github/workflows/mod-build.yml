@@ -45,7 +45,7 @@ jobs:
       - name: Run Python village template checks
         run: python3 tools/village/test_templates.py
       - name: Verify Layer 1 pure planner baseline and boat passage
-        run: ./gradlew checkPlannerBaseline checkBoatPassage --no-daemon
+        run: ./gradlew checkPlannerBaseline checkBoatPassage checkBranches --no-daemon
       - name: Verify Heartwood 1.1 labyrinth across 200 basins
         shell: bash
         run: |
@@ -58,6 +58,9 @@ jobs:
         run: ./gradlew checkIntegrationBaseline checkCanopy checkHeartwoodWalk checkPerfAndSaveAudit --no-daemon
       - name: Verify offline village jigsaw and stronghold data check (seed 12345)
         run: ./gradlew checkOfflineVillage --no-daemon
+
+      - name: Verify the same towns in the 1.3 style
+        run: ./gradlew checkOfflineVillage -Dyggdrasil.rules=1.3.0 --no-daemon
 
   build-fabric-1-21-1:
     name: Build Fabric 1.21.1 remapped JAR and audit contents

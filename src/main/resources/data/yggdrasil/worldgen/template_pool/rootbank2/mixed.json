@@ -1,0 +1,59 @@
+{
+  "elements": [
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "yggdrasil:rootbank2/home_root_cottage",
+        "processors": "yggdrasil:rootbank/mossify_20_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "yggdrasil:rootbank2/home_twin_gable",
+        "processors": "yggdrasil:rootbank/mossify_20_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 6,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "yggdrasil:rootbank2/root_farm",
+        "processors": "yggdrasil:rootbank/mossify_20_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "yggdrasil:rootbank2/map_house",
+        "processors": "yggdrasil:rootbank/mossify_20_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "yggdrasil:rootbank2/shrine",
+        "processors": "yggdrasil:rootbank/mossify_20_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "yggdrasil:rootbank2/mason_yard",
+        "processors": "yggdrasil:rootbank/mossify_20_percent",
+        "projection": "rigid"
+      }
+    }
+  ],
+  "fallback": "minecraft:empty"
+}

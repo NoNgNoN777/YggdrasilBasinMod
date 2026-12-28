@@ -1,0 +1,77 @@
+{
+  "elements": [
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "yggdrasil:rootbank2/home_root_cottage",
+        "processors": "yggdrasil:rootbank/mossify_20_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "yggdrasil:rootbank2/home_gallery",
+        "processors": "yggdrasil:rootbank/mossify_20_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "yggdrasil:rootbank2/home_bark_tower",
+        "processors": "yggdrasil:rootbank/mossify_20_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "yggdrasil:rootbank2/home_stump",
+        "processors": "yggdrasil:rootbank/mossify_20_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 4,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "yggdrasil:rootbank2/home_twin_gable",
+        "processors": "yggdrasil:rootbank/mossify_20_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "yggdrasil:rootbank2/home_stilt",
+        "processors": "yggdrasil:rootbank/mossify_20_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "yggdrasil:rootbank2/home_garden",
+        "processors": "yggdrasil:rootbank/mossify_20_percent",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "yggdrasil:rootbank2/home_long_eaves",
+        "processors": "yggdrasil:rootbank/mossify_20_percent",
+        "projection": "rigid"
+      }
+    }
+  ],
+  "fallback": "minecraft:empty"
+}

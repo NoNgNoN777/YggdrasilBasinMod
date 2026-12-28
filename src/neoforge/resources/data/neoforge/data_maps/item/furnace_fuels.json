@@ -1,8 +1,37 @@
 {
   "values": {
-    "yggdrasil:yggdrasil_wood": { "burn_time": 600 },
-    "yggdrasil:stripped_yggdrasil_wood": { "burn_time": 600 },
-    "yggdrasil:yggdrasil_planks": { "burn_time": 600 },
-    "yggdrasil:yggdrasil_stairs": { "burn_time": 600 }
+    "yggdrasil:yggdrasil_wood": {
+      "burn_time": 600
+    },
+    "yggdrasil:stripped_yggdrasil_wood": {
+      "burn_time": 600
+    },
+    "yggdrasil:yggdrasil_planks": {
+      "burn_time": 600
+    },
+    "yggdrasil:yggdrasil_stairs": {
+      "burn_time": 600
+    },
+    "yggdrasil:yggdrasil_slab": {
+      "burn_time": 300
+    },
+    "yggdrasil:yggdrasil_fence": {
+      "burn_time": 600
+    },
+    "yggdrasil:yggdrasil_fence_gate": {
+      "burn_time": 600
+    },
+    "yggdrasil:yggdrasil_door": {
+      "burn_time": 400
+    },
+    "yggdrasil:yggdrasil_trapdoor": {
+      "burn_time": 600
+    },
+    "yggdrasil:yggdrasil_button": {
+      "burn_time": 200
+    },
+    "yggdrasil:yggdrasil_pressure_plate": {
+      "burn_time": 600
+    }
   }
 }

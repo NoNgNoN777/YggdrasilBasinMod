@@ -15,7 +15,8 @@ final class ExpeditionWorldOrigin extends SavedData {
     private static final String KEY = "yggdrasil_world_origin";
     /** First versions that generate each feature. */
     static final int LANDINGS = code(0, 9, 1), JOURNALS = code(0, 9, 2), CANOPY = code(0, 9, 3), TOWNS = code(0, 9, 4),
-        HEARTWOOD = code(1, 1, 0), MODPACK = code(1, 2, 0);
+        HEARTWOOD = code(1, 1, 0), MODPACK = code(1, 2, 0),
+        RELEASE_1_3 = code(1, 3, 0);
     private static final Factory<ExpeditionWorldOrigin> FACTORY = new Factory<>(
         () -> new ExpeditionWorldOrigin(YggdrasilCommon.VERSION),
         (tag, registries) -> new ExpeditionWorldOrigin(tag.getString("version")),
@@ -65,6 +66,8 @@ final class ExpeditionWorldOrigin extends SavedData {
     static boolean canopy(ServerLevel level) { return at(level, CANOPY); }
     static boolean heartwood(ServerLevel level) { return at(level, HEARTWOOD); }
     static boolean modpack(ServerLevel level) { return at(level, MODPACK); }
+    /** Branches and keepers inside basins, and the new Rootbank, arrived in 1.3. */
+    static boolean fallen(ServerLevel level) { return at(level, RELEASE_1_3); }
     static boolean modpackOverworld() {
         Loaded c = current;
         return c != null && has(c.origin, MODPACK);
@@ -74,8 +77,11 @@ final class ExpeditionWorldOrigin extends SavedData {
         return c != null && c.level == level && c.origin >= 0 ? c.version : "legacy (<0.9.1)";
     }
 
-    /** Town rules for a world born with this version: the 0.9.4 sizes and frequency, or the 0.8.x towns. */
-    static VillageSite.Rules rules(int origin) { return has(origin, TOWNS) ? VillageSite.Rules.TOWNS : VillageSite.Rules.LEGACY; }
+    /** Town rules for a world born with this version: the new style, the 0.9.4 sizes and frequency, or the 0.8.x towns. */
+    static VillageSite.Rules rules(int origin) {
+        if (has(origin, RELEASE_1_3)) return VillageSite.Rules.REBORN;
+        return has(origin, TOWNS) ? VillageSite.Rules.TOWNS : VillageSite.Rules.LEGACY;
+    }
 
     /** Biome water detection rule for a world born with this version: biome tags (1.2+) or path names only. */
     static BasinLayout.WaterRule waterRule(int origin) { return has(origin, MODPACK) ? BasinLayout.WaterRule.TAGS : BasinLayout.WaterRule.PATH; }

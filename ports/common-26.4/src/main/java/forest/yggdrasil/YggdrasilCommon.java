@@ -19,12 +19,15 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureType;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 import net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProvider;
@@ -38,6 +41,12 @@ public final class YggdrasilCommon {
     public static final TagKey<Structure> SINK_UNDER_BASIN_TAG = TagKey.create(Registries.STRUCTURE, Identifier.fromNamespaceAndPath(MOD_ID, "sink_under_basin"));
     public static final TagKey<Structure> ALLOWED_IN_BASIN_TAG = TagKey.create(Registries.STRUCTURE, Identifier.fromNamespaceAndPath(MOD_ID, "allowed_in_basin"));
     public static final TagKey<Structure> BLOCKED_IN_BASIN_TAG = TagKey.create(Registries.STRUCTURE, Identifier.fromNamespaceAndPath(MOD_ID, "blocked_in_basin"));
+    public static final TagKey<Block> BRANCH_CANNOT_REPLACE = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(MOD_ID, "branch_cannot_replace"));
+    public static final TagKey<Biome> NO_FALLEN_BRANCH = biomeTag("no_fallen_branch");
+    public static final TagKey<Biome> BRANCH_SNOWY = biomeTag("branch_variant/snowy");
+    public static final TagKey<Biome> BRANCH_COASTAL = biomeTag("branch_variant/coastal");
+    public static final TagKey<Biome> BRANCH_ARID = biomeTag("branch_variant/arid");
+    public static final TagKey<Biome> BRANCH_LUSH = biomeTag("branch_variant/lush");
     public static final TagKey<Biome> C_IS_SWAMP = TagKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath("c", "is_swamp"));
     public static final TagKey<Biome> C_IS_BEACH = TagKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath("c", "is_beach"));
     public static final TagKey<Biome> C_IS_RIVER = TagKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath("c", "is_river"));
@@ -46,14 +55,51 @@ public final class YggdrasilCommon {
     public static final ResourceKey<ContextIntProvider> WOOD_FUEL = ResourceKey.create(
         Registries.CONTEXT_INT_PROVIDER, Identifier.fromNamespaceAndPath(MOD_ID, "cooking/time_yggdrasil_wood"));
 
+    /** Furnace time provider for a wood-set block that burns for this many ticks. */
+    public static ResourceKey<ContextIntProvider> woodFuel(int ticks) {
+        return ticks == 600 ? WOOD_FUEL : ResourceKey.create(WOOD_FUEL.registryKey(),
+            Identifier.fromNamespaceAndPath(MOD_ID, WOOD_FUEL.identifier().getPath() + "_" + ticks));
+    }
+
     private static volatile Supplier<? extends Block> leaves;
     private static volatile Supplier<? extends Block> wood;
     private static volatile Supplier<? extends Block> strippedWood;
     private static volatile Supplier<? extends Block> planks;
     private static volatile Supplier<? extends Block> stairs;
     private static volatile Supplier<? extends Item> rootKey;
+    private static volatile Supplier<? extends Block> door;
+
+    private static volatile Supplier<StructureType<BranchStructure>> branchStructure;
+    private static volatile Supplier<StructurePieceType> branchPiece;
+
+    private static volatile Supplier<EntityType<BranchKeeper>> keeper;
 
     private YggdrasilCommon() {}
+
+    public static void bindKeeper(Supplier<EntityType<BranchKeeper>> type) {
+        keeper = type;
+    }
+
+    public static EntityType<BranchKeeper> keeperType() {
+        return keeper.get();
+    }
+
+    private static TagKey<Biome> biomeTag(String path) {
+        return TagKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath(MOD_ID, path));
+    }
+
+    public static void bindBranches(Supplier<StructureType<BranchStructure>> structure, Supplier<StructurePieceType> piece) {
+        branchStructure = structure;
+        branchPiece = piece;
+    }
+
+    public static StructureType<BranchStructure> branchStructure() {
+        return branchStructure.get();
+    }
+
+    public static StructurePieceType branchPiece() {
+        return branchPiece.get();
+    }
 
     public static void bindLeaves(Supplier<? extends Block> leavesSupplier) {
         leaves = leavesSupplier;
@@ -68,6 +114,14 @@ public final class YggdrasilCommon {
         strippedWood = strippedSupplier;
         planks = planksSupplier;
         stairs = stairsSupplier;
+    }
+
+    public static void bindDoor(Supplier<? extends Block> doorSupplier) {
+        door = doorSupplier;
+    }
+
+    public static Block door() {
+        return door.get();
     }
 
     public static void bindRootKey(Supplier<? extends Item> keySupplier) {
@@ -121,6 +175,7 @@ public final class YggdrasilCommon {
         CanopyWalk.clearCache();
         Heartwood.clearCache();
         RiverJournal.clearCache();
+        FallenBranches.clearCache();
     }
 
     public static void onInitialSpawn(ServerLevel level) {
@@ -175,9 +230,11 @@ public final class YggdrasilCommon {
         if (ExpeditionWorldOrigin.landings(overworld)) features.add("landings");
         if (ExpeditionWorldOrigin.journals(overworld)) features.add("journals");
         if (ExpeditionWorldOrigin.canopy(overworld)) features.add("canopy");
-        if (BasinLayout.rules() == VillageSite.Rules.TOWNS) features.add("towns");
+        if (BasinLayout.rules() != VillageSite.Rules.LEGACY) features.add("towns");
+        if (BasinLayout.rules().reborn()) features.add("new_rootbank");
         if (ExpeditionWorldOrigin.heartwood(overworld)) features.add("heartwood");
         if (ExpeditionWorldOrigin.modpack(overworld)) features.add("modpack");
+        if (ExpeditionWorldOrigin.fallen(overworld)) features.add("basin_branches");
         String featText = features.isEmpty() ? "none" : String.join(", ", features);
         source.sendSuccess(() -> Component.translatable("command.yggdrasil.info.header", VERSION, originVer, featText), false);
 
@@ -222,6 +279,21 @@ public final class YggdrasilCommon {
 
         source.sendSuccess(() -> Component.translatable("command.yggdrasil.info.cache",
             BasinLayout.cacheSize(), CanopyWalk.cacheSize(), Heartwood.cacheSize()), false);
+
+        // Where fallen branches may lie, by look: lets a pack author check modded biomes without walking to them.
+        int[] looks = new int[BranchShape.Variant.values().length];
+        int branchBiomes = 0;
+        var branch = structRegistry.getOptional(Identifier.fromNamespaceAndPath(MOD_ID, "fallen_branch")).orElse(null);
+        if (branch != null) {
+            for (var biome : branch.biomes()) {
+                if (biome.is(NO_FALLEN_BRANCH)) continue;
+                branchBiomes++;
+                looks[BranchStructure.variantOf(biome).ordinal()]++;
+            }
+        }
+        Object[] counts = {branchBiomes, looks[BranchShape.Variant.TEMPERATE.ordinal()], looks[BranchShape.Variant.SNOWY.ordinal()],
+            looks[BranchShape.Variant.ARID.ordinal()], looks[BranchShape.Variant.LUSH.ordinal()], looks[BranchShape.Variant.COASTAL.ordinal()]};
+        source.sendSuccess(() -> Component.translatable("command.yggdrasil.info.branches", counts), false);
         return Command.SINGLE_SUCCESS;
     }
 

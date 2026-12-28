@@ -134,27 +134,11 @@ public final class IntegrationBaselineCheck {
         }
     }
 
-    @SuppressWarnings("unchecked")
     private static void bootstrapMinecraft() {
         net.neoforged.fml.loading.LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
-        for (Registry<?> r : List.of(BuiltInRegistries.BLOCK, BuiltInRegistries.STRUCTURE_PLACEMENT, BuiltInRegistries.STRUCTURE_PROCESSOR)) {
-            ((MappedRegistry<?>) r).unfreeze();
-        }
-        ResourceLocation leavesId = ResourceLocation.fromNamespaceAndPath("yggdrasil", "yggdrasil_leaves");
-        Block leaves = BuiltInRegistries.BLOCK.containsKey(leavesId) ? BuiltInRegistries.BLOCK.get(leavesId)
-            : Registry.register(BuiltInRegistries.BLOCK, leavesId,
-                new SunLeaves(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LEAVES)));
-        ResourceLocation placementId = ResourceLocation.fromNamespaceAndPath("yggdrasil", "basin_village");
-        StructurePlacementType<BasinVillagePlacement> placement = BuiltInRegistries.STRUCTURE_PLACEMENT.containsKey(placementId)
-            ? (StructurePlacementType<BasinVillagePlacement>) BuiltInRegistries.STRUCTURE_PLACEMENT.get(placementId)
-            : Registry.register(BuiltInRegistries.STRUCTURE_PLACEMENT, placementId, () -> BasinVillagePlacement.CODEC);
-        ResourceLocation procId = ResourceLocation.fromNamespaceAndPath("yggdrasil", "swap_blocks");
-        StructureProcessorType<SwapBlockProcessor> processor = BuiltInRegistries.STRUCTURE_PROCESSOR.containsKey(procId)
-            ? (StructureProcessorType<SwapBlockProcessor>) BuiltInRegistries.STRUCTURE_PROCESSOR.get(procId)
-            : Registry.register(BuiltInRegistries.STRUCTURE_PROCESSOR, procId, () -> SwapBlockProcessor.CODEC);
-        YggdrasilCommon.bindRegistries(() -> leaves, () -> placement, () -> processor);
+        QaContent.register();
     }
 
     private static RegistryAccess.Frozen loadRegistries(Path repo) {

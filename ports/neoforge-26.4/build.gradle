@@ -72,7 +72,7 @@ def generateModVersion = tasks.register('generateModVersion') {
 def purePlannerFiles = [
     'Noise.java', 'Basin.java', 'BasinLayout.java', 'TreeShape.java',
     'Terrain.java', 'RootLightPaths.java', 'VillageSite.java', 'OldLandingPlan.java',
-    'HeartwoodPlan.java'
+    'HeartwoodPlan.java', 'BranchShape.java', 'FallenBranches.java'
 ]
 def syncPurePlanner = tasks.register('syncPurePlanner', Sync) {
     from(file('../../src/main/java')) {

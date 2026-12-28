@@ -1,0 +1,16 @@
+{
+  "local": "minecraft:cactus",
+  "trades": [
+    {
+      "cost": {
+        "item": "minecraft:cactus",
+        "count": 16
+      },
+      "result": {
+        "item": "minecraft:emerald",
+        "count": 1
+      },
+      "max_uses": 12
+    }
+  ]
+}

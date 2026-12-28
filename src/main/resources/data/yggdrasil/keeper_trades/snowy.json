@@ -1,0 +1,16 @@
+{
+  "local": "minecraft:sweet_berries",
+  "trades": [
+    {
+      "cost": {
+        "item": "minecraft:sweet_berries",
+        "count": 16
+      },
+      "result": {
+        "item": "minecraft:emerald",
+        "count": 1
+      },
+      "max_uses": 12
+    }
+  ]
+}

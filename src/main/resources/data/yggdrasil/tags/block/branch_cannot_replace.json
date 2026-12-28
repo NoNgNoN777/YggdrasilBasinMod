@@ -1,0 +1,14 @@
+{
+  "values": [
+    "#minecraft:features_cannot_replace",
+    "#minecraft:planks",
+    "#minecraft:stairs",
+    "#minecraft:slabs",
+    "#minecraft:walls",
+    "#minecraft:fences",
+    "#minecraft:doors",
+    "#minecraft:beds",
+    "#minecraft:stone_bricks",
+    "#minecraft:wool"
+  ]
+}

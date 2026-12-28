@@ -40,15 +40,18 @@ public final class VillageSite {
      * How towns are placed in a world: the village roll, the sizes largest first, and how often each size is the one a
      * basin aims for. A basin rolls its aim from the seed, then falls back to smaller sizes when that one does not fit.
      */
-    record Rules(String id, double chance, List<Size> sizes, double[] aims, boolean riverNetwork, int landingReach, double ruinChance) {
+    record Rules(String id, double chance, List<Size> sizes, double[] aims, boolean riverNetwork, int landingReach, double ruinChance, boolean reborn) {
         /** Worlds born before 0.9.4: the 0.8.x towns, so their unexplored basins still match what was planned. */
-        static final Rules LEGACY = new Rules("0.8.2", .65, List.of(Size.MARKET), new double[] {1}, false, 16, 0);
+        static final Rules LEGACY = new Rules("0.8.2", .65, List.of(Size.MARKET), new double[] {1}, false, 16, 0, false);
         /**
          * riverNetwork: an old landing may be reached through any creek, the pond or the lake, at any root arch.
          * landingReach: how far from a root arch the landing's turning water may lie (the arch stays in plain view).
          * ruinChance: the share of basins without a town that roll an abandoned landing, where one fits.
          */
-        static final Rules TOWNS = new Rules("0.9.4", .90, List.of(Size.PORT, Size.CRAFT, Size.MARKET), new double[] {.40, .35, .25}, true, 16, .78);
+        static final Rules TOWNS = new Rules("0.9.4", .90, List.of(Size.PORT, Size.CRAFT, Size.MARKET), new double[] {.40, .35, .25}, true, 16, .78, false);
+        /** Worlds born with 1.3: the 0.9.4 plan to the block, built in the new Rootbank style (structures rootbank2_*). */
+        static final Rules REBORN = new Rules("1.3.0", TOWNS.chance, TOWNS.sizes, TOWNS.aims, TOWNS.riverNetwork,
+            TOWNS.landingReach, TOWNS.ruinChance, true);
 
         /** The sizes basin tries, largest first: its aim, then every smaller size. */
         List<Size> tried(long worldSeed, Basin basin) {
@@ -60,9 +63,10 @@ public final class VillageSite {
             throw new AssertionError();
         }
 
-        /** Offline tools: the rules named by the system property yggdrasil.rules ("0.9.4"), LEGACY otherwise. */
+        /** Offline tools: the rules named by the system property yggdrasil.rules ("0.9.4" or "1.3.0"), LEGACY otherwise. */
         static Rules fromProperty() {
-            return TOWNS.id.equals(System.getProperty("yggdrasil.rules")) ? TOWNS : LEGACY;
+            String id = System.getProperty("yggdrasil.rules");
+            return REBORN.id.equals(id) ? REBORN : TOWNS.id.equals(id) ? TOWNS : LEGACY;
         }
     }
 

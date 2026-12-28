@@ -1,0 +1,16 @@
+{
+  "local": "minecraft:apple",
+  "trades": [
+    {
+      "cost": {
+        "item": "minecraft:apple",
+        "count": 8
+      },
+      "result": {
+        "item": "minecraft:emerald",
+        "count": 1
+      },
+      "max_uses": 12
+    }
+  ]
+}
