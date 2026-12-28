@@ -1,0 +1,27 @@
+Yggdrasil Basin 1.3.0 — Fallen Branches (NeoForge 1.21.1)
+
+Note: This initial 1.3.0 upload is for NeoForge 1.21.1 (playtested in-game). Fabric 1.21.1 and Minecraft 26.4 builds will follow once playtested.
+
+What's new in every world (new and old):
+- Full Yggdrasil Wood Building Set: Added 7 new slow-burning Yggdrasil wood blocks—slab, fence, fence gate, door, trapdoor, button, and pressure plate (currently using vanilla dark oak textures; still excluded from #minecraft:logs so tree-felling mods leave the world tree intact).
+- Basin Ambience: Added lush-cave music mood and gentle drifting spore particles beneath the canopy.
+- Harder Heartwood Ominous Trials: Ominous Trials in newly generated Heartwood fight rooms are now tougher than normal trials and drop from a dedicated ominous reward table.
+- Fallen Branches (new chunks of ordinary Overworld biomes): Broken world-tree branches now appear across five biome looks (temperate, snowy, arid, lush, and coastal), pointing back toward the nearest world tree. Hollow trunks can be walked into, and some are inhabited.
+- Branch Keeper NPC: Lives inside inhabited branches and trades Yggdrasil wood, leaves, local biome goods, a map to the world tree, and one Root Key per player. All keeper trades are data-driven via datapack files.
+
+Only in new worlds created with 1.3.0+:
+- Basin-Floor Branches: Fallen branches (some inhabited) also appear on the floor of Yggdrasil Basins without blocking paths, creeks, towns, or Canopy Walks.
+- Reborn Rootbank Towns: Rootbank settlements are built in a new architectural style featuring Yggdrasil wood, pale walls, colored roofs, eight new house types, new farm/map-house/shrine/mason lots, and a central plaza well. Existing worlds keep the original Rootbank style.
+
+For modpack authors:
+- New datapack tags: #yggdrasil:has_structure/fallen_branch, #yggdrasil:no_fallen_branch, #yggdrasil:branch_variant/*, #yggdrasil:branch_cannot_replace, and #yggdrasil:fallen_branches.
+- /yggdrasil info now also reports how many biomes fallen branches can generate in. See docs/MODPACK-GUIDE.md on GitHub for full details.
+
+Save compatibility & warnings:
+- Back up your save before updating.
+- Existing 1.0.x–1.2.x worlds keep their original Rootbank town style and basin floors; fallen branches still appear in newly generated Overworld chunks outside basins, and the new wood blocks and basin ambience work immediately.
+- Removing the mod from a 1.1.0+ world deletes the world tree trunks and Yggdrasil wood structures, since they are built from the mod's own blocks.
+
+Requirements (install on both client and server):
+- Minecraft Java Edition 1.21.1 (Java 21)
+- NeoForge 21.1.249+ (in the 21.1.x series; no additional library mods required)

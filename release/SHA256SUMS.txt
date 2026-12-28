@@ -18,3 +18,4 @@ cc3826aa5508d69216f97deebb65a8645730f25f9b24b7d7bbe3b60b42d4a3ca  1.2.0/yggdrasi
 f81e036da668488ad73923acec8eed7977b32b441b9a872c78ad2016e6ebd849  1.2.0/yggdrasil-basin-1.2.0-fabric-1.21.1.jar
 992429588ca23dc7d7597f6d2dfd6d02f22677779c0458545ef8fd652b261cda  1.2.0/yggdrasil-basin-1.2.0-fabric-26.4.jar
 1e7a115d67b7af61ea52a3ee6eab6f5e3258ca001a35412763a6000b55117704  1.2.0/yggdrasil-basin-1.2.0-neoforge-26.4.jar
+f2f92935e161cf10c81e9ac5edd24f8fe9cc9ff58fdeede2dbe9b2d1afa71c5c  1.3.0/yggdrasil-basin-1.3.0.jar

@@ -1,6 +1,6 @@
 # Changelog
 
-## Yggdrasil Basin 1.3.0 — Fallen Branches (unreleased, waiting for in-game testing)
+## Yggdrasil Basin 1.3.0 — Fallen Branches (NeoForge 1.21.1 released; Fabric & 26.4 pending in-game playtest)
 
 **In every world, new and old**
 

@@ -30,6 +30,14 @@ Follow winding rivers, discover thriving settlements, uncover abandoned docks, a
 - **Root Key & Vault:** Find Root Keys in Heartwood key chests, Trial Spawner rewards, or Old Landings to unlock the central Vault (per-player loot).
 - **Yggdrasil Wood Set:** Giant trunks are built from new Yggdrasil Wood, Stripped Wood, Planks, and Stairs—harder than dark oak, slow to burn with minimal fire spread, 2× furnace burn time, and excluded from `#minecraft:logs` so tree-felling mods leave the world tree intact. Yggdrasil Leaves also barely spread fire, and salmon now swim in basin waters.
 
+## Fallen Branches, Branch Keeper & Reborn Rootbank (1.3.0+)
+
+- **Fallen World-Tree Branches:** Discover hollow fallen branches across ordinary Overworld biomes (five regional looks: temperate, snowy, arid, lush, and coastal) that point back toward the nearest world tree—plus basin-floor branches in new 1.3.0+ worlds.
+- **Branch Keeper NPC:** Meet the Branch Keeper living inside inhabited branches to trade for Yggdrasil wood, leaves, regional goods, a map to the world tree, and one Root Key per player (data-driven trades).
+- **Full Yggdrasil Wood Set & Basin Ambience:** Build with 7 new slow-burning Yggdrasil blocks (slab, fence, fence gate, door, trapdoor, button, and pressure plate) and experience drifting spore particles and lush-cave ambience beneath the canopy.
+- **Harder Ominous Heartwood Trials:** Ominous Trials inside newly generated Heartwood fight rooms now offer a tougher challenge with a dedicated ominous reward table.
+- **Reborn Rootbank Towns:** New 1.3.0+ worlds feature redesigned Rootbank towns with Yggdrasil wood, pale walls, colored roofs, eight new house types, specialized lots, and a central plaza well (older saves retain the classic town style).
+
 ## Modpack & Server Ready (1.2.0+)
 
 - **Broad Modpack Compatibility** — Zero `@Redirect` / `@Overwrite` mixins and lowered NeoForge 1.21.1 minimum (21.1.249+), verified in large modpacks (such as Craftoria with 500+ mods).
